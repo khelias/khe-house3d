@@ -457,8 +457,12 @@ def _validate_fixtures(model, ids, level_of, bad):
                     f"{where}: its back ({bx:.3f}, {bz:.3f}) is {gap:.3f} m from the nearest wall "
                     f"face, more than {FIXTURE_REACH}"
                 )
-            elif (x - (c := _wall_foot(w, x, z))[0]) * face[0] + (z - c[1]) * face[1] <= 0:
+            elif (x - (c := _wall_foot(w, bx, bz))[0]) * face[0] + (z - c[1]) * face[1] <= 0:
                 bad(f"{where}: face {face} points into its wall, not out of it")
+        if kind == "pendant" and y - PENDANT_HALF <= floor:
+            bad(
+                f"{where}: its shade's bottom {y - PENDANT_HALF:.3f} is not above its storey's floor {floor}"
+            )
         if kind == "pendant" and y + PENDANT_HALF > st[storey]["cut"] + 1e-6:
             bad(
                 f"{where}: its shade's top {y + PENDANT_HALF:.3f} is above its storey's ceiling {st[storey]['cut']}"

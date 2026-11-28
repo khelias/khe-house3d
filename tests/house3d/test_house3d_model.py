@@ -792,6 +792,7 @@ FIXTURE_MUTATIONS = [
     ("a wall fixture above the ceiling", lambda L: _fixture(L, 0).update(pos=[28.6, 2.8, 21.71]), "fixture sofa-wash: pos y 2.8 is not between its storey's floor 0 and ceiling 2.7"),
     ("a wall fixture under the floor", lambda L: _fixture(L, 1).update(pos=[36.67, -0.2, 11.7], level=0), "fixture bed-spot: pos y -0.2 is not between"),
     ("a device whose fixture is a list", lambda L: _living_light(L).update(fixture=["sofa-wash"]), "device light.test_living: fixture ['sofa-wash'] is not a fixture"),
+    ("a pendant on the floor", lambda L: _fixture(L, 2).update(pos=[35.4, 0.1, 13.0], level=0), "fixture bed-pendant: its shade's bottom -0.075 is not above its storey's floor 0"),
     ("a pendant with a face", lambda L: _fixture(L, 2).update(face=[0, 1]), "fixture bed-pendant: face is only for a wall fixture"),
     ("a pendant above the ceiling", lambda L: _fixture(L, 2).update(pos=[35.4, 2.6, 13.0]), "fixture bed-pendant: its shade's top 2.775 is above its storey's ceiling 2.7"),
     ("a device naming a missing fixture", lambda L: _living_light(L).update(fixture="nowhere"), "device light.test_living: fixture 'nowhere' is not a fixture"),

@@ -41,13 +41,14 @@ export default function build({ THREE, kit, model, state, look, storeys: st, ban
   const washTex = kit.canvasTexture(64, [[0, 'rgba(255,214,150,1)'], [0.4, 'rgba(255,196,120,0.45)'], [1, 'rgba(255,180,95,0)']]);
   washTex.repeat.set(1, 0.5);
   washTex.offset.set(0, 0.5);
-  const cylinder = (r, h) => new THREE.CylinderGeometry(r, r, h, SEGMENTS);
+  // the shared geometries, a kind's built even when no lamp of it is drawn, so the kit frees them
+  const cylinder = (r, h) => kit.keep(new THREE.CylinderGeometry(r, r, h, SEGMENTS));
   const updownGeo = cylinder(UPDOWN_R, UPDOWN_H), capGeo = cylinder(CAP_R, CAP_H), headGeo = cylinder(HEAD_R, HEAD_L), discGeo = cylinder(HEAD_R * 0.8, CAP_H);
   const armL = BACK.wall_spot - PLATE[2] - HEAD_R;
-  const plateGeo = new THREE.BoxGeometry(...PLATE), armGeo = new THREE.BoxGeometry(ARM_T, ARM_T, armL), cordGeo = cylinder(CORD_R, 1);
-  const washUp = new THREE.PlaneGeometry(WASH_W, WASH_L).translate(0, WASH_L / 2, 0), washDown = washUp.clone().rotateZ(Math.PI);
-  const domeGeo = new THREE.SphereGeometry(SHADE_W / 2, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  const weaveGeo = new THREE.WireframeGeometry(domeGeo);
+  const plateGeo = kit.keep(new THREE.BoxGeometry(...PLATE)), armGeo = kit.keep(new THREE.BoxGeometry(ARM_T, ARM_T, armL)), cordGeo = cylinder(CORD_R, 1);
+  const washUp = kit.keep(new THREE.PlaneGeometry(WASH_W, WASH_L).translate(0, WASH_L / 2, 0)), washDown = kit.keep(washUp.clone().rotateZ(Math.PI));
+  const domeGeo = kit.keep(new THREE.SphereGeometry(SHADE_W / 2, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2));
+  const weaveGeo = kit.keep(new THREE.WireframeGeometry(domeGeo));
   const weave = kit.lineMat({ color: WEAVE, opacity: 0.7 });
 
   const lamps = list.map(f => {
