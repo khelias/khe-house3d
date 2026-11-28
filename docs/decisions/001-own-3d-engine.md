@@ -1,6 +1,6 @@
 # ADR-001: The 3D view is our own three.js engine over the measured house model
 
-- **Status:** Accepted (2026-11-28)
+- **Status:** Accepted (2026-11-29)
 - **Related:** [estate ADR-001](https://github.com/khelias/khe-architecture/blob/main/decisions/001-repo-per-product.md), [estate ADR-012](https://github.com/khelias/khe-architecture/blob/main/decisions/012-estate-architecture-is-public.md), [estate ADR-043](https://github.com/khelias/khe-architecture/blob/main/decisions/043-household-parts-are-public-source-built-into-khe-sites.md), [estate ADR-052](https://github.com/khelias/khe-architecture/blob/main/decisions/052-the-3d-house-engine-has-a-repo-of-its-own.md)
 
 ## Context
@@ -40,7 +40,10 @@ JSON:
 2. **The model is split into layers:** geometry and rooms (shareable),
    private (family room names and every device, HA only) and showcase
    (standalone only). A build reads only the layers its shell may carry and
-   fails on any private string in its output.
+   fails on any private string in its output. A device that drives
+   geometry names it from the private layer (amended 2026-11-29): the
+   pergola's LED by `role`, an indoor lamp by a `fixture` key holding the
+   lamp's id, so the lamp stays shareable and its entity private.
 3. **three.js is vendored**, versioned by directory, with no CDN (the view
    must work with the internet down) and no bundler (the code is served as
    static ES modules from HA's `/local`) (amended 2026-11-28). The Foto
@@ -97,6 +100,15 @@ JSON:
    id, at a point, turned in quarter turns like a future item, drawn in the
    lit styles as simple shapes, which Foto replaces with models (point 3);
    a lamp post's head glows at dusk with the site's lights. The placement page adds, moves, turns and removes them.
+   Indoor lamps are `fixtures` (amended 2026-11-29), not more `site.lights`
+   kinds, which stay outdoor, unswitched and with a pool on the ground: a
+   wall washer, a wall spot and a pendant by id, each at its body's centre,
+   on its `level` or the storey of the room under it, a wall kind facing out
+   from a wall of that storey, in black, white or rattan. The lit styles
+   draw them with emissive bodies and additive glows, no real-time lights;
+   one a light device names glows with that light's state and level, one
+   none names glows whenever it is dark unless its `night` is false (a lamp
+   that will never reach HA).
 5. **The engine has a repo of its own** (amended 2026-11-24). It moved here
    from khe-home-assistant with the format, the validator, the viewer build
    and the made-up test houses. khe-home-assistant keeps the HA card, and it

@@ -119,6 +119,15 @@ test('the interior: each storey\'s caps, skirting and furniture with its content
   assert.equal(ground.count, ground.userData.walls.length, 'and show once it is lifted');
 });
 
+test('an attic lamp is with the attic\'s contents, lifting with them', () => {
+  const L = layersOf('real').L.fixtures, f = house.fixtures[0];
+  const bodies = [];
+  [L.group, ...L.lifts].forEach(r => r.traverse(o => { if (o.userData.fixture === f.id && o.userData.part === 'fixture') bodies.push(o); }));
+  assert.ok(bodies.length, 'it has a body');
+  bodies.forEach(o => assert.equal(o.parent, L.lifts[1], 'in the band under the attic\'s cut, which the attic\'s floor shares'));
+  assert.equal(storeyOfItem(house, storeysOf(house), f), 2, 'read at its pos');
+});
+
 test('a stair\'s steps follow its rise, each an oak tread; a table on the attic floor stands on it', () => {
   const { L } = layersOf('real');
   const I = L.interior, roots = [I.group, ...I.lifts.filter(Boolean)];

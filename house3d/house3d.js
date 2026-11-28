@@ -20,7 +20,7 @@
 // layer branches only on ctx.look.lit and leaves its simple path as it is;
 // tests/house3d/simple-snapshot.json pins the simple style's objects and materials. The interior
 // layer is a lit style's alone (it builds null in the simple one) and reads the building
-// layer's api, so it comes after it.
+// layer's api, so it comes after it; so is the fixtures layer, the indoor lamps.
 //
 // One layer cannot take the view down: a layer module that fails to load is left out,
 // buildLayer() leaves out a layer whose build throws, and guardLayer() switches off for good a
@@ -59,7 +59,7 @@
 //   frame { lotBox, wallBox, ext, E, lotCx, lotCz } (modelFrame),
 //   roof { fns, flat, under, topFn, gap, top(id), faces(id), planeAt(id, x, z), kinks(id), clip }: fns[id], under(id),
 //   topFn(top) and top(id) (the slab's top) are (x, z) -> y for every roof kind (modelFrame()), ceiling, storeys
-//   (storeysOf()), levelOf(o) (levelOf()), storeyOf(furniture) (storeyOfItem()), pit (pitOf()), bands(group, lift) (liftBands()), reduceMotion, state (read-only: mode, level (the storey
+//   (storeysOf()), levelOf(o) (levelOf()), storeyOf(furniture or fixture) (storeyOfItem()), pit (pitOf()), bands(group, lift) (liftBands()), reduceMotion, state (read-only: mode, level (the storey
 //   shown from inside, null with the roof on), bandFade(i), roofFade (the top band's),
 //   hovered, selection, night: 0 by day to 1 at night, a lit style's only, sun: the
 //   sun's { alt, dir, time } in every style, null without a place), layer(id), screen(x, y, z) -> { x, y } | null, invalidate().
@@ -75,7 +75,7 @@ import { UnrealBloomPass } from './vendor/three-0.187.0/examples/jsm/postprocess
 import { OutputPass } from './vendor/three-0.187.0/examples/jsm/postprocessing/OutputPass.js';
 import { FullScreenQuad } from './vendor/three-0.187.0/examples/jsm/postprocessing/Pass.js';
 
-const LAYERS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'lights', 'winter', 'car', 'future', 'fans'];
+const LAYERS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'fixtures', 'lights', 'winter', 'car', 'future', 'fans'];
 const QUERY = new URL(import.meta.url).search;
 // a layer module that fails to load drops its layer, not the engine, and the bake module drops
 // only the bake; the kit, the sun and the overlay (scene/overlay.js, the markers, labels and
@@ -441,14 +441,15 @@ export function liftsOf(L, n = 1) {
 export const levelOf = (o, storeys) => (Number.isInteger(o.level) ? o.level : storeys.ground);
 
 /**
- * storeyOfItem(model, storeys, f) -> a piece of furniture's storey: its level, else the room under
- * its centre whose floor is at or below its foot, the highest such, else the highest storey whose
- * floor is (scripts/house3d_model.py item_level).
+ * storeyOfItem(model, storeys, f) -> a piece of furniture's or a fixture's storey: its level, else
+ * the room under its centre (a fixture's pos) whose floor is at or below its foot (a fixture's pos
+ * y), the highest such, else the highest storey whose floor is (scripts/house3d_model.py item_level).
  */
 export function storeyOfItem(model, storeys, f) {
   if (Number.isInteger(f.level)) return f.level;
   const levels = storeys.list.map(s => s.floor), rooms = model.rooms || [];
-  const y0 = (f.y || [0])[0], [x, z] = f.rect ? [(f.rect[0] + f.rect[2]) / 2, (f.rect[1] + f.rect[3]) / 2] : f.circle || [0, 0];
+  const y0 = f.pos ? f.pos[1] : (f.y || [0])[0];
+  const [x, z] = f.pos ? [f.pos[0], f.pos[2]] : f.rect ? [(f.rect[0] + f.rect[2]) / 2, (f.rect[1] + f.rect[3]) / 2] : f.circle || [0, 0];
   const under = rooms.map(r => levelOf(r, storeys)).filter((lv, i) => levels[lv] !== undefined && levels[lv] <= y0 + 0.01 && inRects(rooms[i].rects, [x, z]));
   const pick = list => list.reduce((a, b) => (a === null || levels[b] > levels[a] ? b : a), null);
   return pick(under) ?? pick(levels.map((_, i) => i).filter(i => levels[i] <= y0 + 0.01)) ?? 0;
@@ -796,7 +797,9 @@ export function stageLayers(style, stage) {
  *   plant 'thuja' or 'low', finish 'frame' (default) or 'cladding'; site.steps [{ rect, height }].
  *   The simple style draws the trampoline, planters and steps as plain boxes. site.props [{ id,
  *   kind, at, rot? }]: the yard's bins, mailbox, garden table, pots and lamp posts (scene/layers/props.js),
- *   drawn in the lit styles alone.
+ *   drawn in the lit styles alone. fixtures [{ id, kind, pos, face?, finish, level?, night? }]: the
+ *   indoor lamps (scene/layers/fixtures.js), the lit styles' alone: a lamp a marker's fixture names
+ *   follows that marker, the rest glow at night unless their night is false.
  * options:
  *   onMarker(id)     a marker was tapped
  *   onRoom(id|null)  a room floor was tapped with the roof off; null for empty space
@@ -870,7 +873,7 @@ export function stageLayers(style, stage) {
  *   lit styles' lights and snow) and 'car' (off parks a running drive and closes the gate at
  *   once, and 'arrive' then parks). A layer that is off takes no taps.
  * markers: { id, pos: [x, y, z], at?: [x, y, z], icon, state: 'idle'|'on'|'alert'|'off', value?,
- *            label?, stateText?, room?, look?: [dx, dz], role?, level?: 0..1, glow?: 0..1, pulse?, warm? }
+ *            label?, stateText?, room?, look?: [dx, dz], role?, fixture?, level?: 0..1, glow?: 0..1, pulse?, warm? }
  *   pos is the device, where its view fan starts; at, when given, is where its marker is drawn,
  *   so two devices side by side can be drawn apart. label and stateText make the marker's
  *   accessible name. Markers take no pointer, so a drag
@@ -890,7 +893,8 @@ export function stageLayers(style, stage) {
  *   A marker whose room is a house room shows only with the roof off, unless its state is
  *   'alert'; state 'on' warms that room's floor unless warm is false. In the lit styles at night a
  *   room glows from its brightest 'on' light's level or any of its markers' glow, whatever its
- *   state. role 'pergola-light' drives the pergola's LED glow.
+ *   state. role 'pergola-light' drives the pergola's LED glow, and fixture '<id>' that indoor lamp's
+ *   (geometry.fixtures): it glows at the marker's level while the marker is 'on'.
  */
 export function mount(element, model, options = {}) {
   const root = document.createElement('div');

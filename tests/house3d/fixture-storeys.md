@@ -7,8 +7,8 @@ garden sides are knee walls of about 1.2 m that stand whole under the roof, and 
 and the wall between its two rooms are cut at the attic's own ceiling. A straight flight climbs
 from the basement to the ground storey, and an L stair, two flights and a landing, from the hall
 to the attic; the storeys above leave the stairwells out of their rooms. The rooms carry types,
-the basement a mirror, the attic a table whose legs stand on its floor, and the picker names the
-attic.
+the basement a mirror, the attic a table whose legs stand on its floor and a reading lamp on
+its bedroom's west wall, and the picker names the attic.
 
 ```json house3d:geometry
 {
@@ -80,6 +80,9 @@ attic.
   { "kind": "bed", "rect": [1, 2, 2.6, 4], "y": [2.9, 3.4] },
   { "kind": "table", "rect": [2, 6, 3.5, 7], "y": [2.9, 3.65] },
   { "kind": "desk", "rect": [7, 5, 8.4, 5.7], "y": [2.9, 3.65] }
+ ],
+ "fixtures": [
+  { "id": "attic-spot", "kind": "wall_spot", "pos": [0.33, 4.0, 1.7], "face": [1, 0], "finish": "white" }
  ],
  "site": {
   "lot": [[-8, -8], [20, -8], [20, 18], [-8, 18]]

@@ -24,7 +24,9 @@ utility room behind it, a small greenhouse off the garden wing's south-east corn
 in the courtyard's mouth, its step towards the deck; only the first three have facts. For
 winter, icicles hang along the carport's street fascia and along the street wing's eave from a
 climb up past the canopy, a column runs down the canopy's post, and a string winds round the
-thuja. The
+thuja. Indoors three lamps hang on the plan: a black wall washer over the sofa, which the living
+room's light drives, a white reading spot by the bed on a knob of its own (never lit unbound) and a
+rattan pendant over the bed's foot. The
 engine tests count the outer walls and their corners, the street wall's openings and the site's
 planters, steps and paving, so change those together with the tests.
 
@@ -128,6 +130,11 @@ model, never this file.
   { "what": "wardrobe", "kind": "wardrobe", "rect": [31.25, 5, 31.85, 6.4], "y": [0, 2.1] },
   { "what": "bench", "rect": [31.3, 13.6, 31.75, 15.4], "y": [0, 0.45] }
  ],
+ "fixtures": [
+  { "id": "sofa-wash", "kind": "wall_updown", "pos": [28.6, 1.9, 21.71], "face": [0, -1], "finish": "black" },
+  { "id": "bed-spot", "kind": "wall_spot", "pos": [36.67, 1.2, 11.7], "face": [-1, 0], "finish": "white", "night": false },
+  { "id": "bed-pendant", "kind": "pendant", "pos": [35.4, 2.2, 13.0], "finish": "rattan" }
+ ],
  "site": {
   "lot": [[0, -6], [42, -6], [42, 28], [0, 28]],
   "hedges": [[[0, 28], [42, 28]]],
@@ -206,7 +213,7 @@ model, never this file.
 {
  "room_names": { "r1": "Pere köök-elutuba", "r2": "Suur magamistuba" },
  "devices": [
-  {"entity": "light.test_living", "name": "Elutoa lamp", "type": "light", "room": "r1", "pos": [27.513, 2.513, 19.017]},
+  {"entity": "light.test_living", "name": "Elutoa lamp", "type": "light", "room": "r1", "pos": [27.513, 2.513, 19.017], "fixture": "sofa-wash"},
   {"entity": "light.test_bedroom", "name": "Magamistoa lamp", "type": "light", "room": "r2", "pos": [35.013, 2.513, 13.213]},
   {"entity": "light.test_pergola", "name": "Pergola LED", "type": "light", "room": "oues", "pos": [29.413, 2.533, 12.017], "role": "pergola-light"},
   {"entity": "sensor.test_living_temp", "name": "Elutoa temperatuur", "type": "sensor", "room": "r1", "pos": [24.413, 1.513, 16.413]},

@@ -86,9 +86,25 @@ plant) and lamp_post (a pole whose head glows at dusk with a pool on the ground)
 180 or 270 degrees, the way a future item turns, and optional. The lit styles draw them as simple
 shapes, the simple style not at all; the placement page adds, moves, turns and removes them.
 
+Indoor lamps: geometry.fixtures (optional) is a list of {"id", "kind", "pos": [x, y, z], "face":
+[dx, dz], "finish", "level", "night"}, a lamp body each, its id unique; pos is the body's centre.
+kind is wall_updown (a cylinder washing the wall above and below it), wall_spot (a head on a short
+arm from a wall plate, pointing down) or pendant (a dome on a cord from the ceiling); a wall kind
+needs face, its outward direction, and stands out from the wall along it (FIXTURE_BACK), its back
+within FIXTURE_REACH of a wall face of its storey; a pendant has none, and its shade stays under its
+storey's cut; a wall kind's pos lies between its storey's floor and cut, and its face points out of
+the wall. finish is black, rattan or white (FIXTURE_FINISHES, each an engine surface). A
+fixture's storey is item_level()'s, read at pos as at a piece of furniture's centre and foot;
+fixture_level() says which, and pos has to lie in a room of it. The lit styles draw them; one
+that a light device names with "fixture": "<id>" glows while that light is on, at its level, by
+day too (the brightest when several name it), and one that no device names glows whenever it is
+dark unless night is false.
+A fixture key on a device that is not a light, or naming no fixture, is refused. Geometry carries
+the lamp; the entity it follows stays in the private layer.
+
 Usage:  house3d_model.py --check FILE
         house3d_model.py --layers geometry,rooms,showcase FILE   (or --layers all)
-Import: load(path, layers), validate(layers), private_strings(model)
+Import: load(path, layers), validate(layers), private_strings(model), fixture_level(model, f)
 """
 
 import argparse
@@ -110,6 +126,14 @@ PLANTS = ("thuja", "low")
 PLANTER_FINISHES = ("frame", "cladding")
 OPENING_FINISHES = ("cladding",)  # a door leaf in the walls' cladding; without it, by the wall
 LIGHT_KINDS = ("ceiling", "wall")  # site.lights: under a roof or soffit, or on a wall's face
+FIXTURE_KINDS = ("wall_updown", "wall_spot", "pendant")  # geometry.fixtures: indoor lamps
+# a fixture's finish and the engine surface it is drawn in (scene/layers/fixtures.js FINISH)
+FIXTURE_FINISHES = {"black": "anthracite", "rattan": "rattan", "white": "white"}
+# how far a wall kind's pos, the body's centre, stands out from the wall (fixtures.js the same)
+FIXTURE_BACK = {"wall_updown": 0.09, "wall_spot": 0.13}
+FIXTURE_REACH = 0.2  # how far a wall kind's back may be from a wall face of its storey
+PENDANT_HALF = 0.175  # half a pendant's shade height, so its top stays under the cut
+FIXTURE_KEYS = frozenset(("id", "kind", "pos", "face", "finish", "level", "night"))
 # site.props: everyday things in the yard
 PROP_KINDS = ("bin", "mailbox", "garden_table", "pot", "lamp_post")
 SLIDE_OFFSET = (
@@ -198,7 +222,7 @@ SURFACES = (
     "handle", "steel", "blackGlass", "screen", "rug", "sheer", "sofa", "anthracite", "white",
     "sanitary", "mirror", "stones", "darkOak", "mediumOak", "shell", "pot", "leaf", "bloom",
     "canvas", "artA", "artB", "artC", "artD", "brushGround", "brushA", "brushB", "brushC",
-    "brushD", "snow", "spruce", "baubleRed", "baubleGold", "baubleSilver",
+    "brushD", "snow", "spruce", "baubleRed", "baubleGold", "baubleSilver", "rattan",
 )  # fmt: skip
 CLADDING_PATTERNS = ("plain", "boards")
 BOARD_ANGLES = (0, 45, 90)
@@ -276,6 +300,8 @@ def storeys(model):
 
 
 def _centre(item):
+    if _point(item.get("pos"), 3):
+        return item["pos"][0], item["pos"][2]
     if _rect(item.get("rect")):
         x0, z0, x1, z1 = item["rect"]
         return (x0 + x1) / 2, (z0 + z1) / 2
@@ -283,13 +309,22 @@ def _centre(item):
     return (c[0], c[1]) if _point(c, 3) else None
 
 
+def _level_index(v, n):
+    """True when v is an index into a list of n storeys."""
+    return isinstance(v, int) and not isinstance(v, bool) and 0 <= v < n
+
+
 def item_level(model, item, eps=0.01):
-    """The storey a piece of furniture is on: its level, else the room under its centre whose floor
-    is at or below its y0 (the highest such floor), else the highest storey whose floor is."""
+    """The storey a piece of furniture or a fixture is on: its level, else the room under its
+    centre (a fixture's pos) whose floor is at or below its y0 (a fixture's pos y; the highest such
+    floor), else the highest storey whose floor is."""
     ground, st = storeys(model)
     if isinstance(item.get("level"), int) and not isinstance(item["level"], bool):
         return item["level"]
-    y0 = item["y"][0] if _point(item.get("y")) else 0
+    if _point(item.get("pos"), 3):
+        y0 = item["pos"][1]
+    else:
+        y0 = item["y"][0] if _point(item.get("y")) else 0
     c = _centre(item)
     under = [
         lv
@@ -307,6 +342,128 @@ def item_level(model, item, eps=0.01):
         return max(under, key=lambda lv: st[lv]["floor"])
     below = [i for i, s in enumerate(st) if s["floor"] <= y0 + eps]
     return max(below, key=lambda i: st[i]["floor"]) if below else 0
+
+
+def fixture_level(model, f):
+    """(level, room id or None): a fixture's storey (item_level) and the room of that storey under
+    its pos."""
+    lv = item_level(model, f)
+    if not _point(f.get("pos"), 3):
+        return lv, None
+    x, _, z = f["pos"]
+    ground, _ = storeys(model)
+    for r in model.get("rooms", []):
+        if r.get("level", ground) == lv and any(
+            _rect(q) and q[0] <= x <= q[2] and q[1] <= z <= q[3] for q in r.get("rects", [])
+        ):
+            return lv, r.get("id")
+    return lv, None
+
+
+def _wall_foot(w, x, z):
+    """The point of wall w's centreline nearest (x, z)."""
+    (ax, az), (bx, bz) = w["a"], w["b"]
+    dx, dz = bx - ax, bz - az
+    L2 = dx * dx + dz * dz
+    t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / L2)) if L2 else 0.0
+    return ax + t * dx, az + t * dz
+
+
+def _wall_gap(w, x, z):
+    """How far (x, z) is from wall w's faces in plan, 0 inside it."""
+    return max(0.0, math.dist((x, z), _wall_foot(w, x, z)) - w["t"] / 2)
+
+
+def _wall_top(w, roofs, x, z):
+    """A wall's top at (x, z): its height, or its roof's there; -inf for a roof that is not."""
+    top = w.get("top")
+    if _num(top):
+        return top
+    return roof_height(roofs[top], x, z) if top in roofs else -math.inf
+
+
+def _validate_fixtures(model, ids, level_of, bad):
+    """geometry.fixtures, with validate()'s ids and level_of; returns the ids of those that are JSON
+    objects with a name."""
+    fixtures = model.get("fixtures", [])
+    if not isinstance(fixtures, list):
+        bad("geometry: fixtures is not a list")
+        return set()
+    named = [
+        f["id"]
+        for f in fixtures
+        if isinstance(f, dict) and isinstance(f.get("id"), str) and f["id"]
+    ]
+    ids("fixtures", named)
+    ground, st = storeys(model)
+    walls = [
+        w
+        for w in model.get("walls", [])
+        if _point(w.get("a")) and _point(w.get("b")) and _num(w.get("t")) and w["t"] > 0
+    ]
+    roofs = {k: r for k, r in (model.get("roofs") or {}).items() if not _roof_problems(k, r)}
+    for i, f in enumerate(fixtures):
+        where = f"fixtures[{i}]"
+        if not isinstance(f, dict):
+            bad(f"{where}: not a JSON object")
+            continue
+        if not (isinstance(f.get("id"), str) and f["id"]):
+            bad(f"{where}: id is not a name")
+        else:
+            where = f"fixture {f['id']}"
+        for k in sorted(set(f) - FIXTURE_KEYS):
+            bad(f"{where}: unknown key {k!r}")
+        kind = f.get("kind")
+        if kind not in FIXTURE_KINDS:
+            bad(f"{where}: kind {kind!r} is not one of {', '.join(FIXTURE_KINDS)}")
+        if f.get("finish") not in FIXTURE_FINISHES:
+            bad(f"{where}: finish {f.get('finish')!r} is not one of {', '.join(FIXTURE_FINISHES)}")
+        if "night" in f and not isinstance(f["night"], bool):
+            bad(f"{where}: night is true or false")
+        if "level" in f and not _level_index(f["level"], len(st)):
+            level_of(where, f)
+            continue
+        wall_kind = kind in FIXTURE_BACK
+        face = f.get("face")
+        n = math.hypot(*face) if _point(face) else 0
+        face_ok = n > 0
+        if wall_kind and not face_ok:
+            bad(f"{where}: a wall fixture needs face [dx, dz], a non-zero outward direction")
+        elif kind == "pendant" and "face" in f:
+            bad(f"{where}: face is only for a wall fixture")
+        if not _point(f.get("pos"), 3):
+            bad(f"{where}: pos must be [x, y, z]")
+            continue
+        x, y, z = f["pos"]
+        storey, room = fixture_level(model, f)
+        if room is None:
+            bad(f"{where}: pos ({x}, {z}) is in no room of storey {storey}")
+            continue
+        floor, cut = st[storey]["floor"], st[storey]["cut"]
+        if wall_kind and not floor < y < cut:
+            bad(f"{where}: pos y {y} is not between its storey's floor {floor} and ceiling {cut}")
+        if wall_kind and face_ok:
+            bx, bz = x - face[0] / n * FIXTURE_BACK[kind], z - face[1] / n * FIXTURE_BACK[kind]
+            # its storey's walls, and a lower storey's that rise past y there (a knee wall)
+            near = [
+                (_wall_gap(w, bx, bz), w)
+                for w in walls
+                if w.get("level", ground) == storey
+                or (w.get("level", ground) < storey and _wall_top(w, roofs, bx, bz) >= y)
+            ]
+            gap, w = min(near, key=lambda t: t[0], default=(math.inf, None))
+            if gap > FIXTURE_REACH:
+                bad(
+                    f"{where}: its back ({bx:.3f}, {bz:.3f}) is {gap:.3f} m from the nearest wall "
+                    f"face, more than {FIXTURE_REACH}"
+                )
+            elif (x - (c := _wall_foot(w, x, z))[0]) * face[0] + (z - c[1]) * face[1] <= 0:
+                bad(f"{where}: face {face} points into its wall, not out of it")
+        if kind == "pendant" and y + PENDANT_HALF > st[storey]["cut"] + 1e-6:
+            bad(
+                f"{where}: its shade's top {y + PENDANT_HALF:.3f} is above its storey's ceiling {st[storey]['cut']}"
+            )
+    return set(named)
 
 
 def _overlap(a, b):
@@ -1045,6 +1202,7 @@ def validate(layers):
         if "furnish" in r and not isinstance(r["furnish"], bool):
             bad(f"{where}: furnish is true or false")
     _validate_storeys(model, levels, ground, rooms, bad)
+    fixture_ids = _validate_fixtures(model, ids, level_of, bad)
 
     known = set(room_ids)
     for rid in model.get("room_names", {}):
@@ -1064,6 +1222,11 @@ def validate(layers):
             bad(f"{where}: pos must be [x, y, z]")
         if "look" in d and not _point(d["look"]):
             bad(f"{where}: look must be [dx, dz]")
+        if "fixture" in d:
+            if d.get("type") != "light":
+                bad(f"{where}: fixture is only for a light, not type {d.get('type')!r}")
+            elif not isinstance(d["fixture"], str) or d["fixture"] not in fixture_ids:
+                bad(f"{where}: fixture {d['fixture']!r} is not a fixture")
 
     car_ok = False
     if "car" in model:

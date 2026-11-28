@@ -20,7 +20,9 @@ flat roof of its own, with a door into the utility room, and the car reaches it 
 through the sliding drive gate. The heat pump's outdoor unit stands by the west gable behind it.
 The future items are 20 PV panels on the roof's south face, a charger in the carport, a battery
 in the utility room behind it, a small greenhouse in the west garden and a hot tub east of the
-terrace; only the first three have facts. For winter, icicles hang along both eaves and the
+terrace; only the first three have facts. Three lamps hang indoors: a black wall washer beside
+the TV, which the living room's light drives, a white reading spot over the bedroom's north
+nightstand and a rattan pendant over the bed's foot. For winter, icicles hang along both eaves and the
 carport's edge, and a Christmas tree stands in the living room.
 
 This file has a `devices` key, so the privacy scan flags it: scan the engine with the real
@@ -171,6 +173,11 @@ model, never this file.
   { "what": "ventilation unit", "kind": "appliance", "rect": [1.25, 1.1, 1.9, 1.7], "y": [1.1, 1.9] },
   { "what": "utility counter", "kind": "counter", "rect": [1.3, 2.9, 1.9, 4.0], "y": [0, 0.9] }
  ],
+ "fixtures": [
+  { "id": "tv-wash", "kind": "wall_updown", "pos": [10.365, 1.8, 7.2], "face": [1, 0], "finish": "black" },
+  { "id": "reading-spot", "kind": "wall_spot", "pos": [3.405, 1.25, 0.975], "face": [1, 0], "finish": "white", "night": false },
+  { "id": "bed-pendant", "kind": "pendant", "pos": [4.9, 2.2, 2.2], "finish": "rattan" }
+ ],
  "site": {
   "lot": [[-7, -9], [27, -9], [27, 19], [-7, 19]],
   "bar_fences": [[[-7, -9], [-4.2, -9]], [[0.4, -9], [27, -9]]],
@@ -269,7 +276,7 @@ model, never this file.
 {
  "room_names": { "r1": "Pere köök-elutuba", "r2": "Suur magamistuba" },
  "devices": [
-  {"entity": "light.test_living", "name": "Elutoa lamp", "type": "light", "room": "r1", "pos": [12.913, 2.513, 7.513]},
+  {"entity": "light.test_living", "name": "Elutoa lamp", "type": "light", "room": "r1", "pos": [12.913, 2.513, 7.513], "fixture": "tv-wash"},
   {"entity": "light.test_bedroom", "name": "Magamistoa lamp", "type": "light", "room": "r2", "pos": [5.313, 2.513, 2.213]},
   {"entity": "light.test_pergola", "name": "Pergola LED", "type": "light", "room": "oues", "pos": [13.113, 2.583, 11.913], "role": "pergola-light"},
   {"entity": "sensor.test_living_temp", "name": "Elutoa temperatuur", "type": "sensor", "room": "r1", "pos": [15.713, 1.513, 4.113]},

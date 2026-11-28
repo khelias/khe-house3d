@@ -763,6 +763,92 @@ class RoofKinds(unittest.TestCase):
         self.assertAlmostEqual(hm.roof_height(wing_n, 31, 20), 5 - 6.3 * math.tan(math.radians(7)))
 
 
+def _fixture(L, i):
+    return _geo(L)["fixtures"][i]
+
+
+def _living_light(L):
+    return next(d for d in L["private"]["devices"] if d["entity"] == "light.test_living")
+
+
+# mutations of the test house's fixtures: (name, mutate(layers), substring of the problem)
+FIXTURE_MUTATIONS = [
+    ("fixtures not a list", lambda L: _geo(L).update(fixtures={}), "geometry: fixtures is not a list"),
+    ("a fixture not an object", lambda L: _geo(L)["fixtures"].append([1, 2]), "fixtures[3]: not a JSON object"),
+    ("a fixture without an id", lambda L: _fixture(L, 0).pop("id"), "fixtures[0]: id is not a name"),
+    ("two fixtures with one id", lambda L: _fixture(L, 1).update(id="sofa-wash"), "fixtures: id 'sofa-wash' is not unique"),
+    ("an unknown kind", lambda L: _fixture(L, 0).update(kind="floor_lamp"), "fixture sofa-wash: kind 'floor_lamp' is not one of"),
+    ("an unknown finish", lambda L: _fixture(L, 2).update(finish="brass"), "fixture bed-pendant: finish 'brass' is not one of"),
+    ("an unknown key", lambda L: _fixture(L, 0).update(colour="red"), "fixture sofa-wash: unknown key 'colour'"),
+    ("night not a boolean", lambda L: _fixture(L, 1).update(night="no"), "fixture bed-spot: night is true or false"),
+    ("a level that does not exist", lambda L: _fixture(L, 0).update(level=3), "fixture sofa-wash: level 3 is not an index"),
+    ("pos not a point", lambda L: _fixture(L, 0).update(pos=[1, 2]), "fixture sofa-wash: pos must be [x, y, z]"),
+    ("a fixture in no room", lambda L: _fixture(L, 2).update(pos=[10, 2.2, 10]), "fixture bed-pendant: pos (10, 10) is in no room of storey 0"),
+    ("a wall fixture without face", lambda L: _fixture(L, 0).pop("face"), "fixture sofa-wash: a wall fixture needs face"),
+    ("a wall fixture with a zero face", lambda L: _fixture(L, 1).update(face=[0, 0]), "fixture bed-spot: a wall fixture needs face"),
+    ("a wall fixture off the wall", lambda L: _fixture(L, 0).update(pos=[28.6, 1.9, 19.0]), "fixture sofa-wash: its back (28.600, 19.090) is"),
+    ("a wall fixture facing into the wall", lambda L: _fixture(L, 1).update(face=[1, 0], pos=[36.4, 1.2, 11.7]), "fixture bed-spot: its back (36.270, 11.700) is"),
+    ("a wall fixture facing its wall from inside it", lambda L: _fixture(L, 1).update(face=[1, 0], pos=[36.75, 1.2, 11.7]), "fixture bed-spot: face [1, 0] points into its wall"),
+    ("a wall fixture above the ceiling", lambda L: _fixture(L, 0).update(pos=[28.6, 2.8, 21.71]), "fixture sofa-wash: pos y 2.8 is not between its storey's floor 0 and ceiling 2.7"),
+    ("a wall fixture under the floor", lambda L: _fixture(L, 1).update(pos=[36.67, -0.2, 11.7], level=0), "fixture bed-spot: pos y -0.2 is not between"),
+    ("a device whose fixture is a list", lambda L: _living_light(L).update(fixture=["sofa-wash"]), "device light.test_living: fixture ['sofa-wash'] is not a fixture"),
+    ("a pendant with a face", lambda L: _fixture(L, 2).update(face=[0, 1]), "fixture bed-pendant: face is only for a wall fixture"),
+    ("a pendant above the ceiling", lambda L: _fixture(L, 2).update(pos=[35.4, 2.6, 13.0]), "fixture bed-pendant: its shade's top 2.775 is above its storey's ceiling 2.7"),
+    ("a device naming a missing fixture", lambda L: _living_light(L).update(fixture="nowhere"), "device light.test_living: fixture 'nowhere' is not a fixture"),
+    ("a fixture on a sensor", lambda L: next(d for d in L["private"]["devices"] if d["entity"] == "sensor.test_living_temp").update(fixture="sofa-wash"), "device sensor.test_living_temp: fixture is only for a light, not type 'sensor'"),
+]
+
+
+class Fixtures(unittest.TestCase):
+    def test_the_test_house_has_one_of_each_kind(self):
+        L = layers()
+        self.assertEqual(sorted(f["kind"] for f in _geo(L)["fixtures"]), sorted(hm.FIXTURE_KINDS))
+        self.assertEqual(_living_light(L)["fixture"], "sofa-wash")
+
+    def test_each_mutation_reports_its_problem(self):
+        base = layers()
+        for name, mutate, problem in FIXTURE_MUTATIONS:
+            with self.subTest(name):
+                L = copy.deepcopy(base)
+                mutate(L)
+                problems = hm.validate(L)
+                self.assertTrue(any(problem in p for p in problems), f"{problem!r} not in {problems}")
+
+    def test_fixtures_are_optional(self):
+        L = layers()
+        del _geo(L)["fixtures"]
+        _living_light(L).pop("fixture")
+        self.assertEqual(hm.validate(L), [])
+
+    def test_a_fixtures_storey(self):
+        m = {
+            "levels": [0, 3],
+            "ceiling": 2.6,
+            "rooms": [{"id": "low", "rects": [[0, 0, 4, 4]]}, {"id": "up", "level": 1, "rects": [[0, 0, 4, 4]]}],
+        }
+        self.assertEqual(hm.fixture_level(m, {"pos": [1, 1.9, 1]}), (0, "low"))
+        self.assertEqual(hm.fixture_level(m, {"pos": [1, 4.9, 1]}), (1, "up"))
+        self.assertEqual(hm.fixture_level(m, {"pos": [1, 1.9, 1], "level": 1}), (1, "up"))
+        self.assertEqual(hm.fixture_level(m, {"pos": [9, 1.9, 9]}), (0, None))
+
+    def test_an_upper_storey_fixture_on_the_storeys_house(self):
+        L = hm.read_layers(ROOT / "tests/house3d/fixture-storeys.md")
+        self.assertEqual(hm.validate(L), [])
+        m = {**_geo(L), "rooms": L["rooms"]["rooms"]}
+        ground, _ = hm.storeys(m)
+        self.assertTrue(any(hm.fixture_level(m, f)[0] > ground for f in _geo(L)["fixtures"]))
+
+    def test_an_attic_lamp_on_a_ground_wall_rising_to_the_roof(self):
+        L = hm.read_layers(ROOT / "tests/house3d/fixture-storeys.md")
+        walls = _geo(L)["walls"]
+        attic_west = next(w for w in walls if w.get("level") == 2 and w["a"] == [0, 8] and w["b"] == [0, 0])
+        ground_west = next(w for w in walls if "level" not in w and w["a"] == [0, 8] and w["b"] == [0, 0])
+        walls.remove(attic_west)
+        self.assertTrue(any("from the nearest wall face" in p for p in hm.validate(L)), "no wall of its own")
+        ground_west["top"] = "main"
+        self.assertEqual([p for p in hm.validate(L) if "attic-spot" in p], [])
+
+
 class Storeys(unittest.TestCase):
     def test_floor_and_cut_per_storey(self):
         m = {"levels": [-2.6, 0, 2.9], "ceiling": 2.6, "ceilings": [2.3, 2.6, 2.4]}

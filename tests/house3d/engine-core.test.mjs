@@ -34,9 +34,11 @@ test('the vendored contact shadow pass is whole and still has the method the eng
   assert.match(src, /_visibilityCache/);
 });
 
+// the layers a lit style alone builds: the interior and the indoor lamps
+const LIT_ONLY = ['interior', 'fixtures'];
+
 test('every layer builds and returns id and group', () => {
-  // the interior is the real style's alone
-  [[{}, LAYERS.filter(id => id !== 'interior')], [{ style: 'real' }, LAYERS]].forEach(([o, want]) => {
+  [[{}, LAYERS.filter(id => !LIT_ONLY.includes(id))], [{ style: 'real' }, LAYERS]].forEach(([o, want]) => {
     const { built } = buildAll({ ...options, ...o });
     assert.deepEqual(built.map(b => b.L.id), want, 'the fixture has something for every layer');
     built.forEach(({ want, L }) => {
@@ -50,7 +52,7 @@ test('the demo house: every layer builds, the interior the real style\'s alone, 
   const demo = loadModel('fixture-demo.md');
   const opts = { car: { profile: demo.car.profile, path: demo.car.path }, surroundings: demo.surroundings };
   const pv = demo.future.items.find(it => it.kind === 'pv');
-  [[{}, LAYERS.filter(id => id !== 'interior')], [{ style: 'real' }, LAYERS]].forEach(([o, want]) => {
+  [[{}, LAYERS.filter(id => !LIT_ONLY.includes(id))], [{ style: 'real' }, LAYERS]].forEach(([o, want]) => {
     const { built, byId } = buildAll({ ...opts, ...o }, demo);
     assert.deepEqual(built.map(b => b.L.id), want, `${o.style || 'simple'}: something for every layer`);
     assert.equal(byId.future.lift.children.filter(m => m.userData.panel).length, pv.panels);

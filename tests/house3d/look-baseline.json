@@ -731,6 +731,22 @@
   "Mesh furniture: MeshStandardMaterial #a59f95 #000000 0.85 0 1 transparent=false side=0",
   "Mesh furniture: MeshStandardMaterial #d6c2a2 #000000 0.85 0 1 transparent=false side=0"
  ],
+ "fixtures": [
+  "Mesh fixture: MeshStandardMaterial #3b3d40 #000000 0.85 0 1 transparent=false side=0",
+  "Mesh glow: MeshBasicMaterial #000000 - - - 1 transparent=true side=0",
+  "Mesh glow: MeshBasicMaterial #000000 - - - 1 transparent=true side=0",
+  "Mesh wash: MeshBasicMaterial #000000 - - - 1 transparent=true side=0 map=1009 1,0.5 0,0.5 -",
+  "Mesh wash: MeshBasicMaterial #000000 - - - 1 transparent=true side=0 map=1009 1,0.5 0,0.5 -",
+  "Mesh fixture: MeshStandardMaterial #eeeeeb #000000 0.85 0 1 transparent=false side=0",
+  "Mesh fixture: MeshStandardMaterial #eeeeeb #000000 0.85 0 1 transparent=false side=0",
+  "Mesh fixture: MeshStandardMaterial #eeeeeb #000000 0.85 0 1 transparent=false side=0",
+  "Mesh glow: MeshBasicMaterial #000000 - - - 1 transparent=true side=0",
+  "Sprite halo: SpriteMaterial #000000 - - - 1 transparent=true side=0 map=1009 1,1 0,0 -",
+  "Mesh fixture: MeshStandardMaterial #b89568 #ffcf8a 0.85 0 1 transparent=false side=2",
+  "LineSegments weave: LineBasicMaterial #6e5434 - - - 0.7 transparent=true side=0",
+  "Mesh cord: MeshStandardMaterial #3b3d40 #000000 0.85 0 1 transparent=false side=0",
+  "Sprite halo: SpriteMaterial #000000 - - - 1 transparent=true side=0 map=1009 1,1 0,0 -"
+ ],
  "lights": [
   "Mesh fixture: MeshStandardMaterial #383e42 #ffcf8a 0.85 0 1 transparent=false side=0",
   "Sprite halo: SpriteMaterial #ffffff - - - 0 transparent=true side=0 map=1009 1,1 0,0 -",
