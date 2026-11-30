@@ -78,7 +78,8 @@ house3d/           the engine: core house3d.js, scene/ (kit, sun, the marker
                    viewer.html, the placement page place.html, vendored
                    three.js with its Basis transcoder
 scripts/           house3d_model.py (the model format: its docstring is the
-                   format's reference; read, validate, merge layers),
+                   format's reference; read, validate, merge layers and
+                   shared roof geometry helpers such as roof_planes),
                    house3d_viewer.py (viewer build and privacy scan),
                    house3d-bake.sh with house3d-bake-export.mjs (the meshes
                    to bake, through the engine tests' harness) and
