@@ -22,7 +22,8 @@ have yet, each placed on the plan, a pv item on a roof with its panels fitting.
 
 Roofs: geometry.roofs.<id>.kind is "shed" (the default), "hip", "gable" or "flat". A shed
 roof has an outline [[x, z], ...] and falls east or west along x from high_x, or north (-z) or
-south (+z) along z from high_z, at high_y by pitch_deg or slope. The other kinds are a set of
+south (+z) along z from high_z, at high_y by pitch_deg or slope; its heights are the underside of
+the slab, thick above them, so an elevation's mark on the roof's top is thick higher. The other kinds are a set of
 wings, rects [[x0, z0, x1, z1], ...] with the overhang included, each wing overlapping the next
 (wings that only touch are refused): hip and gable have eave_y, the roof line at the wings' edges,
 and pitch_deg or slope, a gable also ridge "x" or "z" (the axis its ridge runs along); flat has y.
@@ -52,6 +53,18 @@ a furnisher out of it). A stair is a straight flight, its rect climbing to the e
 y0 to y1, about STAIR_RISE a step; a landing is a slab whose top is y1; an L or U stair is two
 flights and a landing. showcase.level_names {"<index>": name} names the storeys in a viewer's
 picker; without it one above ground is "N. korrus", one below "Kelder".
+
+Openings: a window or glass door may have panes, its divisions as drawn: {"v": [...], "h": [...]},
+the bars' centres as ascending shares (0 to 1, the ends excluded, PANE_BARS of each at most) of the
+opening's width from the wall's a end, as c runs, and of its height from the bottom; {} is one
+undivided pane, and without panes each consumer keeps its own convention. A door may have sidelights,
+[{"end": "a" | "b", "w": m}], glass as high as the door beside its leaf at that end of the opening, at
+most one at each, SIDELIGHT_MIN wide at least and the leaf DOOR_LEAF_MIN; not on a door with
+glass, hinge, swing or open.
+
+Ground: geometry.ground (optional) is the height of the ground round the house, 0 (the default) or
+-1.5 to -0.2 (GROUND). Every height in the model is still measured from floor 0. The viewers draw
+the ground at 0 and ignore it; a scale model builds the socle between it and floor 0.
 
 Look: geometry.look (optional) is the house's finishes in the real style; without it the engine
 draws a light, matt architectural model. surfaces maps an engine surface name (SURFACES) to
@@ -209,6 +222,10 @@ EDGE_KEYS = {"sofa": {"back": None, "arm": None}, "chair": {"back": 1}, "office_
 RECT_ONLY_KINDS = ("stove", "plant", "picture", "stair", "landing")
 WALL_HUNG_KINDS = ("mirror", "picture")  # y0 above the floor
 PICTURE_ARTS = 4  # a picture's art: the engine's three palettes, 0 by default, or 3, its grey-blue brush strokes
+PANE_BARS = 6  # how many bars an opening's panes may have each way
+DOOR_LEAF_MIN = 0.6  # the leaf a door's sidelights leave, at least
+SIDELIGHT_MIN = 0.1  # a sidelight's width, at least: its frame and some glass
+GROUND = (-1.5, -0.2)  # geometry.ground when it is not 0
 DOOR_GLASS_MARGIN = 0.2  # how far a door's glass strip stays inside its opening on each side
 QUARTER_TURNS = (0, 90, 180, 270)
 PANEL = (1.72, 1.13)  # a PV panel's long and short side; the engine lays them out the same way
@@ -481,6 +498,42 @@ def _door_glass_ok(o):
     if o.get("kind") != "door" or not (_num(g) and _num(gc)) or g <= 0:
         return False
     return abs(gc - o["c"]) + g / 2 <= o["w"] / 2 - DOOR_GLASS_MARGIN + 1e-9
+
+
+def _panes_ok(o):
+    """A window's or glass door's divisions: ascending shares strictly between 0 and 1."""
+    p = o["panes"]
+    if (
+        o.get("kind") not in ("window", "glassdoor")
+        or not isinstance(p, dict)
+        or set(p) - {"v", "h"}
+    ):
+        return False
+    return all(
+        isinstance(bars, list)
+        and len(bars) <= PANE_BARS
+        and all(_num(s) and 0 < s < 1 for s in bars)
+        and all(s < t for s, t in pairwise(bars))
+        for bars in p.values()
+    )
+
+
+def _sidelights_ok(o):
+    """A door's glass beside its leaf: one at each end at most, and a leaf between them."""
+    lights = o["sidelights"]
+    if o.get("kind") != "door" or {"glass", "glass_c", "hinge", "swing", "open"} & set(o):
+        return False
+    if not (isinstance(lights, list) and lights):
+        return False
+    if not all(isinstance(s, dict) and set(s) == {"end", "w"} and _num(s["w"]) for s in lights):
+        return False
+    ends = [s["end"] for s in lights]
+    return (
+        all(e in ("a", "b") for e in ends)
+        and len(set(ends)) == len(ends)
+        and all(s["w"] >= SIDELIGHT_MIN for s in lights)
+        and o["w"] - sum(s["w"] for s in lights) >= DOOR_LEAF_MIN - 1e-9
+    )
 
 
 def _door_swing_ok(o, w):
@@ -916,6 +969,10 @@ def validate(layers):
         bad(f"geometry: levels {levels!r} must be ascending floor heights holding 0")
         levels = [0]
     ground = levels.index(0)
+    if "ground" in model:
+        g = model["ground"]
+        if not _num(g) or not (g == 0 or GROUND[0] <= g <= GROUND[1]):
+            bad(f"geometry: ground {g!r} is not 0 or {GROUND[0]} to {GROUND[1]}")
     if "ceilings" in model:
         cs = model["ceilings"]
         if not (isinstance(cs, list) and len(cs) == len(levels) and all(_num(c) for c in cs)):
@@ -995,6 +1052,17 @@ def validate(layers):
                 bad(
                     f"{where}.openings[{j}]: glass is a door's strip, wider than 0 and at least 0.2 "
                     "inside the opening on each side, at glass_c if given"
+                )
+            if "panes" in o and not _panes_ok(o):
+                bad(
+                    f"{where}.openings[{j}]: panes is a window's or glass door's v and h bars, each "
+                    f"at most {PANE_BARS} ascending shares between 0 and 1"
+                )
+            if "sidelights" in o and not _sidelights_ok(o):
+                bad(
+                    f"{where}.openings[{j}]: sidelights is a door's [{{end a or b, w}}], one at each "
+                    f"end at most, its leaf at least {DOOR_LEAF_MIN} wide and without glass, hinge, "
+                    "swing or open"
                 )
             if ("hinge" in o or "swing" in o or "open" in o) and not _door_swing_ok(o, w):
                 bad(

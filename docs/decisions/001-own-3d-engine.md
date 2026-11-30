@@ -1,6 +1,6 @@
 # ADR-001: The 3D view is our own three.js engine over the measured house model
 
-- **Status:** Accepted (2026-11-29)
+- **Status:** Accepted (2026-11-30)
 - **Related:** [estate ADR-001](https://github.com/khelias/khe-architecture/blob/main/decisions/001-repo-per-product.md), [estate ADR-012](https://github.com/khelias/khe-architecture/blob/main/decisions/012-estate-architecture-is-public.md), [estate ADR-043](https://github.com/khelias/khe-architecture/blob/main/decisions/043-household-parts-are-public-source-built-into-khe-sites.md), [estate ADR-052](https://github.com/khelias/khe-architecture/blob/main/decisions/052-the-3d-house-engine-has-a-repo-of-its-own.md)
 
 ## Context
@@ -109,6 +109,12 @@ JSON:
    one a light device names glows with that light's state and level, one
    none names glows whenever it is dark unless its `night` is false (a lamp
    that will never reach HA).
+   What the drawings give for a scale model is in the format too (amended
+   2026-11-30): an opening's `panes`, its bars as shares from the wall's a
+   end and from the foot, a door's `sidelights`, and `ground`, the height of
+   the ground round the house below floor 0. The views draw the first two
+   and not the last, since their ground is floor 0: a lower one would move
+   the lot, the car and everything in the yard with it.
 5. **The engine has a repo of its own** (amended 2026-11-24). It moved here
    from khe-home-assistant with the format, the validator, the viewer build
    and the made-up test houses. khe-home-assistant keeps the HA card, and it

@@ -167,6 +167,14 @@ def _glass_c_outside(L):
     o.update(glass=0.2, glass_c=o["c"] + o["w"] / 2 - 0.1)
 
 
+def _panes(L, j, panes):
+    _walls(L)[0]["openings"][j]["panes"] = panes
+
+
+def _lights(L, lights, j=2):
+    _walls(L)[0]["openings"][j]["sidelights"] = lights
+
+
 def _hinge_on_window(L):
     _walls(L)[0]["openings"][0].update(hinge="a", swing=[0, 1])
 
@@ -512,6 +520,27 @@ MUTATIONS = [
     ("glass on a window", _glass_on_window, "walls[0].openings[0]: glass is a door's strip"),
     ("a glass strip too wide for its door", _glass_too_wide, "walls[0].openings[2]: glass is a door's strip"),
     ("a glass strip off its leaf", _glass_c_outside, "walls[0].openings[2]: glass is a door's strip"),
+    ("panes on a door", lambda L: _panes(L, 2, {}), "walls[0].openings[2]: panes is a window's or glass door's"),
+    ("panes as a number", lambda L: _panes(L, 0, 3), "walls[0].openings[0]: panes is a window's or glass door's"),
+    ("panes with an unknown key", lambda L: _panes(L, 0, {"x": [0.5]}), "walls[0].openings[0]: panes is"),
+    ("a pane bar on the edge", lambda L: _panes(L, 0, {"v": [0, 0.5]}), "walls[0].openings[0]: panes is"),
+    ("pane bars out of order", lambda L: _panes(L, 0, {"h": [0.6, 0.4]}), "walls[0].openings[0]: panes is"),
+    ("seven pane bars", lambda L: _panes(L, 0, {"v": [i / 8 for i in range(1, 8)]}), "walls[0].openings[0]: panes is"),
+    ("a pane bar that is no number", lambda L: _panes(L, 0, {"v": ["0.5"]}), "walls[0].openings[0]: panes is"),
+    ("pane bars not a list", lambda L: _panes(L, 0, {"v": 0.5}), "walls[0].openings[0]: panes is"),
+    ("sidelights on a window", lambda L: _lights(L, [{"end": "a", "w": 0.2}], 0), "walls[0].openings[0]: sidelights is a door's"),
+    ("sidelights empty", lambda L: _lights(L, []), "walls[0].openings[2]: sidelights is a door's"),
+    ("a sidelight at no end", lambda L: _lights(L, [{"end": "c", "w": 0.2}]), "walls[0].openings[2]: sidelights is"),
+    ("two sidelights at one end", lambda L: _lights(L, [{"end": "a", "w": 0.1}, {"end": "a", "w": 0.1}]), "walls[0].openings[2]: sidelights is"),
+    ("a sidelight of no width", lambda L: _lights(L, [{"end": "a", "w": 0}]), "walls[0].openings[2]: sidelights is"),
+    ("a sidelight thinner than its frame", lambda L: _lights(L, [{"end": "a", "w": 0.05}]), "walls[0].openings[2]: sidelights is"),
+    ("a sidelight that leaves no leaf", lambda L: _lights(L, [{"end": "a", "w": 0.8}]), "walls[0].openings[2]: sidelights is"),
+    ("a sidelight beside a glass strip", lambda L: (_lights(L, [{"end": "a", "w": 0.2}]), _walls(L)[0]["openings"][2].update(glass=0.1)), "walls[0].openings[2]: sidelights is"),
+    ("a sidelight on an open door", lambda L: (_lights(L, [{"end": "a", "w": 0.2}]), _walls(L)[0]["openings"][2].update(hinge="a", swing=[0, 1])), "walls[0].openings[2]: sidelights is"),
+    ("ground above the floor", lambda L: L["geometry"].update(ground=0.3), "geometry: ground 0.3 is not 0 or -1.5 to -0.2"),
+    ("ground a hair under the floor", lambda L: L["geometry"].update(ground=-0.1), "geometry: ground -0.1 is not 0 or"),
+    ("ground too low", lambda L: L["geometry"].update(ground=-2), "geometry: ground -2 is not 0 or"),
+    ("ground a word", lambda L: L["geometry"].update(ground="low"), "geometry: ground 'low' is not 0 or"),
     ("a hinge on a window", _hinge_on_window, "walls[0].openings[0]: an open door has hinge a or b"),
     ("a swing along the wall", _swing_along_wall, "walls[0].openings[2]: an open door has hinge a or b"),
     ("a hinge without a swing", _hinge_without_swing, "walls[0].openings[2]: an open door has hinge a or b"),
@@ -582,6 +611,21 @@ class Mutations(unittest.TestCase):
         L = layers()
         _site(L)["props"] = [{"id": f"p{i}", "kind": k, "at": [2 + i, 2], "rot": [0, 90, 180, 270][i % 4]} for i, k in enumerate(hm.PROP_KINDS)]
         self.assertEqual([p for p in hm.validate(L) if "props" in p], [])
+
+    def test_panes_sidelights_and_ground_validate(self):
+        for panes in ({}, {"v": []}, {"v": [0.22]}, {"h": [0.5]}, {"v": [0.1, 0.9], "h": [0.3, 0.6]}):
+            L = layers()
+            _panes(L, 0, panes)
+            self.assertEqual(hm.validate(L), [], panes)
+        for lights in ([{"end": "a", "w": 0.3}], [{"end": "a", "w": 0.15}, {"end": "b", "w": 0.2}]):
+            L = layers()
+            _walls(L)[0]["openings"][2].update(w=1.0)
+            _lights(L, lights)
+            self.assertEqual(hm.validate(L), [], lights)
+        for ground in (0, -0.2, -1.5):
+            L = layers()
+            L["geometry"]["ground"] = ground
+            self.assertEqual(hm.validate(L), [], ground)
 
     def test_each_mutation_reports_its_problem(self):
         base = layers()

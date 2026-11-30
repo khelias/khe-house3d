@@ -111,6 +111,20 @@ export function crossings(a, b, segs) {
   return out;
 }
 
+/**
+ * barsOf(o) -> { v: [x, ...], h: [y, ...] }
+ * An opening's bars: v distances along the wall from its a end, h heights over the opening's foot.
+ * Its panes where the model gives them, else a wide glass door's centre mullion.
+ */
+export function barsOf(o) {
+  if (o.kind === 'door') return { v: [], h: [] };
+  if (!o.panes) return { v: o.kind === 'glassdoor' && o.w >= MULLION_MIN ? [o.c] : [], h: [] };
+  return { v: (o.panes.v || []).map(s => o.c - o.w / 2 + o.w * s), h: (o.panes.h || []).map(s => o.h * s) };
+}
+
+// a sidelight's two sides along the wall: the opening's end it stands at, and the leaf's side
+export const sidelightSpan = (o, s) => (s.end === 'a' ? [o.c - o.w / 2, o.c - o.w / 2 + s.w] : [o.c + o.w / 2 - s.w, o.c + o.w / 2]);
+
 export default function build({ THREE, kit, C, model, roof, ceiling, state, look, storeys: st, bands, levelOf, storeyOf }) {
   const { basic, mats, edges, box, near } = kit;
   const lit = look.lit;
@@ -215,6 +229,18 @@ export default function build({ THREE, kit, C, model, roof, ceiling, state, look
           b.position.set(hx + (dx * lw) / 2, top / 2, s * (w.t / 2 + LEAF_T / 2) + (dz * lw) / 2);
           b.rotation.y = Math.atan2(-dz, dx);
           b.userData.leaf = true;
+        } else if (o.sidelights) {
+          // glass beside the leaf at an end of the opening, a post between the two
+          let l0 = x0 + FRAME, l1 = x1 - FRAME;
+          o.sidelights.forEach(s => {
+            const [s0, s1] = sidelightSpan(o, s), atA = s.end === 'a', p = atA ? s1 : s0;
+            if (atA) l0 = p + FRAME / 2;
+            else l1 = p - FRAME / 2;
+            pane((s0 + s1) / 2, s.w, 0, top).userData.sidelight = true;
+            bar(s0 + FRAME / 2, s1 - FRAME / 2, 0, FRAME);
+            bar(p - FRAME / 2, p + FRAME / 2, 0, top).userData.mullion = true;
+          });
+          leaf(l0, l1, 0, top);
         } else if (!o.glass) leaf(x0 + FRAME, x1 - FRAME, 0, top);
         else {
           // a vertical glass strip down the leaf at glass_c (its middle by default), with leaf
@@ -234,7 +260,9 @@ export default function build({ THREE, kit, C, model, roof, ceiling, state, look
       bar(x0, x0 + FRAME, y0, y1);
       bar(x1 - FRAME, x1, y0, y1);
       bar(x0 + FRAME, x1 - FRAME, y1 - FRAME, y1);
-      if (o.kind === 'glassdoor' && o.w >= MULLION_MIN) bar(o.c - FRAME / 2, o.c + FRAME / 2, y0 + FRAME, y1 - FRAME).userData.mullion = true;
+      const bars = barsOf(o);
+      bars.v.forEach(x => { bar(x - FRAME / 2, x + FRAME / 2, y0 + FRAME, y1 - FRAME).userData.mullion = true; });
+      bars.h.forEach(y => { bar(x0 + FRAME, x1 - FRAME, y0 + y - FRAME / 2, y0 + y + FRAME / 2).userData.transom = true; });
       if (!trims) return;
       const sill = o.kind === 'window' && o.sill > 0;
       // never through a cut or a roof
@@ -364,19 +392,26 @@ export default function build({ THREE, kit, C, model, roof, ceiling, state, look
     const mesh = new THREE.Mesh(geo, m.wall);
     mesh.renderOrder = 2;
     g.add(mesh, edges(geo, m.edge, 20));
-    ops.filter(o => o.kind !== 'door').forEach(o => {
-      const sill = o.sill || 0;
-      const pg = new THREE.PlaneGeometry(o.w, o.h);
-      const p = new THREE.Mesh(pg, m.glass);
-      p.position.set(o.c, sill + o.h / 2, 0);
+    const pane = (x0, x1, y0, h) => {
+      const pg = new THREE.PlaneGeometry(x1 - x0, h), p = new THREE.Mesh(pg, m.glass);
+      p.position.set((x0 + x1) / 2, y0 + h / 2, 0);
       p.renderOrder = 3;
       const pe = edges(pg, m.glassEdge);
       pe.position.copy(p.position);
       g.add(p, pe);
-      if (o.kind === 'glassdoor' && o.w >= MULLION_MIN) {
-        const mull = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(o.c, 0, 0), new THREE.Vector3(o.c, o.h, 0)]);
-        g.add(new THREE.LineSegments(mull, m.glassEdge));
+    };
+    ops.forEach(o => {
+      // a door is an open hole but for its sidelights
+      if (o.kind === 'door') {
+        (o.sidelights || []).forEach(s => pane(...sidelightSpan(o, s), 0, o.h));
+        return;
       }
+      const sill = o.sill || 0;
+      pane(o.c - o.w / 2, o.c + o.w / 2, sill, o.h);
+      const bars = barsOf(o), line = [];
+      bars.v.forEach(x => line.push(new THREE.Vector3(x, sill, 0), new THREE.Vector3(x, sill + o.h, 0)));
+      bars.h.forEach(y => line.push(new THREE.Vector3(o.c - o.w / 2, sill + y, 0), new THREE.Vector3(o.c + o.w / 2, sill + y, 0)));
+      if (line.length) g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(line), m.glassEdge));
     });
     parent.add(g);
   }

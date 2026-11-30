@@ -150,6 +150,48 @@ test('a glass door narrower than 1.2 m has no centre mullion, in both styles', (
   assert.equal(lines.length, 1, 'one mullion line, the wide door\'s');
 });
 
+test('panes: bars at their shares from the wall\'s a end and from the foot, in both styles', () => {
+  const op = { kind: 'window', c: 1.6, w: 2, h: 1.3, sill: 0.9, panes: { v: [0.2], h: [0.5] } };
+  const build = (o, style, flip) => {
+    const m = structuredClone(model), w = m.walls[INNER];
+    if (flip) [w.a, w.b] = [w.b, w.a];
+    w.openings = [o];
+    const ctx = makeCtx(style ? { ...options, style } : options, m).ctx;
+    return wallGroup(buildLayer(BUILDERS[LAYERS.indexOf('building')], 'building', ctx).group, w);
+  };
+  [false, true].forEach(flip => {
+    const g = build(op, 'real', flip);
+    assert.deepEqual(g.children.filter(o => o.userData.mullion).map(o => +o.position.x.toFixed(6)), [1]);
+    assert.deepEqual(g.children.filter(o => o.userData.transom).map(o => +o.position.y.toFixed(6)), [1.55]);
+    const lines = build(op, '', flip).children.filter(o => o.type === 'LineSegments' && o.geometry.type === 'BufferGeometry');
+    assert.deepEqual(Array.from(lines[0].geometry.attributes.position.array).map(v => +v.toFixed(3)), [1, 0.9, 0, 1, 2.2, 0, 0.6, 1.55, 0, 2.6, 1.55, 0]);
+  });
+  const wide = { kind: 'glassdoor', c: 1.6, w: 2, h: 2.1, panes: {} };
+  assert.equal(build(wide, 'real').children.filter(o => o.userData.mullion).length, 0, 'one undivided pane');
+  assert.equal(build(wide, '').children.filter(o => o.type === 'LineSegments' && o.geometry.type === 'BufferGeometry').length, 0);
+});
+
+test('a door\'s sidelights stand beside its leaf, in both styles', () => {
+  const build = (lights, style) => {
+    const m = structuredClone(model);
+    m.walls[INNER].openings = [{ kind: 'door', c: 1.6, w: 1.6, h: 2.1, sidelights: lights }];
+    return wallGroup(buildLayer(BUILDERS[LAYERS.indexOf('building')], 'building', makeCtx(style ? { ...options, style } : options, m).ctx).group, m.walls[INNER]);
+  };
+  const at = v => +v.toFixed(6);
+  [['a', 0.98, 1.19, 2.34], ['b', 2.22, 0.86, 2.01]].forEach(([end, glass, l0, l1]) => {
+    const g = build([{ end, w: 0.36 }], 'real');
+    assert.deepEqual(g.children.filter(o => o.userData.sidelight).map(o => at(o.position.x)), [glass]);
+    const leaf = g.children.filter(o => o.userData.leaf);
+    assert.equal(leaf.length, 1);
+    const p = leaf[0].geometry.parameters.width;
+    assert.deepEqual([at(leaf[0].position.x - p / 2), at(leaf[0].position.x + p / 2)], [l0, l1]);
+    assert.equal(g.children.filter(o => o.userData.mullion).length, 1, 'a post between the two');
+    const pane = build([{ end, w: 0.36 }], '').children.filter(o => o.isMesh && o.geometry.type === 'PlaneGeometry');
+    assert.deepEqual(pane.map(o => at(o.position.x)), [glass]);
+  });
+  assert.equal(build([{ end: 'a', w: 0.3 }, { end: 'b', w: 0.3 }], 'real').children.filter(o => o.userData.sidelight).length, 2);
+});
+
 test('real style: corner boards at every corner, fillers at the outer ones only, split at the cut', () => {
   const { byId } = buildAll({ ...options, style: 'real' });
   // the U's seven outer corners take boards and fillers, its three inner corners boards only
