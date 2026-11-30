@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { THREE, E, buildAll, loadModel, modelFrame, homeBox, createKit, hexOf, model } from './engine-harness.mjs';
 
-const { roofFaces, roofPeak, chimneysOf, houseTop } = await import(new URL('house3d.js', E));
+const { roofFaces, roofNormal, roofPeak, chimneysOf, houseTop } = await import(new URL('house3d.js', E));
 const { crossings } = await import(new URL('scene/layers/building.js', E));
 
 const two = loadModel('fixture-twostorey.md');
@@ -308,11 +308,18 @@ test('pitched wing roofs carry slope-aligned UVs and roof texture while flat roo
   assert.equal(roofs.porch.geometry.attributes.uv.count, roofs.porch.geometry.attributes.position.count);
 });
 
-test('shed roofs carry roof texture and uphill v for both falls east and falls west', () => {
-  for (const falls of ['east', 'west']) {
+test('shed roofs carry roof texture, uphill v, normal and PV tilt for all four falls directions', () => {
+  for (const falls of ['east', 'west', 'north', 'south']) {
     const m = structuredClone(model);
     m.look = { ...(m.look || {}), roof: { pattern: 'seam' } };
-    for (const r of Object.values(m.roofs)) r.falls = falls;
+    for (const r of Object.values(m.roofs)) {
+      r.falls = falls;
+      if (falls === 'north' || falls === 'south') {
+        const zs = r.outline.map(p => p[1]);
+        r.high_z = falls === 'south' ? Math.min(...zs) : Math.max(...zs);
+        delete r.high_x;
+      }
+    }
     const { built } = buildAll({ style: 'real' }, m);
     const roofs = roofMeshesOf(built.find(b => b.want === 'building').L);
     const ids = Object.keys(m.roofs);
@@ -321,15 +328,33 @@ test('shed roofs carry roof texture and uphill v for both falls east and falls w
       const mesh = roofs[id], pos = mesh.geometry.attributes.position, uv = mesh.geometry.attributes.uv;
       assert.ok(mesh.material[0].map !== null, `${falls} ${id}: has roofMap`);
       assert.equal(uv.count, pos.count);
-      // compare the highest-x and lowest-x vertices: v must be higher at the uphill end
-      let loX = Infinity, hiX = -Infinity, vAtLo = 0, vAtHi = 0;
+      const axis = falls === 'east' || falls === 'west' ? 'x' : 'z';
+      let lo = Infinity, hi = -Infinity, vAtLo = 0, vAtHi = 0;
       for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), v = uv.getY(i);
-        if (x < loX) { loX = x; vAtLo = v; }
-        if (x > hiX) { hiX = x; vAtHi = v; }
+        const c = axis === 'x' ? pos.getX(i) : pos.getZ(i), v = uv.getY(i);
+        if (c < lo) { lo = c; vAtLo = v; }
+        if (c > hi) { hi = c; vAtHi = v; }
       }
-      if (falls === 'east') assert.ok(vAtLo > vAtHi, `falls east ${id}: v increases uphill (towards low x)`);
-      else assert.ok(vAtHi > vAtLo, `falls west ${id}: v increases uphill (towards high x)`);
+      if (falls === 'east' || falls === 'south') assert.ok(vAtLo > vAtHi, `falls ${falls} ${id}: v increases uphill (towards low ${axis})`);
+      else assert.ok(vAtHi > vAtLo, `falls ${falls} ${id}: v increases uphill (towards high ${axis})`);
+    }
+    const n = roofNormal(m, ids[0]);
+    if (falls === 'north') assert.ok(n[2] < 0 && Math.abs(n[0]) < 1e-9, 'north shed normal leans toward -z');
+    if (falls === 'south') assert.ok(n[2] > 0 && Math.abs(n[0]) < 1e-9, 'south shed normal leans toward +z');
+    if (falls === 'north' || falls === 'south') {
+      const pvM = structuredClone(m);
+      const r0 = pvM.roofs[ids[0]];
+      const xs = r0.outline.map(p => p[0]), zs = r0.outline.map(p => p[1]);
+      pvM.future = {
+        as_of: '2026-11-30',
+        items: [{ id: 'pv-ns', kind: 'pv', name: 'PV', roof: ids[0], pos: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2], rot: 0, size: [2, 2], kwp: 1, panels: 2 }],
+      };
+      const { built: pvBuilt } = buildAll({ style: 'real' }, pvM);
+      const fut = pvBuilt.find(b => b.want === 'future').L;
+      const panels = [];
+      (fut.lift || fut.group).traverse(o => { if (o.userData?.panel) panels.push(o); });
+      assert.ok(panels.length > 0, `${falls}: PV panels built`);
+      assert.ok(Math.abs(panels[0].rotation.x) > 0.05 && Math.abs(panels[0].rotation.z) < 1e-6, `${falls}: PV panels tilt along z`);
     }
   }
 });

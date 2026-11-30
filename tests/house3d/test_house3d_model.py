@@ -762,6 +762,38 @@ class RoofKinds(unittest.TestCase):
         self.assertAlmostEqual(hm.roof_height(wing_n, 37.3, 5), 5)
         self.assertAlmostEqual(hm.roof_height(wing_n, 31, 20), 5 - 6.3 * math.tan(math.radians(7)))
 
+    def test_shed_four_directions_and_roof_planes(self):
+        outline = [[0, 0], [10, 0], [10, 8], [0, 8]]
+        slope = 0.2
+        cases = [
+            ("east", {"high_x": 0, "high_y": 4.0}, (0, 0, 4.0), (10, 5, 2.0), (-slope, 0.0, 4.0)),
+            ("west", {"high_x": 10, "high_y": 4.0}, (10, 0, 4.0), (0, 5, 2.0), (slope, 0.0, 2.0)),
+            ("south", {"high_z": 0, "high_y": 4.0}, (5, 0, 4.0), (5, 8, 2.4), (0.0, -slope, 4.0)),
+            ("north", {"high_z": 8, "high_y": 4.0}, (5, 8, 4.0), (5, 0, 2.4), (0.0, slope, 2.4)),
+        ]
+        for falls, ref, (x0, z0, y0), (x1, z1, y1), plane in cases:
+            r = {"outline": outline, "slope": slope, "falls": falls, "thick": 0.2, **ref}
+            self.assertEqual(hm._roof_problems("r", r), [], falls)
+            self.assertAlmostEqual(hm.roof_height(r, x0, z0), y0)
+            self.assertAlmostEqual(hm.roof_height(r, x1, z1), y1)
+            planes = hm.roof_planes(r)
+            self.assertEqual(len(planes), 1)
+            for got, want in zip(planes[0][0], plane):
+                self.assertAlmostEqual(got, want)
+        bad_dir = {"outline": outline, "slope": slope, "falls": "up", "high_x": 0, "high_y": 4.0, "thick": 0.2}
+        self.assertTrue(any("east, west, north or south" in p for p in hm._roof_problems("r", bad_dir)))
+        missing_hz = {"outline": outline, "slope": slope, "falls": "north", "high_x": 0, "high_y": 4.0, "thick": 0.2}
+        self.assertTrue(any("high_z is not a number" in p for p in hm._roof_problems("r", missing_hz)))
+        # wing roofs return one plane list per wing aligned with roof_rects()
+        roofs = _geo(twostorey())["roofs"]
+        main = roofs["main"]
+        main_planes = hm.roof_planes(main)
+        self.assertEqual(len(main_planes), len(hm.roof_rects(main)))
+        for q, ps in zip(hm.roof_rects(main), main_planes):
+            cx, cz = (q[0] + q[2]) / 2, (q[1] + q[3]) / 2
+            self.assertAlmostEqual(min(a * cx + b * cz + c for a, b, c in ps), hm._wing_height(main, q, cx, cz))
+        self.assertEqual(hm.roof_planes(roofs["porch"]), [[(0.0, 0.0, float(roofs["porch"]["y"]))]])
+
 
 def _fixture(L, i):
     return _geo(L)["fixtures"][i]

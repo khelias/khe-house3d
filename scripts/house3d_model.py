@@ -21,16 +21,17 @@ clear it while it opens. The future items are optional too: things the house doe
 have yet, each placed on the plan, a pv item on a roof with its panels fitting.
 
 Roofs: geometry.roofs.<id>.kind is "shed" (the default), "hip", "gable" or "flat". A shed
-roof has an outline [[x, z], ...] and falls east or west along x from high_x at high_y by
-pitch_deg or slope. The other kinds are a set of wings, rects [[x0, z0, x1, z1], ...] with
-the overhang included, each wing overlapping the next (wings that only touch are refused):
-hip and gable have eave_y, the roof line at the wings' edges, and pitch_deg or slope, a gable
-also ridge "x" or "z" (the axis its ridge runs along); flat has y. The height at (x, z) is the
-highest wing there: hip eave_y + slope * the distance to the wing's nearest edge, gable to the
-nearest edge across the ridge, flat y; outside every wing the nearest wing's at the nearest
-point. roof_height(), roof_rects(), roof_bbox() and roof_area() read every kind. PV items lie
-on a shed roof inside its outline, or on one face of a hip or gable roof: inside one wing, on one
-side of its ridge, where that wing is the roof's surface; never on a flat roof.
+roof has an outline [[x, z], ...] and falls east or west along x from high_x, or north (-z) or
+south (+z) along z from high_z, at high_y by pitch_deg or slope. The other kinds are a set of
+wings, rects [[x0, z0, x1, z1], ...] with the overhang included, each wing overlapping the next
+(wings that only touch are refused): hip and gable have eave_y, the roof line at the wings' edges,
+and pitch_deg or slope, a gable also ridge "x" or "z" (the axis its ridge runs along); flat has y.
+The height at (x, z) is the highest wing there: hip eave_y + slope * the distance to the wing's
+nearest edge, gable to the nearest edge across the ridge, flat y; outside every wing the nearest
+wing's at the nearest point. roof_height(), roof_planes(), roof_rects(), roof_bbox() and
+roof_area() read every kind. PV items lie on a shed roof inside its outline, or on one face of a
+hip or gable roof: inside one wing, on one side of its ridge, where that wing is the roof's
+surface; never on a flat roof.
 
 Storeys: geometry.levels is the floor heights, ascending and holding 0, the ground storey's
 (default [0]): [-2.6, 0, 2.9] has a basement, [0, 1.4, 2.8] a split level. A wall, room, chimney
@@ -589,10 +590,39 @@ def _wing_height(roof, q, x, z):
     return roof["eave_y"] + roof_slope(roof) * min(_edge_distances(roof, q, x, z))
 
 
+def roof_planes(roof):
+    """Per-wing plane equations (A, B, C) for y = A*x + B*z + C, aligned with roof_rects(roof)."""
+    kind = _kind(roof)
+    if kind == "shed":
+        s = roof_slope(roof)
+        falls = roof["falls"]
+        if falls == "west":
+            return [[(s, 0.0, roof["high_y"] - s * roof["high_x"])]]
+        if falls == "east":
+            return [[(-s, 0.0, roof["high_y"] + s * roof["high_x"])]]
+        if falls == "north":
+            return [[(0.0, s, roof["high_y"] - s * roof["high_z"])]]
+        return [[(0.0, -s, roof["high_y"] + s * roof["high_z"])]]
+    if kind == "flat":
+        return [[(0.0, 0.0, float(roof["y"]))] for _ in roof["rects"]]
+    s, e = roof_slope(roof), roof["eave_y"]
+    out = []
+    for x0, z0, x1, z1 in roof["rects"]:
+        ds = [(1, 0, -x0), (-1, 0, x1), (0, 1, -z0), (0, -1, z1)]
+        if kind == "gable":
+            ds = ds[2:] if roof["ridge"] == "x" else ds[:2]
+        out.append([(s * a, s * b, e + s * c) for a, b, c in ds])
+    return out
+
+
 def roof_height(roof, x, z):
     """The roof line's height at plan point (x, z), for every kind (see the module docstring)."""
     if _kind(roof) == "shed":
-        sign = -1 if roof["falls"] == "west" else 1
+        falls = roof["falls"]
+        if falls in ("north", "south"):
+            sign = -1 if falls == "north" else 1
+            return roof["high_y"] - sign * (z - roof["high_z"]) * roof_slope(roof)
+        sign = -1 if falls == "west" else 1
         return roof["high_y"] - sign * (x - roof["high_x"]) * roof_slope(roof)
     rects = roof["rects"]
     inside = [q for q in rects if q[0] <= x <= q[2] and q[1] <= z <= q[3]]
@@ -625,11 +655,13 @@ def _validate_roof(rid, roof, bad):
             bad(f"roof {rid}: outline needs three or more [x, z] points")
         if not (_num(roof.get("pitch_deg")) or _num(roof.get("slope"))):
             bad(f"roof {rid}: needs pitch_deg or slope")
-        for k in ("high_x", "high_y"):
+        falls = roof.get("falls")
+        if falls not in ("east", "west", "north", "south"):
+            bad(f"roof {rid}: falls must be east, west, north or south")
+        high_key = "high_z" if falls in ("north", "south") else "high_x"
+        for k in (high_key, "high_y"):
             if not _num(roof.get(k)):
                 bad(f"roof {rid}: {k} is not a number")
-        if roof.get("falls") not in ("east", "west"):
-            bad(f"roof {rid}: falls must be east or west (heights run along x)")
         return
     if "outline" in roof:
         bad(f"roof {rid}: a {kind} roof has rects, not an outline")

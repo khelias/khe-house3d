@@ -237,7 +237,12 @@ const atPlane = ([a, b, c], x, z) => a * x + b * z + c;
  */
 export function roofHeight(r) {
   if (roofKind(r) === 'shed') {
-    const slope = roofSlope(r), sign = r.falls === 'west' ? -1 : 1;
+    const slope = roofSlope(r);
+    if (r.falls === 'north' || r.falls === 'south') {
+      const sign = r.falls === 'north' ? -1 : 1;
+      return (_x, z) => r.high_y - sign * (z - r.high_z) * slope;
+    }
+    const sign = r.falls === 'west' ? -1 : 1;
     return x => r.high_y - sign * (x - r.high_x) * slope;
   }
   const wings = r.rects.map(q => ({ q, planes: wingFaces(r, q).map(f => f.plane) }));
@@ -537,8 +542,13 @@ export function roofNormal(model, roofId, at) {
     const n = Math.hypot(p[0], 1, p[1]);
     return [-p[0] / n, 1 / n, -p[1] / n];
   }
-  const slope = r.slope ?? Math.tan(r.pitch_deg * D2R), sign = r.falls === 'west' ? -1 : 1;
+  const slope = r.slope ?? Math.tan(r.pitch_deg * D2R);
   const n = Math.hypot(slope, 1);
+  if (r.falls === 'north' || r.falls === 'south') {
+    const sign = r.falls === 'north' ? -1 : 1;
+    return [0, 1 / n, (sign * slope) / n];
+  }
+  const sign = r.falls === 'west' ? -1 : 1;
   return [(sign * slope) / n, 1 / n, 0];
 }
 

@@ -636,7 +636,8 @@ export default function build({ THREE, kit, C, model, roof, ceiling, state, look
   const lipOf = thick => (fascia ? Math.min(FASCIA_LIP, thick / 2) : 0);
   function shedRoof(id, points, h, thick) {
     const shape = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, z)));
-    const a = h(1, 0) - h(0, 0), s = a >= 0 ? 1 : -1, scale = Math.hypot(1, Math.abs(a));
+    const gx = h(1, 0) - h(0, 0), gz = h(0, 1) - h(0, 0), alongX = Math.abs(gx) >= Math.abs(gz);
+    const a = alongX ? gx : gz, s = a >= 0 ? 1 : -1, scale = Math.hypot(1, Math.abs(a));
     // with a fascia, two slabs: the fascia's below and the lip's on top, the lip all roof; the
     // caps where they meet are left out, so the fading roof shows no plane inside it
     const lip = lipOf(thick);
@@ -653,7 +654,8 @@ export default function build({ THREE, kit, C, model, roof, ceiling, state, look
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), z = p.getY(i), d = p.getZ(i);
         p.setXYZ(i, x, h(x, z) - roof.gap + d0 + d, z);
-        uv.setXY(i, s * z, s * x * scale);
+        if (alongX) uv.setXY(i, s * z, s * x * scale);
+        else uv.setXY(i, s * x, s * z * scale);
       }
       uv.needsUpdate = true;
       geo.computeVertexNormals();

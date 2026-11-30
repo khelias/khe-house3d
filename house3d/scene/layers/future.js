@@ -79,7 +79,7 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
     // rather than tilted by a slope it does not lie on
     const plane = roof.planeAt(it.roof, ...it.pos);
     if (!plane && roof.faces(it.roof)) return;
-    const [gx, gz] = plane ?? [top(1, 0) - top(0, 0), 0];
+    const [gx, gz] = plane ?? [top(1, 0) - top(0, 0), top(0, 1) - top(0, 0)];
     const tx = Math.atan(gx), tz = Math.atan(gz);
     const [w, d] = it.size, turned = it.rot === 90 || it.rot === 270;
     // on a face the grid is laid out on the slope's true length and drawn back onto the plan, so
