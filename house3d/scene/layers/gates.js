@@ -1,6 +1,6 @@
 // Gates in the fence line, drawn like the fence: lines in the simple style, bars like the bar
 // fence in the lit ones. Each leaf hangs on a pivot so the drive gate can open for the car; a post
-// two gates share is drawn once.
+// two gates share is drawn once. live is true while a gate stands open at all.
 const SLIDE_OFFSET = 0.12; // a sliding leaf runs this far to the lot side of the fence line, past its rails
 const yawOf = (dx, dz) => Math.atan2(-dz, dx); // rotation.y that turns local +x along (dx, dz)
 
@@ -72,6 +72,7 @@ export default function build({ THREE, kit, C, model, frame, look }) {
   // f from 0 (closed) to 1: a sliding leaf moves f times its width past its slide end, a swing leaf
   // turns f times a quarter towards its opens side
   function setGate(gate, f) {
+    gate.f = f;
     gate.leaves.forEach(l => {
       if (gate.g.kind === 'sliding') l.pivot.position.set(l.x + gate.slide[0] * f * gate.w, 0, l.z + gate.slide[1] * f * gate.w);
       else l.pivot.rotation.y = l.closed + l.turn * f;
@@ -80,6 +81,7 @@ export default function build({ THREE, kit, C, model, frame, look }) {
   return {
     id: 'gates',
     group,
+    get live() { return gates.some(gt => gt.f > 0); },
     api: {
       setGate,
       // the gate a path [[x, z], ...] crosses, or null

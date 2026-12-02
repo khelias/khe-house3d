@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import {
   E, SNAPSHOT, LAYERS, THREE, createKit, BUILDERS, seasonOn, seasonWindow, buildLayer, guardLayer,
-  syncCamera, toScreen, releaseVelocity, coast, homeBox, homeDir, homeView, pvNow, roofNormal,
+  syncCamera, toScreen, releaseVelocity, coast, frameStep, homeCamera, homeBox, homeDir, homeView, pvNow, roofNormal,
   roofTop, OrbitControls, sunPosition, gridBearing, sunDirection, sunGlow, realLight, model,
   options, makeCtx, buildAll, describeLayer, hexOf, aoWanted, loadModel
 } from './engine-harness.mjs';
@@ -363,6 +363,27 @@ test('homeDir and homeView: high only on a clearly upright frame, and a smaller 
   const box = homeBox(model), dir = homeDir(0.85);
   const wide = homeView(box, dir, 0.85, 38), close = homeView(box, dir, 0.85, 38, 0.04);
   assert.ok(close.distance < wide.distance * 0.95, 'a smaller margin comes closer');
+});
+
+test('frameStep: a step of at most 0.05 s, 0 on a run\'s first frame, so every easing stays between its ends', () => {
+  assert.deepEqual(frameStep(1000, null, false), { dt: 0, k: 0 }, 'the first frame of a run');
+  const { dt, k } = frameStep(1016, 1000, false);
+  assert.ok(Math.abs(dt - 0.016) < 1e-12 && k > 0 && k < 1);
+  assert.equal(frameStep(3000, 1000, false).dt, 0.05, 'a long gap is one capped step');
+  assert.equal(frameStep(1000, null, true).k, 1, 'reduced motion jumps to the goal');
+});
+
+test('homeCamera: homeView along homeDir at the aspect, its distance held in the orbit\'s limits', () => {
+  const box = homeBox(model);
+  [0.75, 1.2, 1.6].forEach(aspect => {
+    const c = homeCamera(box, aspect, 38, 0.04), dir = homeDir(aspect), h = homeView(box, dir, aspect, 38, 0.04);
+    assert.equal(c.aspect, aspect);
+    assert.ok(c.target.distanceTo(h.target) < 1e-9 && Math.abs(c.distance - h.distance) < 1e-9);
+    assert.ok(c.position.distanceTo(h.target.clone().addScaledVector(dir, h.distance)) < 1e-9);
+  });
+  const near = homeCamera(box, 1.2, 38, 0.04, [0, 5]);
+  assert.equal(near.distance, 5, 'clamped to the orbit\'s farthest');
+  assert.ok(Math.abs(near.position.distanceTo(near.target) - 5) < 1e-9);
 });
 
 test('homeView: the house rooms fit with a margin at every aspect, the carport left out', () => {

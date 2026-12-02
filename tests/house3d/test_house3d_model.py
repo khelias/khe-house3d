@@ -31,6 +31,19 @@ class FixtureModel(unittest.TestCase):
     def test_fixture_validates(self):
         self.assertEqual(hm.validate(layers()), [])
 
+    def test_card_model_hash_is_stable_and_follows_the_model(self):
+        model = hm.card_model(layers())
+        h = hm.card_model_hash(model)
+        self.assertRegex(h, r"^[0-9a-f]{64}$")
+        self.assertEqual(hm.card_model_hash(hm.card_model(layers())), h, "the same model")
+        reordered = json.loads(json.dumps(dict(reversed(list(model.items())))))
+        self.assertEqual(hm.card_model_hash(reordered), h, "key order does not count")
+        moved = copy.deepcopy(model)
+        moved["rooms"][0]["name"] += " x"
+        self.assertNotEqual(hm.card_model_hash(moved), h, "a changed room")
+        self.assertNotIn("room_names", model)
+        self.assertNotIn("showcase", json.dumps(sorted(model)))
+
     def test_merge_is_a_union_of_keys(self):
         L = layers()
         model = hm.merge(L, hm.LAYERS)

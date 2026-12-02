@@ -1,6 +1,6 @@
 // The pergola: wall beam on the rect's north edge, posts on the south edge. The louvres keep a
 // fixed angle because the pergola reports no position. Its LED glows with the marker whose role
-// is 'pergola-light'.
+// is 'pergola-light'; live is true while it glows, fading out included.
 export default function build({ THREE, kit, C, model, look }) {
   const p = (model.site || {}).pergola;
   if (!p) return null;
@@ -63,6 +63,7 @@ export default function build({ THREE, kit, C, model, look }) {
         if (!near(sp.material.opacity, glow)) { sp.material.opacity += (glow - sp.material.opacity) * k; moving = true; }
       });
       return moving;
-    }
+    },
+    get live() { return light > 0 || !near(ledMat.opacity, 0); }
   };
 }

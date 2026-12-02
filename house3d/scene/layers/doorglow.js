@@ -7,6 +7,7 @@
 // It eases in and out by colour towards black and the halo's opacity, never a mesh's opacity, which
 // a lifted band's fade owns; a dark opening is not drawn. An opening whose band is faded at all
 // eases out, and api.lit(id) is null for it, so the overlay draws that marker as before.
+// live is true while an opening glows, easing out included.
 // api.lit(markerId) -> the lit opening's centre [x, y, z] at GLOW_AT of its height, or null: the
 // overlay draws that marker as a ghost there (scene/overlay.js). Every style draws it with unlit
 // materials; the studio stage does not build it.
@@ -126,6 +127,7 @@ export default function build({ THREE, kit, model, state, storeys: st, bands, le
       });
       return moving;
     },
+    get live() { return lit.some(o => o.on || o.glow > 0); },
     api: {
       lit(id) {
         const o = byMarker.get(id);

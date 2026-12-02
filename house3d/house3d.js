@@ -56,6 +56,8 @@
 //   setOn(on)?      its starting state before the first frame, then every switch
 //   api?            what the core re-exports (setCar, carState, carScreen) or another layer
 //                   calls through ctx.layer(id)
+//   live?           a getter, true while the layer shows something live that a picture made
+//                   ahead (setPicture) would hide: the view's liveBusy()
 //   dispose()?      frees what the kit's list and the scene traversal do not
 // ctx: THREE, kit, C (kit.C), model, options, style (look.id), look (scene/look.js), stage ('garden' | 'studio'),
 //   frame { lotBox, wallBox, ext, E, lotCx, lotCz } (modelFrame),
@@ -107,6 +109,7 @@ const LOW_CORES = 4, LOW_MEMORY = 4;
 // seconds, and the roof's fade below which it counts as off
 const AO_RADIUS = 0.45, AO_SCALE = 1.15, AO_SAMPLES = 12, AO_RAMP = 0.3, AO_ROOF_OFF = 0.01;
 const FOCUS_SPAN = 7; // metres: the least a focused room's framing spans
+const PICTURE_FADE = 1000; // ms: setPicture()'s crossfade
 // a lit style's sky texture, SKY_PX rows from the horizon, below SKY_HORIZON of the view's
 // height, to the zenith at its top
 const SKY_PX = 128, SKY_HORIZON = 0.25;
@@ -162,6 +165,10 @@ const STYLE = `
   background: radial-gradient(ellipse at 50% 55%, #0c1631 0%, #060c1b 70%) #060c1b; }
 .h3d-stage { position: absolute; inset: 0; }
 .h3d-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.h3d-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0;
+  pointer-events: none; transition: opacity ${PICTURE_FADE}ms ease; }
+.h3d-picture.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .h3d-picture { transition: none; } }
 .h3d-fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px;
   color: var(--h3d-muted); text-align: center; font: 14px/1.45 var(--h3d-ui); }
 @media (prefers-reduced-transparency: reduce) { .h3d { --h3d-fill: rgba(22, 26, 38, 0.95); } }
@@ -704,6 +711,17 @@ export function homeView(box, dir, aspect, fov, margin = 0.12) {
 }
 
 /**
+ * homeCamera(box, aspect, fov, margin, [minD, maxD]) -> { aspect, dir, target, distance, position }:
+ * the home view's camera for an aspect, as mount() frames it: homeView() along homeDir(), the
+ * distance held within the orbit's limits.
+ */
+export function homeCamera(box, aspect, fov, margin, [minD, maxD] = [0, Infinity]) {
+  const dir = homeDir(aspect), h = homeView(box, dir, aspect, fov, margin);
+  const distance = Math.min(maxD, Math.max(minD, h.distance));
+  return { aspect, dir, target: h.target, distance, position: h.target.clone().addScaledVector(dir, distance) };
+}
+
+/**
  * syncCamera(controls, camera) -> what controls.update() returned, with the camera's world
  * matrices refreshed. update() ends in lookAt, which refreshes the world matrix before it sets
  * the new rotation, so a projection straight after it used the previous frame's rotation and the
@@ -755,6 +773,18 @@ export function releaseVelocity(samples, now, win = 80, max = 4) {
 export function coast(v, dt, tau = 0.35) {
   const f = Math.exp(-dt / tau), s = tau * (1 - f);
   return { d: { az: v.az * s, polar: v.polar * s }, v: { az: v.az * f, polar: v.polar * f } };
+}
+
+/**
+ * frameStep(now, last, reduceMotion) -> { dt, k }: a frame's step in seconds from the frame before
+ * it, at most 0.05, and the easing step every layer's update() takes. last is null on the first
+ * frame of a run of the loop, which steps 0: the loop is timed by requestAnimationFrame alone,
+ * whose time can lie before a performance.now() taken when the run was scheduled, and a negative
+ * step would push every eased glow past its goal.
+ */
+export function frameStep(now, last, reduceMotion) {
+  const dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000);
+  return { dt, k: reduceMotion ? 1 : 1 - Math.exp(-dt * 4.2) };
 }
 
 // the light tier unless options.quality says otherwise: a device that reports few cores or little
@@ -823,6 +853,10 @@ export function stageLayers(style, stage) {
  *                    styles; sun as the sun getter gives it
  *   onFirstFrame()   the first frame is on the canvas
  *   onIdle()         the frame loop has stopped: nothing moves until the next change
+ *   onHome(atHome)   the camera left the home view or came back to it: false once the user
+ *                    moves it, focuses a room or shows a storey from inside, true again on
+ *                    reset() with the roof on; fires on a change only, from false at mount
+ *   onBusy(busy)     liveBusy() changed; fires on a change only, from false at mount
  *   onLook()         the look's textures are in, the house's detail photographs and its models
  *                    included (Foto on the garden stage), before the frame
  *                    that shows them; never when they fail or for a look without any
@@ -866,6 +900,17 @@ export function stageLayers(style, stage) {
  *   'open' while any storey is shown. level is the storey shown or null; storeys is
  *   [{ index, name }] in levels' order, each name the picker's (storeyName()). Room labels, chips
  *   and an indoor marker show for the shown storey's rooms alone.
+ * setPicture(url | null): a picture made ahead of this view (scripts/house3d-stills.sh) over the
+ *   canvas and under the markers, crossfaded in over 1 s once decoded (at once under reduced
+ *   motion); while it shows, the canvas draws nothing and the markers, the door glow's buttons and
+ *   taps go on as before. null draws the live scene again and fades the picture out. Returns a
+ *   promise of true once that picture shows (or the live scene for null), false when it fails to
+ *   decode, which leaves the live scene, or another call replaced it. liveBusy() is true while
+ *   the scene shows something live a picture would hide: an open door's glow, the car driving, a
+ *   gate open, the pergola lit (each layer's live). homeCamera() is { position, target, fov,
+ *   aspect } of the current home view, as a picture's camera is compared to it. three() is
+ *   { THREE, scene, camera, renderer }, for tooling (the stills export) alone: a consumer that
+ *   changes them is on its own.
  * snapshot(maxWidth): the scene as it stands, without the markers and the door glow, as a JPEG data URL at most
  *   maxWidth pixels wide, or null (not framed yet, the WebGL context lost, no WebGL); the card
  *   keeps one as the next load's first picture.
@@ -943,7 +988,8 @@ export function mount(element, model, options = {}) {
     stage.appendChild(msg);
     const noop = () => {};
     return { failed: true, setMarkers: noop, setRoomChips: noop, focusRoom: noop, setMode: noop, setLevel: noop, setSelection: noop, setCar: noop, setLayer: noop, reset: noop, resize: noop,
-      setSun: noop, setTime: noop, setSky: noop, snapshot: () => null, dispose: () => root.remove(), mode: 'roof', level: null, storeys: [], carState: 'away', carScreen: null, layers: [], time: null, view: null, sun: null };
+      setSun: noop, setTime: noop, setSky: noop, snapshot: () => null, dispose: () => root.remove(),
+      setPicture: () => Promise.resolve(false), liveBusy: () => false, homeCamera: () => null, three: () => null, mode: 'roof', level: null, storeys: [], carState: 'away', carScreen: null, layers: [], time: null, view: null, sun: null };
   }
   const PR = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(PR);
@@ -1516,10 +1562,7 @@ export function mount(element, model, options = {}) {
   let home = null;
   const homeMargin = Number.isFinite(options.homeMargin) ? Math.min(0.4, Math.max(0, options.homeMargin)) : undefined;
   function homeFor() {
-    if (!home || home.aspect !== camera.aspect) {
-      const dir = homeDir(camera.aspect), h = homeView(homeFrame, dir, camera.aspect, camera.fov, homeMargin);
-      home = { aspect: camera.aspect, dir, target: h.target, distance: Math.min(controls.maxDistance, Math.max(controls.minDistance, h.distance)) };
-    }
+    if (!home || home.aspect !== camera.aspect) home = homeCamera(homeFrame, camera.aspect, camera.fov, homeMargin, [controls.minDistance, controls.maxDistance]);
     return home;
   }
   const homeDistance = () => homeFor().distance;
@@ -1593,20 +1636,72 @@ export function mount(element, model, options = {}) {
   const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; invalidate(); }) : null;
   if (io) io.observe(root);
 
+  /* ---------- the picture, and when the live scene must show ---------- */
+  let atHome = false, busy = false, pictureUrl = null, pictureOn = false, pending = null;
+  const pictures = [];
+  const liveNow = () => layers.some(e => e.on && !e.failed && e.L.live);
+  // each frame, before the loop may stop, so a consumer that drops the picture on a change gets
+  // this frame drawn
+  function report() {
+    const h = !userMoved && level === null && !focus;
+    if (h !== atHome) { atHome = h; if (options.onHome) options.onHome(h); }
+    const b = liveNow();
+    if (b !== busy) { busy = b; if (options.onBusy) options.onBusy(b); }
+  }
+  const dropPicture = img => {
+    img.classList.remove('on');
+    setTimeout(() => img.remove(), reduceMotion ? 0 : PICTURE_FADE);
+    const i = pictures.indexOf(img);
+    if (i >= 0) pictures.splice(i, 1);
+  };
+  function setPicture(url) {
+    if (!url) {
+      if (pictureUrl === null) return Promise.resolve(true);
+      pictureUrl = null;
+      pending = null;
+      pictureOn = false;
+      pictures.slice().forEach(dropPicture);
+      invalidate();
+      return Promise.resolve(true);
+    }
+    if (url === pictureUrl) return pending || Promise.resolve(pictureOn);
+    pictureUrl = url;
+    const img = document.createElement('img');
+    img.className = 'h3d-picture';
+    img.alt = '';
+    img.src = url;
+    root.insertBefore(img, overlayEl);
+    pictures.push(img);
+    const shown = img.decode().then(() => {
+      if (pending === shown) pending = null;
+      if (pictureUrl !== url || disposed) { dropPicture(img); return false; }
+      pictureOn = true;
+      img.classList.add('on');
+      pictures.filter(o => o !== img).forEach(dropPicture);
+      return true;
+    }, () => {
+      if (pending === shown) pending = null;
+      dropPicture(img);
+      if (pictureUrl === url) setPicture(null);
+      return false;
+    });
+    pending = shown;
+    return shown;
+  }
+
   /* ---------- loop: runs only while something moves, a change restarts it ---------- */
-  let dirty = true, raf = 0, last = 0, disposed = false;
+  let dirty = true, raf = 0, last = null, disposed = false;
   const orbitV = new THREE.Vector3(), orbitS = new THREE.Spherical();
   function invalidate() {
     dirty = true;
-    if (!raf && !disposed && visible) { last = performance.now(); raf = requestAnimationFrame(frame); }
+    if (!raf && !disposed && visible) { last = null; raf = requestAnimationFrame(frame); }
   }
   // raf keeps this callback's id while it runs, so an invalidate() from inside it (controls.update
   // fires 'change') cannot schedule a second chain; it is cleared only where the loop stops
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const { dt, k } = frameStep(now, last, reduceMotion);
     last = now;
     if (!visible) { raf = 0; return; }
-    const k = reduceMotion ? 1 : 1 - Math.exp(-dt * 4.2);
     let moving = false;
     if (spin) {
       const c = coast(spin, dt);
@@ -1662,6 +1757,7 @@ export function mount(element, model, options = {}) {
     });
     layers.forEach(({ L }) => { if (L.update && L.update(dt, k)) { moving = true; if (L.shades) shadowsDirty(); } });
     if (stepAO(dt)) moving = true;
+    report();
     if (!moving && !dirty) { raf = 0; if (options.onIdle) options.onIdle(); return; }
     dirty = false;
     raf = requestAnimationFrame(frame);
@@ -1672,7 +1768,8 @@ export function mount(element, model, options = {}) {
     }
 
     if (overlay.frame(dt)) dirty = true;
-    draw();
+    // the first frame draws under a picture too: onFirstFrame starts the look's loading
+    if (!pictureOn || !drawn) draw();
     if (!drawn) {
       drawn = true;
       if (options.onFirstFrame) options.onFirstFrame();
@@ -1756,6 +1853,7 @@ export function mount(element, model, options = {}) {
   function dispose() {
     disposed = true;
     clearInterval(sunTimer);
+    pictures.forEach(img => img.remove());
     if (sun) sun.dispose();
     if (envTarget) envTarget.dispose();
     if (look.dispose) look.dispose();
@@ -1791,6 +1889,13 @@ export function mount(element, model, options = {}) {
   // carState and carScreen stay getters, so a copy of this object would freeze them
   return {
     setMarkers, setRoomChips: overlay.setRoomChips, focusRoom, setMode, setLevel, setSelection, setLayer, reset, resize, dispose, setSun, setTime, setSky, snapshot,
+    setPicture,
+    liveBusy: liveNow,
+    homeCamera: () => {
+      const h = homeFor();
+      return { position: h.position.toArray(), target: h.target.toArray(), fov: camera.fov, aspect: h.aspect };
+    },
+    three: () => ({ THREE, scene, camera, renderer }),
     setCar: s => { if (byId.car) byId.car.api.setCar(s); },
     get mode() { return mode; },
     get level() { return level; },

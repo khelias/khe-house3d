@@ -26,7 +26,7 @@ export const { createKit } = await import(new URL('scene/kit.js', E));
 export const { createLook } = await import(new URL('scene/look.js', E));
 export const { photoLook } = await import(new URL('scene/photo.js', E));
 export const BUILDERS = await Promise.all(LAYERS.map(id => import(new URL(`scene/layers/${id}.js`, E))));
-export const { modelFrame, seasonOn, seasonWindow, buildLayer, guardLayer, syncCamera, toScreen, releaseVelocity, coast, homeBox, homeDir, homeView, pvNow, roofNormal, roofTop, tapAction, aoWanted, resolveStyle, autoQuality, storeysOf, levelOf, storeyOfItem, pitOf, liftBands, liftsOf, bandTargets, storeyName } = await import(new URL('house3d.js', E));
+export const { modelFrame, seasonOn, seasonWindow, buildLayer, guardLayer, syncCamera, toScreen, releaseVelocity, coast, frameStep, homeCamera, homeBox, homeDir, homeView, pvNow, roofNormal, roofTop, tapAction, aoWanted, resolveStyle, autoQuality, storeysOf, levelOf, storeyOfItem, pitOf, liftBands, liftsOf, bandTargets, storeyName } = await import(new URL('house3d.js', E));
 export const { collide, inChip, hitRect, markerClass, drawnAt } = await import(new URL('scene/overlay.js', E));
 export const { OrbitControls } = await import(new URL('vendor/three-0.187.0/examples/jsm/controls/OrbitControls.js', E));
 export const { sunPosition, gridBearing, sunDirection, sunGlow, realLight } = await import(new URL('scene/sun.js', E));

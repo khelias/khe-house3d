@@ -21,6 +21,15 @@ test('real style: the car casts only while fully shown', () => {
   assert.equal(body.castShadow, false);
 });
 
+test('car: live while it drives in, not parked or away', () => {
+  const { byId } = buildAll({ ...options, style: 'real' });
+  assert.equal(byId.car.live, false);
+  byId.car.api.setCar('arrive');
+  assert.equal(byId.car.live, true);
+  byId.car.api.setCar('parked');
+  assert.equal(byId.car.live, false);
+});
+
 test('real style: paving and the carport floor carry the stones on world (x, z)', () => {
   const { ctx, byId } = buildAll({ ...options, style: 'real' });
   const paving = byId.site.group.children.filter(o => o.isMesh && o.material.color.getHexString() === hexOf(ctx.kit, 'paving'));
@@ -140,9 +149,25 @@ test('real style: the drive gate is bars and slides its width', () => {
   assert.ok(leaf.isGroup && leaf.children.some(o => o.isInstancedMesh));
   byId.gates.group.updateMatrixWorld(true);
   const before = leaf.getWorldPosition(new THREE.Vector3());
+  assert.equal(byId.gates.live, false, 'closed at first');
   byId.gates.api.setGate(gate, 1);
+  assert.equal(byId.gates.live, true);
   byId.gates.group.updateMatrixWorld(true);
   assert.ok(Math.abs(leaf.getWorldPosition(new THREE.Vector3()).distanceTo(before) - gate.w) < 1e-9);
+});
+
+test('pergola: live while the LED marker is on and until its glow has faded', () => {
+  const { byId } = buildAll({ ...options, style: 'real' });
+  const L = byId.pergola, led = { id: 'led', pos: [0, 0, 0], icon: 'light', role: 'pergola-light' };
+  assert.equal(L.live, false);
+  L.markers([{ ...led, state: 'on' }]);
+  assert.equal(L.live, true);
+  while (L.update(0.05, 0.2));
+  L.markers([{ ...led, state: 'off' }]);
+  L.update(0.05, 0.2);
+  assert.equal(L.live, true, 'fading out');
+  while (L.update(0.05, 0.2));
+  assert.equal(L.live, false);
 });
 
 test('real style: the land beyond the lot darkens with the night', () => {

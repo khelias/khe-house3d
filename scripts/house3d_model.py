@@ -122,6 +122,7 @@ Import: load(path, layers), validate(layers), private_strings(model), fixture_le
 """
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -289,6 +290,19 @@ def merge(layers, names):
 
 def load(path, names=LAYERS):
     return merge(read_layers(path), names)
+
+
+def card_model(layers):
+    """The HA card's model from read_layers(): the CARD layers merged, the family room names in."""
+    return with_room_names(merge(layers, CARD))
+
+
+def card_model_hash(model):
+    """The sha-256 hex digest of a model's canonical JSON (sorted keys, no spaces, UTF-8), which a
+    stills set (house3d-stills.sh) records and the card compares, so a changed house turns its
+    pictures off."""
+    text = json.dumps(model, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def with_room_names(model):

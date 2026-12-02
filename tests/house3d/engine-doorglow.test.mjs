@@ -114,7 +114,9 @@ test('doorglow: an upper storey\'s door is in that storey\'s band, and lit() is 
 test('doorglow: it eases in, colour and halo, and leaves each mesh\'s opacity to the band fade', () => {
   const L = glowOf(demo, { style: 'photo' }).byId.doorglow;
   const m = doorMarker(demo, 'binary_sensor.test_front_door');
+  assert.equal(L.live, false, 'nothing glows before');
   L.markers([m]);
+  assert.equal(L.live, true, 'busy from the alert on');
   assert.equal(L.update(0.05, 0.2), true, 'still easing');
   const [g] = litGroups(L);
   const pane = g.children.find(o => o.userData.part === 'pane').material, halo = g.children.find(o => o.userData.part === 'halo').material;
@@ -125,7 +127,10 @@ test('doorglow: it eases in, colour and halo, and leaves each mesh\'s opacity to
   assert.equal(pane.opacity, opacity, 'the pane\'s opacity unchanged');
   assert.equal(pane.color.r, 1);
   L.markers([]);
+  L.update(0.05, 0.2);
+  assert.equal(L.live, true, 'still busy while it fades out');
   settle(L);
+  assert.equal(L.live, false);
   assert.equal(g.visible, false, 'a dark opening is not drawn');
 });
 

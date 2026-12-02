@@ -633,6 +633,8 @@ void main() {
           const s = SURFACES[role], mottle = m.map || (role === 'outside' ? kit.lawn() : null);
           const map = tiled(s.map, s), normal = tiled(s.normal, s);
           m.userData.photo = { map, normal, roughness: m.roughness };
+          // the stills export divides the mean out as the shader does
+          if (s.mean) m.userData.mean = s.mean;
           // the photograph's colour: the model's own (the shader divides out the photograph's mean), a tint, or white
           const colour = s.mean ? m.color.clone() : s.tint ? new THREE.Color(s.tint) : white.clone();
           m.map = map;

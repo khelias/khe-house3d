@@ -3,7 +3,7 @@
 // lift, so it shows in both modes, and has its own materials, so fading it never fades the house.
 // The lit styles draw it as lit surfaces, the tyres apart from the body and the body and glass in
 // the look's car paint where it has one (Foto's lacquer); it casts a shadow only while fully shown, since the
-// shadow pass ignores opacity.
+// shadow pass ignores opacity. live is true while it drives.
 const GATE_S = 1.2; // the drive gate's opening and closing time
 const CAR_CLEARANCE = 0.3; // the car's tail clears the gate leaves' sweep by this before the gate closes
 
@@ -217,6 +217,7 @@ export default function build({ THREE, kit, C, options, reduceMotion, layer, scr
     update,
     // the body mesh, not a bounding box, which would cover the carport floor
     hit: ray => (carState !== 'away' && car.g.visible && ray.intersectObject(car.body, false).length ? { car: true } : null),
+    get live() { return carState === 'driving'; },
     api: {
       setCar,
       get carState() { return carState; },
