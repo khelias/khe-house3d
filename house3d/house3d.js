@@ -648,11 +648,12 @@ export function homeBox(model) {
 /**
  * homeDir(aspect) -> the unit vector from the orbit target to the home view's camera. The model's
  * z runs away from the street, so the home view looks in from -z, the street side, 25 degrees
- * round to the west, low like a passer-by; 40 degrees up on a portrait screen, where a lower view
- * crops the house's sides.
+ * round to the west, low like a passer-by; 40 degrees up on a clearly upright screen (a phone or
+ * a tablet held upright, below 0.8), where a low view leaves the house small in the middle of
+ * the height. A nearly square frame keeps the low view.
  */
 export function homeDir(aspect) {
-  const az = 25 * D2R, el = (aspect < 1 ? 40 : 27) * D2R;
+  const az = 25 * D2R, el = (aspect < 0.8 ? 40 : 27) * D2R;
   return new THREE.Vector3(-Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
 }
 
@@ -840,6 +841,8 @@ export function stageLayers(style, stage) {
  *                    mesh matches, else none with one console warning
  *   view             { position, target } as the view getter gives it: the first framing puts
  *                    the camera there instead of the home view, so a remount keeps the user's orbit
+ *   homeMargin       the home view's clear margin round the house as a share of the view
+ *                    (0-0.4, default homeView's 0.12); a smaller one fills the frame with the house
  *   labels(roomId)   room label text; the room's own name when it returns nothing
  *   noWebGL          the text shown where WebGL is missing; default Estonian (the card passes
  *                    its language's)
@@ -1494,9 +1497,10 @@ export function mount(element, model, options = {}) {
   let width = 1, height = 1, framed = false;
   // the home view for the current aspect, computed once per aspect
   let home = null;
+  const homeMargin = Number.isFinite(options.homeMargin) ? Math.min(0.4, Math.max(0, options.homeMargin)) : undefined;
   function homeFor() {
     if (!home || home.aspect !== camera.aspect) {
-      const dir = homeDir(camera.aspect), h = homeView(homeFrame, dir, camera.aspect, camera.fov);
+      const dir = homeDir(camera.aspect), h = homeView(homeFrame, dir, camera.aspect, camera.fov, homeMargin);
       home = { aspect: camera.aspect, dir, target: h.target, distance: Math.min(controls.maxDistance, Math.max(controls.minDistance, h.distance)) };
     }
     return home;

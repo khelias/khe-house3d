@@ -354,6 +354,17 @@ test('coast: decays with a 0.35 s time constant, independent of the frame rate',
   assert.ok(Math.abs(total - 3 * 0.35) < 1e-6);
 });
 
+test('homeDir and homeView: high only on a clearly upright frame, and a smaller margin comes closer', () => {
+  const up = d => Math.asin(d.y) / (Math.PI / 180);
+  assert.ok(Math.abs(up(homeDir(0.5)) - 40) < 1e-9, 'a phone held upright');
+  assert.ok(Math.abs(up(homeDir(0.75)) - 40) < 1e-9, 'a tablet held upright');
+  assert.ok(Math.abs(up(homeDir(0.85)) - 27) < 1e-9, 'nearly square');
+  assert.ok(Math.abs(up(homeDir(1.6)) - 27) < 1e-9, 'landscape');
+  const box = homeBox(model), dir = homeDir(0.85);
+  const wide = homeView(box, dir, 0.85, 38), close = homeView(box, dir, 0.85, 38, 0.04);
+  assert.ok(close.distance < wide.distance * 0.95, 'a smaller margin comes closer');
+});
+
 test('homeView: the house rooms fit with a margin at every aspect, the carport left out', () => {
   const box = homeBox(model);
   const house = model.rooms.filter(r => r.floor !== 'paving');
