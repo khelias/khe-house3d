@@ -663,5 +663,57 @@
   "objects": [
    "Group 0"
   ]
+ },
+ "doorglow": {
+  "materials": {
+   "m0": "MeshBasicMaterial #000000 0.75 transparent=true depthWrite=false side=2",
+   "m1": "MeshBasicMaterial #000000 0.7 transparent=true depthWrite=false side=2",
+   "m2": "SpriteMaterial #ff3b2f 0 transparent=true depthWrite=false side=0",
+   "m3": "MeshBasicMaterial #000000 0.75 transparent=true depthWrite=false side=2",
+   "m4": "MeshBasicMaterial #000000 0.7 transparent=true depthWrite=false side=2",
+   "m5": "SpriteMaterial #ff3b2f 0 transparent=true depthWrite=false side=0",
+   "m6": "MeshBasicMaterial #000000 0.75 transparent=true depthWrite=false side=2",
+   "m7": "MeshBasicMaterial #000000 0.7 transparent=true depthWrite=false side=2",
+   "m8": "SpriteMaterial #ff3b2f 0 transparent=true depthWrite=false side=0",
+   "m9": "MeshBasicMaterial #000000 0.75 transparent=true depthWrite=false side=2",
+   "m10": "MeshBasicMaterial #000000 0.7 transparent=true depthWrite=false side=2",
+   "m11": "SpriteMaterial #ff3b2f 0 transparent=true depthWrite=false side=0"
+  },
+  "objects": [
+   "Group 0",
+   "Group 0",
+   "Mesh 0 m0",
+   "Mesh 0 m0",
+   "Mesh 20 m1",
+   "Mesh 20 m1",
+   "Mesh 20 m1",
+   "Mesh 20 m1",
+   "Sprite 21 m2",
+   "Group 0",
+   "Mesh 0 m3",
+   "Mesh 0 m3",
+   "Mesh 20 m4",
+   "Mesh 20 m4",
+   "Mesh 20 m4",
+   "Mesh 20 m4",
+   "Sprite 21 m5",
+   "Group 0",
+   "Mesh 0 m6",
+   "Mesh 0 m6",
+   "Mesh 20 m7",
+   "Mesh 20 m7",
+   "Mesh 20 m7",
+   "Mesh 20 m7",
+   "Sprite 21 m8",
+   "Group 0",
+   "Mesh 0 m9",
+   "Mesh 0 m9",
+   "Mesh 20 m10",
+   "Mesh 20 m10",
+   "Mesh 20 m10",
+   "Mesh 20 m10",
+   "Sprite 21 m11",
+   "Group 0"
+  ]
  }
 }

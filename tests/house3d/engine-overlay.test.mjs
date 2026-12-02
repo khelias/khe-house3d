@@ -1,4 +1,5 @@
-// Engine tests of the marker overlay's pure helpers (scene/overlay.js: hitRect, collide, inChip, markerClass, drawnAt)
+// Engine tests of the marker overlay's pure helpers (scene/overlay.js: hitRect, collide, inChip, markerClass and drawnAt,
+// with a ghost's)
 // and the core's tap rule (tapAction). The set-up is in engine-harness.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -136,7 +137,16 @@ test('markerClass: round without a value, cam for a camera, its state, pulse and
   assert.equal(markerClass({ icon: 'light', value: '', state: 'alert' }, false), 'h3d-marker round alert');
 });
 
+test('markerClass: a ghost (an open door drawn as its glow) has ghost and no pulse', () => {
+  const door = { icon: 'door', state: 'alert', pulse: true };
+  assert.equal(markerClass(door), 'h3d-marker round alert pulse');
+  assert.equal(markerClass(door, false, true), 'h3d-marker round alert ghost');
+  assert.equal(markerClass(door, true, true), 'h3d-marker round alert ghost sel');
+});
+
 test('drawnAt: a marker is drawn at its at when it has one, else at the device', () => {
   assert.deepEqual(drawnAt({ pos: [1, 2, 3] }), [1, 2, 3]);
   assert.deepEqual(drawnAt({ pos: [1, 2, 3], at: [2, 2, 4] }), [2, 2, 4]);
+  assert.deepEqual(drawnAt({ pos: [1, 2, 3], at: [2, 2, 4] }, null), [2, 2, 4]);
+  assert.deepEqual(drawnAt({ pos: [1, 2, 3], at: [2, 2, 4] }, [5, 1.3, 6]), [5, 1.3, 6], 'a ghost at its glow');
 });

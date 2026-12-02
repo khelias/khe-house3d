@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { E, buildAll, options, model, loadModel } from './engine-harness.mjs';
+import { E, buildAll, options, model, loadModel, settle } from './engine-harness.mjs';
 
 const { FINISH, BACK, SHADE_H } = await import(new URL('scene/layers/fixtures.js', E));
 
@@ -22,8 +22,6 @@ function glowOf(L, id) {
   });
   return g;
 }
-// eases to the goal: k = 1 reaches it in one step, the second reports it still
-const settle = L => { L.update(0.016, 1); L.update(0.016, 1); };
 
 test('fixtures layer: a body for each lamp at its pos, on the ground storey, casting nothing', () => {
   const L = real().byId.fixtures;

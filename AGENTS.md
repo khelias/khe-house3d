@@ -73,7 +73,8 @@ khe-makett, carry a copy: [estate ADR-052](https://github.com/khelias/khe-archit
 house3d/           the engine: core house3d.js, scene/ (kit, sun, the marker
                    overlay, bake.js that applies a baked bake.json, look.js
                    with each style's look and photo.js with Foto's, and one
-                   module per layer), assets/ (Foto's CC0 textures as KTX2
+                   module per layer, doorglow.js the open door's red
+                   glow), assets/ (Foto's CC0 textures as KTX2
                    and models as glTF, their sources in sources.json), the standalone
                    viewer.html, the placement page place.html, vendored
                    three.js with its Basis transcoder

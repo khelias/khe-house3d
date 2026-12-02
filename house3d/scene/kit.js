@@ -492,6 +492,9 @@ export function createKit(THREE, style = 'simple', look) {
 
   const near = (a, b) => Math.abs(a - b) < 0.002;
 
+  // an exterior wall: thick or running up to a roof, and not a panel (the carport's walls and posts)
+  const exterior = w => w.finish !== 'panel' && (w.t >= 0.3 || typeof w.top === 'string');
+
   // the stretches of [lo, hi] longer than min that no gap [a, b] covers; gaps sorted by a
   function spans(lo, hi, gaps, min) {
     const out = [];
@@ -504,5 +507,5 @@ export function createKit(THREE, style = 'simple', look) {
     return out;
   }
 
-  return { C, style, REAL: colors, look: resolved, base, trim, disposables, keep, basic, lineMat, mats, edges, box, prism, canvasTexture, applyFade, nightTint, near, spans, surface, solid, strut, flatShape, boards, roofMap, pavers, planks, tiles, splashTiles, wireMesh, bars, lawn, asphalt, seeded, merge, shade };
+  return { C, style, REAL: colors, look: resolved, base, trim, disposables, keep, basic, lineMat, mats, edges, box, prism, canvasTexture, applyFade, nightTint, near, exterior, spans, surface, solid, strut, flatShape, boards, roofMap, pavers, planks, tiles, splashTiles, wireMesh, bars, lawn, asphalt, seeded, merge, shade };
 }

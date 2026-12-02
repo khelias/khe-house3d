@@ -21,6 +21,8 @@
 // tests/house3d/simple-snapshot.json pins the simple style's objects and materials. The interior
 // layer is a lit style's alone (it builds null in the simple one) and reads the building
 // layer's api, so it comes after it; so is the fixtures layer, the indoor lamps.
+// The doorglow layer, last, lights an open exterior door's opening; the overlay draws that door's
+// marker as a ghost at the glow (its ghost dep, the layer's api.lit).
 //
 // One layer cannot take the view down: a layer module that fails to load is left out,
 // buildLayer() leaves out a layer whose build throws, and guardLayer() switches off for good a
@@ -75,7 +77,7 @@ import { UnrealBloomPass } from './vendor/three-0.187.0/examples/jsm/postprocess
 import { OutputPass } from './vendor/three-0.187.0/examples/jsm/postprocessing/OutputPass.js';
 import { FullScreenQuad } from './vendor/three-0.187.0/examples/jsm/postprocessing/Pass.js';
 
-const LAYERS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'fixtures', 'lights', 'winter', 'car', 'future', 'fans'];
+const LAYERS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'fixtures', 'lights', 'winter', 'car', 'future', 'fans', 'doorglow'];
 const QUERY = new URL(import.meta.url).search;
 // a layer module that fails to load drops its layer, not the engine, and the bake module drops
 // only the bake; the kit, the sun and the overlay (scene/overlay.js, the markers, labels and
@@ -864,7 +866,7 @@ export function stageLayers(style, stage) {
  *   'open' while any storey is shown. level is the storey shown or null; storeys is
  *   [{ index, name }] in levels' order, each name the picker's (storeyName()). Room labels, chips
  *   and an indoor marker show for the shown storey's rooms alone.
- * snapshot(maxWidth): the scene as it stands, without the markers, as a JPEG data URL at most
+ * snapshot(maxWidth): the scene as it stands, without the markers and the door glow, as a JPEG data URL at most
  *   maxWidth pixels wide, or null (not framed yet, the WebGL context lost, no WebGL); the card
  *   keeps one as the next load's first picture.
  * setCar('away' | 'parked' | 'arrive'): 'arrive' drives the whole path (3-6 s, restarts if it is
@@ -893,7 +895,10 @@ export function stageLayers(style, stage) {
  *            label?, stateText?, room?, look?: [dx, dz], role?, fixture?, level?: 0..1, glow?: 0..1, pulse?, warm? }
  *   pos is the device, where its view fan starts; at, when given, is where its marker is drawn,
  *   so two devices side by side can be drawn apart. label and stateText make the marker's
- *   accessible name. Markers take no pointer, so a drag
+ *   accessible name. A 'door' marker in 'alert' lights the door opening in an exterior wall nearest to
+ *   it (within 1.6 m, on its room's storey) with a red glow drawn through the roof and the walls
+ *   (scene/layers/doorglow.js); while it does, the marker is not drawn, but keeps its button, a
+ *   40 px tap rectangle at the glow's centre and its place in the collision pass. Markers take no pointer, so a drag
  *   that starts on one orbits; a tap on the canvas tests the shown markers' and chips' rectangles
  *   first. Every frame a collision pass (scene/overlay.js's collide(), which gives the order)
  *   places the markers and chips, shrinks the crowded ones and hides what is left; an alert never
@@ -1366,11 +1371,14 @@ export function mount(element, model, options = {}) {
     width: () => width, height: () => height,
     roofFade: () => fade.cur, mode: () => mode, selection: () => sel, focus: () => focus, markersOn: () => markerLayer.on,
     shown: () => (level === null ? storeys.ground : level), storeyOf: r => storeyOfRoom(r).index, floorOf: r => storeyOfRoom(r).floor,
+    // an open exterior door's marker is drawn as its opening's glow (scene/layers/doorglow.js)
+    ghost: id => (byId.doorglow ? byId.doorglow.api.lit(id) : null),
     invalidate, narrowBelow: BLOOM_MIN_WIDTH
   });
+  // the layers first, so the overlay reads this list's door glows when it renders the markers
   function setMarkers(list) {
-    overlay.setMarkers(list);
     layers.forEach(({ L }) => { if (L.markers) L.markers(list); });
+    overlay.setMarkers(list);
   }
 
   /* ---------- modes and selection ---------- */
@@ -1713,20 +1721,28 @@ export function mount(element, model, options = {}) {
     renderer.render(scene, camera);
     if (ao && aoLevel > 0 && !renderer.getContext().isContextLost()) drawAO();
   }
-  // draws a frame first, since the canvas keeps no drawing buffer between frames
+  // draws a frame first, since the canvas keeps no drawing buffer between frames; without the door
+  // glow, since the door may be closed when the picture is shown, and drawn with it on the next frame
+  const glowWrap = (layers.find(e => e.L.id === 'doorglow') || {}).wrap;
   function snapshot(maxWidth) {
     if (!framed || renderer.getContext().isContextLost()) return null;
-    draw();
-    const src = renderer.domElement, k = Math.min(1, maxWidth / src.width);
-    const out = document.createElement('canvas');
-    out.width = Math.round(src.width * k);
-    out.height = Math.round(src.height * k);
-    const g = out.getContext('2d');
-    if (!g) return null;
+    const glowOn = !!glowWrap && glowWrap.visible;
+    if (glowOn) glowWrap.visible = false;
     try {
+      draw();
+      const src = renderer.domElement, k = Math.min(1, maxWidth / src.width);
+      const out = document.createElement('canvas');
+      out.width = Math.round(src.width * k);
+      out.height = Math.round(src.height * k);
+      const g = out.getContext('2d');
+      if (!g) return null;
       g.drawImage(src, 0, 0, out.width, out.height);
       return out.toDataURL('image/jpeg', 0.8);
-    } catch (e) { return null; }
+    } catch (e) {
+      return null;
+    } finally {
+      if (glowOn) { glowWrap.visible = true; invalidate(); }
+    }
   }
 
   resize();

@@ -34,7 +34,11 @@ We render the house with our own engine on three.js, built from the model's
 JSON:
 
 1. **One engine, two shells.** The engine builds the scene from model JSON
-   and draws generic markers. The HA card feeds it live states and answers a
+   and draws generic markers. It reads one marker meaning of its own: a
+   `door` marker in `alert` is an open door, and when an exterior door
+   opening of the model is near it, the engine lights that opening in red
+   through the roof and draws the marker as its glow, since the engine
+   knows the openings and the card does not. The HA card feeds it live states and answers a
    tap with its own sheets, a camera's picture or more-info; the standalone
    viewer feeds it nothing from HA.
 2. **The model is split into layers:** geometry and rooms (shareable),

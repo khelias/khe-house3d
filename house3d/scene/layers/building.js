@@ -169,9 +169,8 @@ export default function build({ THREE, kit, C, model, roof, ceiling, state, look
     // running up to a roof, and only it gets the cladding, the trims and the base strip
     wallMats = w => {
       if (w.finish === 'panel') return { wall: panel, glass, frame, trim, base: null };
-      const outside = w.t >= 0.3 || typeof w.top === 'string';
       // an interior wall's frames and door leaves are in the door's colour
-      return outside ? { boarded, glass, frame, trim, base: plinth } : { wall: inner, glass, frame: door, trim: door, base: null };
+      return kit.exterior(w) ? { boarded, glass, frame, trim, base: plinth } : { wall: inner, glass, frame: door, trim: door, base: null };
     };
   } else {
     mH = mats();

@@ -853,5 +853,35 @@
   "Mesh : MeshStandardMaterial #825fb8 #000000 0.85 0 0.55 transparent=true side=2",
   "Mesh : MeshStandardMaterial #825fb8 #000000 0.85 0 0.55 transparent=true side=2"
  ],
- "fans": []
+ "fans": [],
+ "doorglow": [
+  "Mesh pane: MeshBasicMaterial #000000 - - - 0.75 transparent=true side=2",
+  "Mesh pane: MeshBasicMaterial #000000 - - - 0.75 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Sprite halo: SpriteMaterial #ff3b2f - - - 0 transparent=true side=0 map=1009 1,1 0,0 -",
+  "Mesh pane: MeshBasicMaterial #000000 - - - 0.75 transparent=true side=2",
+  "Mesh pane: MeshBasicMaterial #000000 - - - 0.75 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Sprite halo: SpriteMaterial #ff3b2f - - - 0 transparent=true side=0 map=1009 1,1 0,0 -",
+  "Mesh pane: MeshBasicMaterial #000000 - - - 0.75 transparent=true side=2",
+  "Mesh pane: MeshBasicMaterial #000000 - - - 0.75 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Sprite halo: SpriteMaterial #ff3b2f - - - 0 transparent=true side=0 map=1009 1,1 0,0 -",
+  "Mesh pane: MeshBasicMaterial #000000 - - - 0.75 transparent=true side=2",
+  "Mesh pane: MeshBasicMaterial #000000 - - - 0.75 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Mesh outline: MeshBasicMaterial #000000 - - - 0.7 transparent=true side=2",
+  "Sprite halo: SpriteMaterial #ff3b2f - - - 0 transparent=true side=0 map=1009 1,1 0,0 -"
+ ]
 }

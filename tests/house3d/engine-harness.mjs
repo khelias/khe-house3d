@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 export const E = new URL('../../house3d/', import.meta.url);
 export const SNAPSHOT = new URL('./simple-snapshot.json', import.meta.url);
-export const LAYERS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'fixtures', 'lights', 'winter', 'car', 'future', 'fans'];
+export const LAYERS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'fixtures', 'lights', 'winter', 'car', 'future', 'fans', 'doorglow'];
 
 // of what the tests run under scene/, only kit.canvasTexture touches the DOM (the overlay's
 // createOverlay() builds DOM too, but no test mounts the view)
@@ -89,6 +89,10 @@ export function buildAll(opts, m = model) {
 
 // a layer's group, then its lift bands in order (one, the lift, for a house of one storey)
 export const rootsOf = L => [L.group, ...liftsOf(L)].filter(Boolean);
+
+// eases a layer to its goal: k = 1 reaches it in one step, the second reports it still; the
+// second update's answer
+export const settle = L => { L.update(0.016, 1); return L.update(0.016, 1); };
 
 // one layer's objects in traversal order (group, then the lift bands), each with its material's id;
 // the ids give which objects share a material instance

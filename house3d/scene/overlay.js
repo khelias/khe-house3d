@@ -30,6 +30,11 @@ export const OVERLAY_STYLE = `
 .h3d-marker:focus-visible { outline: 2px solid var(--h3d-amber); outline-offset: 2px; }
 @keyframes h3d-ring { from { opacity: .9; transform: scale(.85); } to { opacity: 0; transform: scale(1.35); } }
 .h3d-marker.hover { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.4); }
+.h3d-marker.ghost, .h3d-marker.ghost.hover { background: transparent; border-color: transparent; color: transparent; box-shadow: none; }
+.h3d-marker.ghost > * { visibility: hidden; }
+.h3d-marker.ghost::after { content: none; }
+.h3d-marker.ghost.sel { outline: none; }
+.h3d-marker.ghost:focus-visible { outline: 2px solid var(--h3d-amber); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .h3d-marker.pulse::after { animation: none; opacity: .6; } }
 .h3d-label { position: absolute; left: 0; top: 0; font: 500 10px/1 var(--h3d-mono); letter-spacing: 0.16em;
   text-transform: uppercase; color: var(--h3d-muted); white-space: nowrap; pointer-events: none; will-change: transform; }
@@ -114,21 +119,24 @@ export function collide(items, pad = 4) {
   return out;
 }
 
-// where a marker is drawn: its own at, else the device's pos (which a view fan keeps)
-export const drawnAt = m => m.at || m.pos;
+// where a marker is drawn: its ghost point (an open door's glow) when given, else its own at,
+// else the device's pos (which a view fan keeps)
+export const drawnAt = (m, ghostPoint) => ghostPoint || m.at || m.pos;
 
 const hasValue = m => m.value !== undefined && m.value !== null && m.value !== '';
 
 /**
- * markerClass(m, selected) -> a marker's class list: round without a value, its state, pulse,
- * cam for a camera (drawn apart, since its tap opens a picture) and sel while selected.
+ * markerClass(m, selected, ghost) -> a marker's class list: round without a value, its state, pulse,
+ * cam for a camera (drawn apart, since its tap opens a picture) and sel while selected; a ghost
+ * (an open door drawn as its glow) is not drawn, so it has ghost and no pulse.
  */
-export function markerClass(m, selected = false) {
+export function markerClass(m, selected = false, ghost = false) {
   const c = ['h3d-marker'];
   if (!hasValue(m)) c.push('round');
   if (m.icon === 'camera') c.push('cam');
   if (m.state === 'on' || m.state === 'alert' || m.state === 'off') c.push(m.state);
-  if (m.pulse) c.push('pulse');
+  if (ghost) c.push('ghost');
+  else if (m.pulse) c.push('pulse');
   if (selected) c.push('sel');
   return c.join(' ');
 }
@@ -156,7 +164,9 @@ export function inChip(m, chip, focus) {
  *   selection(), focus() and markersOn() (the markers switch), invalidate, and narrowBelow, the
  *   width under which the view is narrow; with storeys, shown() (the storey shown from inside),
  *   storeyOf(room) and floorOf(room): labels stand on their room's floor, and labels, chips and
- *   covered indoor markers show for the shown storey's rooms alone.
+ *   covered indoor markers show for the shown storey's rooms alone; with ghost(id), the point
+ *   [x, y, z] a marker is drawn at as a ghost (not drawn, but kept for keys, taps and the
+ *   collision pass), or null; read every frame.
  * setMarkers and setRoomChips are mount()'s DOM part (the core forwards the list to the layers);
  * rerender() redraws the markers after the selection changed; at(ev) is the marker or chip under
  * a pointer as 'm:<id>' or 'c:<room>', hover(key) gives it the hover border; frame(dt) places
@@ -166,6 +176,7 @@ export function inChip(m, chip, focus) {
 export function createOverlay(deps) {
   const { THREE, root, el: overlay, camera, rooms, roomById, options, reduceMotion, toScreen, icon, narrowBelow } = deps;
   const v = new THREE.Vector3();
+  const ghostOf = deps.ghost || (() => null);
 
   const esc = t => String(t).replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
   const roomName = r => (options.labels && options.labels(r.id)) || r.name;
@@ -191,7 +202,7 @@ export function createOverlay(deps) {
   // that shows the marker (a hidden one measures 0)
   function renderMarker(rec) {
     const m = rec.data;
-    const cls = markerClass(m, deps.selection() === m.id);
+    const cls = markerClass(m, deps.selection() === m.id, !!rec.ghost);
     if (rec.cls !== cls) { rec.el.className = cls + (rec.hover ? ' hover' : ''); rec.cls = cls; rec.size = null; }
     const html = icon(m.icon) + (hasValue(m) ? `<span>${esc(m.value)}</span>` : '');
     if (rec.html !== html) { rec.el.innerHTML = html; rec.html = html; rec.size = null; }
@@ -199,10 +210,11 @@ export function createOverlay(deps) {
     if (rec.aria !== aria) { rec.el.setAttribute('aria-label', aria); rec.el.title = aria; rec.aria = aria; }
   }
   // the markers on screen now, as hitRect() takes them; a marker fading in or out under the roof
-  // takes taps only once it is mostly there; a dot is drawn small but tapped as a whole marker
+  // takes taps only once it is mostly there; a dot is drawn small but tapped as a whole marker, and
+  // a ghost is tapped at its glow's centre in a whole marker's square
   const shownRects = () => {
     const out = [];
-    for (const [id, rec] of markers) if (rec.shown && rec.size && rec.op >= 0.5) { const [w, h] = rec.level === 1 ? DOT_HIT : rec.size; out.push({ id: `m:${id}`, x: rec.sx, y: rec.sy, w, h }); }
+    for (const [id, rec] of markers) if (rec.shown && rec.size && rec.op >= 0.5) { const [w, h] = rec.level === 1 || rec.ghost ? DOT_HIT : rec.size; out.push({ id: `m:${id}`, x: rec.sx, y: rec.sy, w, h }); }
     for (const [room, rec] of chips) if (rec.shown && rec.size && rec.op >= 0.5) { const [w, h] = rec.level >= 1 ? rec.compact : rec.size; out.push({ id: `c:${room}`, x: rec.sx, y: rec.sy, w, h }); }
     return out;
   };
@@ -218,10 +230,11 @@ export function createOverlay(deps) {
         // markers take no pointer (a drag over one orbits), so this is the keyboard's Enter and Space
         el.addEventListener('click', ev => { ev.stopPropagation(); if (options.onMarker) options.onMarker(m.id); });
         overlay.appendChild(el);
-        rec = { el, html: '', cls: '', aria: '', size: null, shown: false, disp: '', op: -1, tf: '', sx: 0, sy: 0, hover: false, alpha: 0, level: -1 };
+        rec = { el, html: '', cls: '', aria: '', size: null, shown: false, disp: '', op: -1, tf: '', sx: 0, sy: 0, hover: false, alpha: 0, level: -1, ghost: null };
         markers.set(m.id, rec);
       }
       rec.data = m;
+      rec.ghost = ghostOf(m.id);
       renderMarker(rec);
     });
     for (const [id, rec] of markers) if (!seen.has(id)) { rec.el.remove(); markers.delete(id); }
@@ -322,14 +335,19 @@ export function createOverlay(deps) {
       rec.offs = [0, 0, -off, off];
     }
     for (const [id, rec] of markers) {
+      const m = rec.data;
+      // a ghost turns back into its marker when its glow goes (its storey lifted away)
+      const ghost = ghostOf(id), flip = !ghost !== !rec.ghost;
+      rec.ghost = ghost;
+      if (flip) renderMarker(rec);
       // an alert indoors shows through the roof, so a closed view never hides it
-      const m = rec.data, covered = isIndoor(m) && m.state !== 'alert';
-      const p = (markersOn || m.state === 'alert') && !(covered && (roofOpen <= 0.02 || !onStorey(m.room))) && !inChip(m, chipOf(m.room), focus) ? toScreen(camera, drawnAt(m), width, height, v) : null;
+      const covered = isIndoor(m) && m.state !== 'alert', at = drawnAt(m, ghost);
+      const p = (markersOn || m.state === 'alert') && !(covered && (roofOpen <= 0.02 || !onStorey(m.room))) && !inChip(m, chipOf(m.room), focus) ? toScreen(camera, at, width, height, v) : null;
       rec.fac = covered ? roofOpen : 1;
       rec.p = p;
       if (!p) continue;
       if (!rec.size) measure(rec);
-      items.push({ id: `m:${id}`, kind: m.state === 'alert' ? 'alert' : 'marker', x: p.x, y: p.y, dist: camera.position.distanceTo(v.set(...drawnAt(m))), was: rec.level >= 0, keep: m.icon === 'camera', sizes: [rec.size, DOT] });
+      items.push({ id: `m:${id}`, kind: m.state === 'alert' ? 'alert' : 'marker', x: p.x, y: p.y, dist: camera.position.distanceTo(v.set(...at)), was: rec.level >= 0, keep: m.icon === 'camera', sizes: [rec.size, DOT] });
     }
     const levels = collide(items);
     let fading = false;
