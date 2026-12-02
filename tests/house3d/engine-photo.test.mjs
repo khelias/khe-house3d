@@ -4,7 +4,7 @@
 // the house's detail photographs over Päris's surfaces.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { THREE, LAYERS, E, options, buildAll, partsOf, autoQuality, rootsOf, loadModel } from './engine-harness.mjs';
+import { THREE, LAYERS, E, options, buildAll, partsOf, autoQuality, rootsOf, loadModel, hexOf } from './engine-harness.mjs';
 
 const { DETAILS } = await import(new URL('scene/photo.js', E));
 
@@ -111,6 +111,29 @@ test('Foto in winter: a hedge keeps its sides in frost green and sheds its top, 
   assert.equal(scene.background, summer);
 });
 
+test('Foto\'s weather sky: overcast in summer, clear in winter, null the season\'s, and the season\'s dusk', async () => {
+  const { byId, ctx } = photo();
+  await ctx.look.start({ load, done() {} });
+  const { scene, pmrem } = skyScene();
+  const at = alt => { ctx.look.sky({ alt, dir: [1, Math.sin(alt * Math.PI / 180), 0], scene, pmrem }); return { bg: scene.background, key: ctx.look.light(alt).key.intensity }; };
+  const day = at(30), dusk = at(4);
+  byId.winter.setOn(true);
+  const winter = at(30);
+  byId.winter.setOn(false);
+  ctx.look.weather('overcast');
+  assert.equal(at(30).bg, winter.bg, 'overcast in summer: the overcast sky');
+  assert.ok(at(30).key < day.key, 'under a softer sun');
+  assert.deepEqual(at(4), dusk, 'a summer overcast below the dusk altitude: the dusk, its sun unsoftened');
+  byId.winter.setOn(true);
+  ctx.look.weather('clear');
+  assert.deepEqual(at(30), day, 'clear in winter: the day sky and the full sun');
+  assert.equal(at(4).bg, day.bg, 'a clear winter sun at 4 degrees is still day, the winter dusk being lower');
+  ctx.look.weather(null);
+  assert.deepEqual(at(30), winter, 'null: the season\'s, overcast in winter');
+  byId.winter.setOn(false);
+  assert.deepEqual(at(30), day, 'and clear in summer');
+});
+
 test('Foto: start() puts the photographs on the lawn and the street and shows the cards', async () => {
   const { byId, ctx } = photo();
   let done = 0;
@@ -130,7 +153,7 @@ test('Foto: start() puts the photographs on the lawn and the street and shows th
   byId.ground.api.snow(1);
   assert.equal(lawn.map, null, 'a snowed lawn drops its photograph');
   assert.equal(outside.map, null, 'and so does the meadow');
-  assert.ok(outside.color.r > meadow.r && outside.color.b > meadow.b, 'which whitens under the snow');
+  assert.equal(outside.color.getHexString(), hexOf(ctx.kit, 'farSnow'), 'which takes the far snow\'s colour by day');
   byId.ground.api.snow(0);
   assert.equal(lawn.map, lawn.userData.photo.map);
   assert.ok(outside.color.equals(meadow));

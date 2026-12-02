@@ -240,7 +240,7 @@ SURFACES = (
     "handle", "steel", "blackGlass", "screen", "rug", "sheer", "sofa", "anthracite", "white",
     "sanitary", "mirror", "stones", "darkOak", "mediumOak", "shell", "pot", "leaf", "bloom",
     "canvas", "artA", "artB", "artC", "artD", "brushGround", "brushA", "brushB", "brushC",
-    "brushD", "snow", "spruce", "baubleRed", "baubleGold", "baubleSilver", "rattan",
+    "brushD", "snow", "farSnow", "spruce", "baubleRed", "baubleGold", "baubleSilver", "rattan",
 )  # fmt: skip
 CLADDING_PATTERNS = ("plain", "boards")
 BOARD_ANGLES = (0, 45, 90)

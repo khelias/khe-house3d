@@ -3,9 +3,10 @@
 // chimneys, deck and timber and the rooms' oak, fabric, tiles and worktops under a photographed
 // grain (DETAILS), a lacquered car (carPaint), leaf cards on the crowns and
 // hedges, models in place of the yard things' and plants' shapes (MODELS), and in winter bare
-// crowns of branches and twig cards under an overcast sky. Its textures and models are
-// house3d/assets/ (CC0, sources.json there), loaded after the first frame through start(), the
-// ground, sky and cards first, the house's photographs after them and the models last; until they
+// crowns of branches and twig cards. The sky is the weather's (weather(), the core's setSky):
+// clear or overcast, or with none set the season's, overcast in winter. Its textures and models
+// are house3d/assets/ (CC0, sources.json there), loaded after the first frame through start(),
+// the ground, sky and cards first, the house's photographs after them and the models last; until they
 // are in, it draws as Päris, the cards hidden, but for the winter: the deciduous crowns go bare
 // (bare) from the start, their branches drawn at once.
 // The light tier (quality 'low') keeps fewer and larger leaf cards, half the twig cards, one
@@ -13,9 +14,9 @@
 //
 // The skies are HDR equirectangular panoramas with their sun at sunU across the image (measured
 // from the .hdr before encoding), turned so it stands at the model's sun; horizon is the median of
-// the band 0 to 3 degrees above their middle row, for the fog. Below duskAlt (WINTER_DUSK in
-// winter) the dusk sky takes over, and the sky, the environment and the fog dim with daylight(alt),
-// the dusk sky with its square. Below the horizon a "puresky" holds a smeared mirror of itself in
+// the band 0 to 3 degrees above their middle row, for the fog. Below DUSK_ALT (WINTER_DUSK in
+// winter, whatever the weather) the dusk sky takes over, and the sky, the environment and the
+// fog dim with daylight(alt), the dusk sky with its square. Below the horizon a "puresky" holds a smeared mirror of itself in
 // place of the land, which the fog does not reach: a backdrop shell round the camera covers it
 // with a haze, the panorama at clean radians up (read off each sky in the viewer) blurred over
 // HAZE_WIDTH radians of azimuth, and the meadow past the lot fogs into the same haze, so the
@@ -23,11 +24,11 @@
 const SKIES = {
   day: { file: 'sky-day.ktx2', sunU: 0.5952, horizon: [0.3301, 0.3496, 0.4277], clean: 0.06 },
   dusk: { file: 'sky-dusk.ktx2', sunU: 0.605, horizon: [0.5938, 0.5664, 0.668], clean: 0.06 },
-  winter: { file: 'sky-winter.ktx2', sunU: 0.6206, horizon: [0.5352, 0.5391, 0.5352], clean: 0.06 }
+  overcast: { file: 'sky-winter.ktx2', sunU: 0.6206, horizon: [0.5352, 0.5391, 0.5352], clean: 0.06 }
 };
 const DUSK_ALT = 8, WINTER_DUSK = 0, SKY = 0.75, ENV = 0.45, HEMI = 0.15, HAZE_TAPS = 9, HAZE_WIDTH = 0.5, BACKDROP = 0.9, BACKDROP_TOP = 0.1, MEADOW_FOG = 0.8;
-// in winter the overcast sky: a softer sun, more of the sky's light
-const WINTER_KEY = 0.55, WINTER_ENV = 0.7, WINTER_HEMI = 0.3;
+// under the overcast sky: a softer sun, more of the sky's light
+const OVERCAST_KEY = 0.55, OVERCAST_ENV = 0.7, OVERCAST_HEMI = 0.3;
 // the surfaces' photographs, tiled at metres per repeat; mottle is the scale, in repeats, of
 // Päris's lawn mottle kept over the lawn's and the meadow's photograph, so the tiling does not
 // show; tint the colour over the photograph, mean the photograph's mean linear colour, which the
@@ -147,7 +148,11 @@ export function photoLook(THREE, kit, real, { quality } = {}) {
   const low = quality === 'low', tier = low ? 'low' : 'high';
   const surfaces = [], dressings = [], hedges = [], cardMats = {}, sky = { tex: {}, targets: {}, at: null, backdrop: null };
   const models = [];
-  let winter = false;
+  // cast: true overcast, false clear, null the season's; the dusk is the season's whatever the
+  // weather, and above it the overcast softens the sun
+  let winter = false, cast = null;
+  const duskAlt = () => (winter ? WINTER_DUSK : DUSK_ALT);
+  const overcastAt = alt => (cast ?? winter) && alt >= duskAlt();
   let loaded = false, snow = 0, plane = null, disposed = false;
   const white = new THREE.Color('#ffffff'), turn = new THREE.Matrix4();
 
@@ -419,7 +424,7 @@ void main() {
     bare: true,
     outsideScale: OUTSIDE_SCALE,
     // winter, from the winter layer: a hedge keeps its sides in a frosted green and sheds its top,
-    // so the snow's cap sits on it; the core then asks for the light and the sky again (overcast)
+    // so the snow's cap sits on it; the core then asks for the light and the sky again
     winter(on) {
       winter = on;
       hedges.forEach(dressHedge);
@@ -437,16 +442,20 @@ void main() {
       const glass = kit.keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(kit.REAL.glass).multiplyScalar(CAR_GLASS_TINT), side: THREE.DoubleSide, ...CAR_GLASS, ...o }));
       return { body, glass };
     },
+    // the weather's sky from the core's setSky: 'clear', 'overcast', anything else the season's
+    weather(kind) {
+      cast = kind === 'clear' ? false : kind === 'overcast' ? true : null;
+    },
     // the hemisphere's share of the sky light: the photographed sky lights the surfaces through
-    // the environment instead; in winter a softer sun under the overcast
+    // the environment instead; above the dusk a softer sun under the overcast
     light(alt) {
       const L = real.light(alt);
       if (!loaded) return L;
-      const w = winter && alt > WINTER_DUSK;
+      const w = overcastAt(alt);
       return {
         ...L,
-        key: w ? { ...L.key, intensity: L.key.intensity * WINTER_KEY } : L.key,
-        hemi: { ...L.hemi, intensity: L.hemi.intensity * (w ? WINTER_HEMI : HEMI) }
+        key: w ? { ...L.key, intensity: L.key.intensity * OVERCAST_KEY } : L.key,
+        hemi: { ...L.hemi, intensity: L.hemi.intensity * (w ? OVERCAST_HEMI : HEMI) }
       };
     },
     // a tree's crown { group, mesh, material, lobes: [[centre, r]], rand, centre, radii: [a, b], crown, kind }
@@ -575,7 +584,7 @@ void main() {
     // the photographed sky at the sun's altitude and direction; false until it is loaded
     sky({ alt, dir, scene, pmrem }) {
       if (!loaded) return false;
-      const s = alt < (winter ? WINTER_DUSK : DUSK_ALT) ? SKIES.dusk : winter ? SKIES.winter : SKIES.day, tex = sky.tex[s.file];
+      const s = alt < duskAlt() ? SKIES.dusk : overcastAt(alt) ? SKIES.overcast : SKIES.day, tex = sky.tex[s.file];
       if (sky.at !== s) {
         // each sky's environment is made once, so the hour slider can cross the dusk freely
         sky.at = s;
@@ -589,7 +598,7 @@ void main() {
       scene.environmentRotation.set(0, th, 0);
       const day = daylight(alt), dim = s === SKIES.dusk ? day * day : day;
       scene.backgroundIntensity = SKY * dim;
-      scene.environmentIntensity = (s === SKIES.winter ? WINTER_ENV : ENV) * dim;
+      scene.environmentIntensity = (s === SKIES.overcast ? OVERCAST_ENV : ENV) * dim;
       scene.fog.color.setRGB(...s.horizon).multiplyScalar(SKY * dim);
       backdrop(scene);
       horizon.uSky.value = tex;

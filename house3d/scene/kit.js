@@ -35,7 +35,9 @@ const COLORS = {
 // between on brown trunks, a birch's on white bark. The car and surroundings are plain stand-ins,
 // the neighbours light with a dark roof on the gabled ones, the street asphalt (asphalt());
 // outside the lot is a light base, like an architectural model's. Snow (the winter layer) is a
-// cool white. A pendant's open weave is a warm rattan (rattan).
+// cool white, and beyond the lot a cool blue-grey by day (farSnow), so the lot stays the lit
+// place; the ground brings it back to the white by night. A pendant's open weave is a warm
+// rattan (rattan).
 const REAL = {
   cladding: '#e6e4df', roof: '#6e7377', frame: '#f0f0ed', base: '#8e8c87', trim: '#ebebe7', chimney: '#a9a7a1', unit: '#e4e4e0',
   glass: '#9fb8c4', interior: '#e4e3df', door: '#f2f1ed', floor: '#cdbfa8', tile: '#9a9690', deck: '#8a8178', paving: '#c4c0b8',
@@ -50,7 +52,7 @@ const REAL = {
   anthracite: '#3b3d40', white: '#eeeeeb', sanitary: '#f7f7f4', mirror: '#d3dade', stones: '#46484a', darkOak: '#7f6145', mediumOak: '#b08a62', shell: '#1c1d1f',
   pot: '#d4cec4', leaf: '#4b7343', bloom: '#d98aa0', canvas: '#efe9de', artA: '#c4744e', artB: '#8da488', artC: '#d8b05c', artD: '#3e5a6f',
   brushGround: '#c9ced3', brushA: '#5d7086', brushB: '#8e9caa', brushC: '#e2e5e8', brushD: '#3d4b5b',
-  snow: '#f1f4f7', spruce: '#2b4a2f', baubleRed: '#a8232c', baubleGold: '#d0a038', baubleSilver: '#c4c8cd',
+  snow: '#f1f4f7', farSnow: '#8f9db0', spruce: '#2b4a2f', baubleRed: '#a8232c', baubleGold: '#d0a038', baubleSilver: '#c4c8cd',
   rattan: '#b89568'
 };
 // the cladding's boards (a look's cladding pattern 'boards'): about 12 cm wide, at 45 degrees

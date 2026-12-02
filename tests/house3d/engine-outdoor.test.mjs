@@ -248,10 +248,12 @@ test('site, trees and ground api: the hedges, tall plants and crowns as built, t
   const G = buildLayer(BUILDERS[LAYERS.indexOf('ground')], 'ground', ctx), lawn = G.group.children[1].material, day = lawn.color.clone();
   G.api.snow(1);
   assert.ok(!lawn.color.equals(day) && lawn.color.r > day.r, 'the lawn whitens');
+  const out = G.group.children[0].material;
+  assert.equal(out.color.getHexString(), hexOf(ctx.kit, 'farSnow'), 'the land beyond the lot snows blue-grey by day');
   ctx.state.night = 1;
   G.update(0, 1);
-  const out = G.group.children[0].material;
-  assert.ok(out.color.r < new THREE.Color(ctx.kit.REAL.snow).r * 0.3, 'the night darkens the snowed land beyond the lot');
+  const night = new THREE.Color(ctx.kit.REAL.snow).multiplyScalar(0.22);
+  assert.ok(['r', 'g', 'b'].every(c => Math.abs(out.color[c] - night[c]) < 1e-6), 'and back to the snow at night, darkened');
   G.api.snow(0);
   assert.ok(lawn.color.equals(day), 'snow(0) restores the lawn');
 });

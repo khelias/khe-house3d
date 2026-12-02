@@ -27,6 +27,7 @@
 //   snow(amount)?       the ground's snow on the lawn, 0 to 1
 //   bare?               true when winter strips the deciduous crowns
 //   winter(on)?         the winter layer switched, for what else the look changes in winter
+//   weather(kind)?      the core's setSky: 'clear', 'overcast', anything else the season's
 //   ao?                 false when the look wants no contact shadows
 //   carPaint(o)?        { body, glass }: the car's own materials (the car layer), with o's options
 //   dispose()? }

@@ -790,7 +790,7 @@ export function stageLayers(style, stage) {
 
 /**
  * mount(element, model, options) -> { setMarkers, setRoomChips, focusRoom, setMode, setLevel, setSelection, setCar,
- *                                     setLayer, setSun, setTime, reset, resize, dispose, mode, level, storeys,
+ *                                     setLayer, setSun, setTime, setSky, reset, resize, dispose, mode, level, storeys,
  *                                     carState, carScreen, layers, time, view, sun }
  *
  * model: geometry + rooms layers (private is ignored, showcase gives only level_names). A wall with finish 'panel' is
@@ -880,6 +880,10 @@ export function stageLayers(style, stage) {
  *   { alt, dir: [x, y, z], time } (degrees, the unit vector towards the sun in model axes, the
  *   Date it was computed for), or null without a place, in every style; only the lit styles
  *   draw it. view is { position, target } for options.view; the fog follows the camera.
+ * setSky('clear' | 'overcast' | null): the weather's sky for a look with its own (Foto): clear
+ *   the day sky and full sun, overcast the overcast sky and a softer sun, null (the default) the
+ *   season's, overcast with the winter layer on; any other value is null. The dusk stays the
+ *   season's either way.
  * layers: [{ id, on }] for the switchable layers present and listed now; setLayer(id, on) switches
  *   one and ignores an unknown id. Switchable: 'markers' (the overlay; off hides every marker but
  *   an alert), 'fans' (listed while a marker has a look), 'trees', 'surroundings', 'winter' (the
@@ -934,7 +938,7 @@ export function mount(element, model, options = {}) {
     stage.appendChild(msg);
     const noop = () => {};
     return { failed: true, setMarkers: noop, setRoomChips: noop, focusRoom: noop, setMode: noop, setLevel: noop, setSelection: noop, setCar: noop, setLayer: noop, reset: noop, resize: noop,
-      setSun: noop, setTime: noop, snapshot: () => null, dispose: () => root.remove(), mode: 'roof', level: null, storeys: [], carState: 'away', carScreen: null, layers: [], time: null, view: null, sun: null };
+      setSun: noop, setTime: noop, setSky: noop, snapshot: () => null, dispose: () => root.remove(), mode: 'roof', level: null, storeys: [], carState: 'away', carScreen: null, layers: [], time: null, view: null, sun: null };
   }
   const PR = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(PR);
@@ -1348,6 +1352,11 @@ export function mount(element, model, options = {}) {
   }
   function setTime(at) {
     sunTime = at ? new Date(at) : null;
+    updateSun();
+  }
+  function setSky(kind) {
+    if (!look.weather) return;
+    look.weather(kind);
     updateSun();
   }
 
@@ -1765,7 +1774,7 @@ export function mount(element, model, options = {}) {
 
   // carState and carScreen stay getters, so a copy of this object would freeze them
   return {
-    setMarkers, setRoomChips: overlay.setRoomChips, focusRoom, setMode, setLevel, setSelection, setLayer, reset, resize, dispose, setSun, setTime, snapshot,
+    setMarkers, setRoomChips: overlay.setRoomChips, focusRoom, setMode, setLevel, setSelection, setLayer, reset, resize, dispose, setSun, setTime, setSky, snapshot,
     setCar: s => { if (byId.car) byId.car.api.setCar(s); },
     get mode() { return mode; },
     get level() { return level; },

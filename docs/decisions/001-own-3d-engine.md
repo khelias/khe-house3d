@@ -1,6 +1,6 @@
 # ADR-001: The 3D view is our own three.js engine over the measured house model
 
-- **Status:** Accepted (2026-11-30)
+- **Status:** Accepted (2026-12-02)
 - **Related:** [estate ADR-001](https://github.com/khelias/khe-architecture/blob/main/decisions/001-repo-per-product.md), [estate ADR-012](https://github.com/khelias/khe-architecture/blob/main/decisions/012-estate-architecture-is-public.md), [estate ADR-043](https://github.com/khelias/khe-architecture/blob/main/decisions/043-household-parts-are-public-source-built-into-khe-sites.md), [estate ADR-052](https://github.com/khelias/khe-architecture/blob/main/decisions/052-the-3d-house-engine-has-a-repo-of-its-own.md)
 
 ## Context
@@ -134,7 +134,9 @@ JSON:
    and the oak furniture, a woven fabric on the sofas and beds, a stone-like
    mottle on the worktops and a faint one on the tiles) multiplied over Päris's boards, seams, planks
    and tiles in the model's own colour on average, leaf cards on the crowns and
-   hedges, in winter bare branches with twig cards under an overcast sky,
+   hedges, in winter bare branches with twig cards, under the weather's sky
+   (`setSky`: clear or overcast) or, with none given, the season's
+   (overcast in winter),
    models in place of the yard things, the planters' plants and the indoor
    plants, in their own photographed colours but the garden table's and the
    thuja's, which take the model's timber and hedge,
