@@ -188,6 +188,23 @@ JSON:
    bake is a laptop step, never CI or run time, and the interior keeps the
    screen-space contact shadows.
 
+   Pictures on the home view (amended 2026-12-02). A consumer may lay a
+   picture over the live scene while the camera is at home and nothing
+   live shows (`setPicture`, `onHome`, `onBusy`): the HA card's tablet
+   hero does so in winter, with a still rendered offline in Blender Cycles
+   from the same scene, because the snow, the lights and the glass read
+   far better path traced than Foto draws them live. A set of stills is
+   per house, per hero size and per engine pin: a frame for each cell of
+   the winter sun's path over the house (5 degrees of azimuth by 2 of
+   altitude, clear sky) and each band of altitude (overcast), in each car
+   state, rendered by `house3d-stills.sh` from the scene the card mounts,
+   with an `index.json` naming the model's hash, the camera and the size,
+   so a consumer shows a picture only while all three still match and the
+   live engine otherwise. Markers and taps stay live above it, and any
+   orbit, mode, picked time or live state (an open gate or door, a lit
+   pergola) turns it off. Like a bake, a set is a laptop step, never CI
+   or run time, and a real house's stills stay with its private model.
+
 ## Alternatives considered
 
 - **floor3d-card** (`adizanni/floor3d-card`, MIT, three.js). The house is
@@ -209,7 +226,9 @@ JSON:
   What it has that we lack: a graphical modelling tool, so a house without
   measured drawings can still get a model.
 - **A static render or a floor-plan image card:** no live states in place,
-  and no way to lift the roofs off.
+  and no way to lift the roofs off. A render does now stand in for the
+  home view while nothing live shows (point 7), over the live engine and
+  never instead of it.
 
 ## Consequences
 

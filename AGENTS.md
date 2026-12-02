@@ -60,6 +60,19 @@ khe-makett, carry a copy: [estate ADR-052](https://github.com/khelias/khe-archit
   sandbox off. `node scripts/house3d-bake-export.mjs --check MODEL_JSON
   BAKE_JSON` exits 1 when a bake no longer fits the model or the engine (a
   consumer's check runs it).
+- `bash scripts/house3d-stills.sh MODEL OUTDIR --size WxH --place LAT,LON
+  [--samples N] [--frames N] [--only clear|overcast]` renders a house's
+  winter stills for the HA card's tablet hero into OUTDIR's
+  `<car>-<sky>-<az>-<alt>.jpg` and `index.json`
+  ([ADR-001](docs/decisions/001-own-3d-engine.md) point 7): the card's
+  model mounted in headless Chrome (`$CHROME`, else the macOS app) at the
+  hero's size and exported per car state (`house3d-stills-export.mjs`),
+  the winter sun's frames from `house3d-stills-frames.mjs`, each rendered
+  in Blender Cycles (`house3d_stills.py`). A laptop step like the bake,
+  outside the Bash sandbox (Chrome's and Cycles' GPU); a whole set takes
+  hours, and a run started again renders only what the index lacks.
+  `STILLS_INDEX=OUTDIR/index.json` makes `engine-stills-frames.test.mjs`
+  check a set against its frame list.
 - `bash scripts/house3d-copy.sh <commit>`, run from a consumer's root, writes
   that consumer's pinned copy; `--check` checks it. The script travels in the
   copy.
@@ -88,7 +101,9 @@ scripts/           house3d_model.py (the model format: its docstring is the
                    house3d-surroundings.py, house3d-vendor.sh,
                    house3d-models.sh with house3d_models.py,
                    house3d_make_models.py and house3d_model_kit.py (Foto's
-                   models, in Blender),
+                   models, in Blender), house3d-stills.sh with
+                   house3d-stills-frames.mjs, house3d-stills-export.mjs
+                   and house3d_stills.py (the winter stills, in Blender),
                    house3d-copy.sh (a consumer's copy), house3d-test.sh,
                    check.sh
 tests/house3d/     made-up houses: the test houses (fixture-model.md, the

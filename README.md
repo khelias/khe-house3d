@@ -17,7 +17,10 @@ stands at that hour, and a photographic one with a textured lawn and sky, the
 house's wood, metal and concrete, and leafy trees. The roofs lift off to show the rooms, and a house of more storeys,
 an attic or a basement shows each storey from inside. The house's own look, its
 colours, cladding and trims, is part of its model; without one the view
-draws a plain architectural model.
+draws a plain architectural model. For a wall tablet in winter, a set of
+stills path traced in Blender from the same scene can stand in for the
+view from home, one for each place of the sun and the car, while the
+markers stay live above it.
 
 This repo holds the engine, the model format and its validator, the
 standalone viewer build, three made-up test houses and the made-up house the
