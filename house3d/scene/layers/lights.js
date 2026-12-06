@@ -2,8 +2,9 @@
 // layer's api.lamps()), a view effect of the dark: in the lit styles each is a small fixture in the
 // frame's colour, a flat disc under a ceiling, a box on a wall set out along its face or a lamp
 // post's round head, that glows warm with a halo sprite and an additive pool of light on the ground, all
-// scaled by ctx.state.night and eased like a room's glow. They follow no HA entity. There are no
-// real-time lights. The simple style has no night, so there the layer is an empty group.
+// scaled by ctx.state.night and eased like a room's glow. They follow no HA entity. They are glows
+// only: the real-time lights belong to the tub, the festoon (future layer) and the pergola.
+// The simple style has no night, so there the layer is an empty group.
 const DISC_R = 0.12, DISC_H = 0.03; // a ceiling light
 const BOX = [0.12, 0.18, 0.1]; // a wall light: width, height, depth out from the wall
 const HALO = 0.9; // the halo sprite's size in metres

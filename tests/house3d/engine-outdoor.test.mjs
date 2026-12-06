@@ -526,7 +526,7 @@ for (const style of ['simple', 'real']) {
 
 // the fixture's tub as an octagon on a deck with screens, a stove and walks, and a festoon whose
 // posts two of the screen's posts stand on (made-up numbers, in the item's frame)
-function withTub(rot = 0) {
+function withTub(rot = 0, opts = {}) {
   const m = structuredClone(model), tub = m.future.items.find(it => it.id === 'tub');
   Object.assign(tub, {
     rot, size: [1.8, 2.4], shape: 'octagon', deck: { size: [3.6, 3.6], offset: [-0.45, -0.05] }, screens: ['n', 'e'], stove: 'n',
@@ -536,7 +536,7 @@ function withTub(rot = 0) {
     id: 'festoon', kind: 'festoon', name: 'Garland', pos: tub.pos, rot, path: [[-6, 2.7, 2], [-3, 2.7, 0.5], [1.2, 2.75, -1.8]],
     posts: [[1.305, -1.805, 2.8], [1.305, 0.595, 2.8], [-6, 2, 2.8]], facts: []
   });
-  const { ctx } = makeCtx({ ...options, style: 'real' }, m);
+  const { ctx } = makeCtx({ ...options, style: 'real', ...opts }, m);
   const L = buildLayer(BUILDERS[LAYERS.indexOf('future')], 'future', ctx);
   L.group.updateMatrixWorld(true);
   return { m, ctx, L, tub, at: (dx, dz) => { const a = rot * Math.PI / 180; return [tub.pos[0] + dx * Math.cos(a) - dz * Math.sin(a), tub.pos[1] + dx * Math.sin(a) + dz * Math.cos(a)]; } };
@@ -787,4 +787,106 @@ test('props layer: a lamp post\'s head glows at night through the lights layer, 
   const mid = 2.15 + 0.14 / 2;
   assert.ok(Math.abs(lit([24, 20], 'fixture') - mid) < 1e-9, 'on the ground');
   assert.ok(Math.abs(lit(on, 'fixture') - mid - 0.12) < 1e-9, 'the head on the deck');
+});
+
+// the real lights (PointLight and SpotLight) under a root
+const realLightsOf = (...roots) => { const out = []; roots.forEach(r => r.traverse(o => { if (o.isPointLight || o.isSpotLight) out.push(o); })); return out; };
+const FOTO = { style: 'photo', quality: 'high' };
+// the festoon rule: one light per 5 m of path, at most four
+const festoonLights = it => Math.min(4, Math.ceil(it.path.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - it.path[i][0], p[1] - it.path[i][1], p[2] - it.path[i][2]), 0) / 5));
+
+test('real lights: Foto high holds the tub\'s, the festoon\'s and the pergola\'s, none casting, by day 0 and by night above 0', () => {
+  const { m } = withTub();
+  const { ctx, byId } = buildAll({ ...options, ...FOTO }, m);
+  assert.equal(ctx.look.realLights, true);
+  const tubLights = realLightsOf(byId.future.group), pergola = realLightsOf(byId.pergola.group), fest = m.future.items.find(it => it.kind === 'festoon');
+  assert.equal(tubLights.length, 1 + festoonLights(fest));
+  assert.equal(pergola.length, m.site.pergola.modules || 1);
+  assert.equal(realLightsOf(byId.future.group, byId.pergola.group).length + 0, tubLights.length + pergola.length);
+  const all = [...tubLights, ...pergola];
+  assert.ok(all.length <= 8);
+  all.forEach(l => { assert.equal(l.castShadow, false); assert.equal(l.decay, 2); assert.equal(l.intensity, 0, 'off before the night'); });
+  while (byId.future.update(0.05, 1)); // by day: the glows ease to 0
+  tubLights.forEach(l => assert.equal(l.intensity, 0));
+  ctx.state.night = 1;
+  while (byId.future.update(0.05, 0.5));
+  tubLights.forEach(l => assert.ok(l.intensity > 1, 'lit at night'));
+  all.forEach(l => assert.equal(l.visible, true, 'never hidden, which would recompile every material'));
+  // none is part of a glow, which dusk hides
+  [byId.future, byId.pergola].forEach(L => L.group.traverse(o => { if (o.userData.part === 'halo' || o.userData.part === 'glow') assert.ok(!o.isLight); }));
+  ctx.state.night = 0;
+  while (byId.future.update(0.05, 0.5));
+  tubLights.forEach(l => assert.equal(l.intensity, 0));
+  // the pergola's follow its LED marker
+  const led = { id: 'led', pos: [0, 0, 0], icon: 'light', role: 'pergola-light' };
+  while (byId.pergola.update(0.05, 0.5));
+  pergola.forEach(l => assert.equal(l.intensity, 0, 'marker off'));
+  byId.pergola.markers([{ ...led, state: 'on' }]);
+  while (byId.pergola.update(0.05, 0.5));
+  pergola.forEach(l => assert.ok(l.intensity > 5, 'marker on'));
+  pergola.forEach(l => assert.equal(l.target.parent, byId.pergola.group, 'the target stands in the group'));
+});
+
+test('real lights: none in Foto low, with lights glow, in Päris or in Lihtne; a ninth request gets null', () => {
+  const { m } = withTub();
+  for (const o of [{ style: 'photo', quality: 'low' }, { ...FOTO, lights: 'glow' }, { style: 'real' }, { style: 'simple' }]) {
+    const { ctx, byId } = buildAll({ ...options, ...o }, m);
+    assert.equal(ctx.look.realLights, false, JSON.stringify(o));
+    assert.equal(realLightsOf(...Object.values(byId).map(L => L.group)).length, 0, JSON.stringify(o));
+    assert.equal(ctx.look.realLight(new THREE.PointLight()), null);
+  }
+  const { ctx } = makeCtx({ ...options, ...FOTO }, m);
+  const got = Array.from({ length: 9 }, () => ctx.look.realLight(new THREE.PointLight()));
+  assert.equal(got.filter(Boolean).length, 8);
+  assert.equal(got[8], null);
+});
+
+test('the tub glows blue: the water\'s plane and the walls\' liner are glow parts, hidden by day', () => {
+  const { L, ctx } = withTub();
+  const glow = partsOf(L, 'glow');
+  assert.equal(glow.length, 2, 'the water\'s glow and the liner');
+  glow.forEach(o => { assert.equal(o.castShadow, false); assert.equal(o.visible, false); assert.equal(o.material.blending, THREE.AdditiveBlending); });
+  ctx.state.night = 1;
+  while (L.update(0.05, 0.5));
+  glow.forEach(o => { assert.equal(o.visible, true); assert.ok(o.material.opacity > 0.5); });
+  const water = meshesOf(L, 'tub').find(o => o.material.userData.role === 'water'), plane = glow.find(o => o.geometry.type === 'ShapeGeometry');
+  assert.ok(plane.position.y > water.position.y && plane.position.y - water.position.y < 0.01, 'just over the water');
+});
+
+test('the walk\'s LED strip lies outside the slab\'s long edge, low on its face', () => {
+  const { L, tub } = withTub();
+  const walk = tub.walks[0], leds = partsOf(L, 'fixture');
+  leds.forEach(led => {
+    assert.ok(led.position.z < walk[1] || led.position.z > walk[3], `outside the walk: z ${led.position.z}`);
+    assert.ok(led.position.x > walk[0] && led.position.x < walk[2]);
+    assert.ok(led.position.y < 0.12, 'on the slab\'s face, under its top');
+  });
+});
+
+test('the stove\'s heat panel is anthracite and the firewood rack is gone', () => {
+  const { L } = withTub();
+  const roles = meshesOf(L, 'tub').map(o => o.material.userData.role);
+  assert.ok(!roles.includes('unit'), 'no panel in the unit colour');
+  assert.ok(!roles.includes('timber'), 'no rack of timber beside the stove');
+});
+
+test('woodstore: builds in every style, the logs in two InstancedMeshes, a tap gives its id', () => {
+  const m = structuredClone(model), g = m.future.items.find(it => it.id === 'greenhouse');
+  m.future.items.push({ id: 'woodstore', kind: 'woodstore', name: 'Store', pos: [g.pos[0], g.pos[1] - 6], size: [2, 0.75], rot: 90, facts: [] });
+  const at = [g.pos[0], g.pos[1] - 6];
+  for (const style of ['simple', 'real', 'photo']) {
+    const { ctx } = makeCtx({ ...options, style }, m), L = buildLayer(BUILDERS[LAYERS.indexOf('future')], 'future', ctx);
+    L.group.updateMatrixWorld(true);
+    const ms = meshesOf(L, 'woodstore');
+    assert.ok(ms.length > 0, style);
+    if (style !== 'simple') {
+      const logs = partsOf(L, 'logs');
+      assert.equal(logs.length, 2, 'bark sides and end grain');
+      assert.ok(logs.every(o => o.isInstancedMesh && o.count > 60), `${logs.map(o => o.count)} logs`);
+      let top = 0;
+      ms.forEach(o => { top = Math.max(top, new THREE.Box3().setFromObject(o).max.y); });
+      assert.ok(top > 1.7 && top < 2.1, `roof ${top}`);
+    }
+    assert.equal(L.hit(downAt(...at)).feature, 'woodstore', style);
+  }
 });

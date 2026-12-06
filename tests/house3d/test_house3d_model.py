@@ -714,6 +714,16 @@ class FutureTub(unittest.TestCase):
                 _future(L, "greenhouse")[key] = value
                 self.assertIn(f"future item greenhouse: {key} not allowed on kind greenhouse", [p.replace(", ".join(k for k in (*hm.TUB_FIELDS, "path", "posts") if k in _future(L, "greenhouse")), key) for p in hm.validate(L)])
 
+    def test_a_woodstore_is_sized_like_a_greenhouse_and_has_no_other_fields(self):
+        L = layers()
+        _future(L).append({"id": "store", "kind": "woodstore", "name": "Store", "pos": [22.0, 24.0], "size": [2, 0.75], "rot": 90, "facts": []})
+        self.assertEqual(hm.validate(L), [])
+        _future(L, "store")["path"] = [[0, 2, 0], [1, 2, 0]]
+        self.assertIn("future item store: path not allowed on kind woodstore", hm.validate(L))
+        del _future(L, "store")["path"]
+        _future(L, "store")["size"] = [2, 0]
+        self.assertIn("future item store: size must be [w, d], both positive", hm.validate(L))
+
     def test_the_deck_turns_with_the_item_as_the_engine_turns_it(self):
         # at rot 90 (dx, dz) lands at (-dz, dx): this deck reaches 4.6 m east of pos only unturned
         tub = dict(TUB_FULL, deck={"size": [3, 3], "offset": [0.2, 0]}, walks=[[-1, -1, 21, 1]])

@@ -1,13 +1,15 @@
 // The future: things the house does not have yet (model.future, the private layer), drawn in
 // place in the house's real materials with shadows, so they read as the thing they would be:
-// rooftop PV, an EV charger, a home battery, a greenhouse, a hot tub (round, or an octagon with a
-// deck, slatted screens, a stove and walks) and a festoon of bulbs. What marks a plan is the
+// rooftop PV, an EV charger, a home battery, a greenhouse, a firewood store, a hot tub (round, or an
+// octagon with a deck, slatted screens, a stove and walks) and a festoon of bulbs. In Foto at the high
+// tier the octagon tub (a blue light over its water) and the festoon (warm lights along its wire) hold
+// real-time lights from look.realLight, which change only their intensity with the night. What marks a plan is the
 // layer's toggle and the card's sheet, not the look. The PV panels lie on their roof (a shed roof
 // or a hip or gable face) in the lift, so they rise and fade with it; the rest stand on the ground.
 // The simple style draws an outlined see-through box per mesh. A tap on an item is { feature: id }.
 const PANEL = [1.72, 1.13], PANEL_GAP = 0.02; // as scripts/house3d_model.py's PANEL and PANEL_GAP
 const PANEL_T = 0.04, PANEL_LIFT = 0.05, PANEL_RIM = 0.015; // a panel's thickness, its underside this far over the roof, the frame's rim
-const SIZE = { greenhouse: [3, 4], tub: [2, 2] };
+const SIZE = { greenhouse: [3, 4], woodstore: [2, 0.75], tub: [2, 2] };
 const EAVES = 1.8, RIDGE = 2.4, BAR = 0.05, SILL = [0.15, 0.08]; // the greenhouse, its timber sill's height and width
 // the round hot tub, a wood-fired one: staves widening to the rim, two steel hoops, the water a
 // hand under the rim, the stove's chimney at the back and a step at the front
@@ -18,12 +20,21 @@ const OCT = { rim: 0.89, bottom: -0.25, water: 0.16, wall: 0.06, lip: [0.03, 0.0
 const DECK = { top: 0.295, walk: 0.12, step: 0.3, nudge: 0.0005 };
 const SCREEN = { h: 2.0, post: 0.09, inset: 0.045, every: 1.2, board: [0.095, 0.02], pitch: 0.06, rail: [0.1, 0.06], panel: 1.5, joint: 0.1 };
 const STOVE = { size: [0.4, 0.68, 0.665], out: 0.6, pad: [0.6, 1.15, 0.03], pipe: 0.075, top: 3.3, cap: 0.1, flue: 0.12, pipes: [[0.12, 0.45], [-0.12, 0.6]], pipeR: 0.025 };
-const RACK = { len: 0.9, from: 1.25, depth: 0.3, h: 0.8 };
 const BENCH = [1.2, 0.4, 0.42, 0.3];
 // the festoon: a wire sagging 0.025 per metre of span and 0.08 m, bulbs every half metre hanging
 // under it, a post's arm for a point within ARM metres of it
 const FEST = { sag: 0.025, sag0: 0.08, every: 0.5, drop: 0.09, bulb: 0.04, wire: 0.01, post: 0.09, arm: 0.5, bar: 0.04 };
-const LED = { w: 0.03, h: 0.02, y: 0.09, inset: 0.03, pool: 1.1, poolY: 0.03 };
+const LED = { w: 0.03, h: 0.02, pool: 1.1, poolY: 0.03 };
+// the tub's blue: the water's glow plane over it and the liner on the inner walls, from the water up
+// to LINER.top under the rim and LINER.in inside the wall; its real light over the rim at full night
+const BLUE = { plane: 0.003, opacity: 0.9, light: '#3f9dff', power: 6, reach: 5, over: 0.06 };
+const LINER = { top: 0.005, in: 0.004 };
+// the festoon's real lights: at most FEST_LIGHT.most, one per FEST_LIGHT.every metres of path, under the wire
+const FEST_LIGHT = { color: '#ffc27a', power: 7, reach: 7, every: 5, most: 4, under: 0.3 };
+// the firewood store (front to -z, back against what it leans on): posts, a sill, a lean-to roof and
+// the logs stacked to LOGS.top
+const STORE = { post: 0.07, front: 1.75, back: 1.95, inset: 0.05, sill: 0.15, sillT: 0.05, roofT: 0.04, over: [0.25, 0.1] };
+const LOGS = { r: 0.065, top: 1.45, led: [0.05, 0.03] };
 const WARM = '#ffcf8a', GLOW = 2.2, HALO = 0.5, HALO_OPACITY = 0.7, POOL_OPACITY = 0.7;
 const CHARGER = { post: 1.2, w: 0.3, h: 0.45, d: 0.15 };
 const BATTERY = [0.6, 1.0, 0.3];
@@ -219,6 +230,7 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
     add(g, slab(octagon(w + 2 * OCT.lip[0], d + 2 * OCT.lip[0]), [inner], rimY, rimY + OCT.lip[1]), 'handle', id);
     const water = add(g, kit.keep(kit.flatShape(inner)), 'water', id);
     water.position.y = rimY - OCT.water;
+    if (lit) blueTub(g, w, d, rimY);
     if (!deck) return;
     const num2 = v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
     if (!num2(deck.size) || !num2(deck.offset)) return; // the card's model is not validated
@@ -272,7 +284,7 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
       const hasPanel = stoveEdge && e === it.stove;
       const gap = hasPanel ? [stoveAt - SCREEN.panel / 2, stoveAt + SCREEN.panel / 2] : null;
       bar(E, (lo + hi) / 2, line0, hi - lo + SCREEN.post, SCREEN.rail[1], SCREEN.rail[0], top - SCREEN.rail[1] / 2, 'anthracite');
-      if (hasPanel) bar(E, stoveAt, line0, SCREEN.panel, SCREEN.h - SCREEN.rail[1], 0.02, DECK.top + (SCREEN.h - SCREEN.rail[1]) / 2, 'unit');
+      if (hasPanel) bar(E, stoveAt, line0, SCREEN.panel, SCREEN.h - SCREEN.rail[1], 0.02, DECK.top + (SCREEN.h - SCREEN.rail[1]) / 2, 'anthracite');
       // the boards, 45 degrees about the vertical, in one InstancedMesh per run
       const bh = SCREEN.h - SCREEN.rail[1], at = [];
       for (let a = lo; a <= hi + 1e-9; a += SCREEN.pitch) if (!gap || a < gap[0] || a > gap[1]) at.push(a);
@@ -313,16 +325,107 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
         cyl.position.set(px, y, pz);
         cyl.rotation.set(E.axis === 'x' ? Math.PI / 2 : 0, 0, E.axis === 'x' ? 0 : Math.PI / 2);
       });
-      // the firewood rack along the edge, its near end RACK.from from the stove's centre
-      const rackAt = stoveAt + RACK.from + RACK.len / 2;
-      flat(RACK.len, RACK.depth, 0.04, rackAt, near + RACK.depth / 2, 0.12, 'anthracite');
-      for (const k of [-1, 1]) flat(0.04, RACK.depth, RACK.h, rackAt + k * (RACK.len / 2 - 0.02), near + RACK.depth / 2, RACK.h / 2, 'anthracite');
-      flat(RACK.len - 0.1, RACK.depth - 0.06, RACK.h - 0.25, rackAt, near + RACK.depth / 2, 0.14 + (RACK.h - 0.25) / 2, 'timber');
       // a bench on the deck against the opposite edge, at its low end
       const F = edgeOf(OPPOSITE[it.stove], rectD), [bl, bd, bh2, off] = BENCH, a0 = F.lo + off + bl / 2;
       const [bx, bz] = put(F, a0, -bd / 2);
       add(g, box(F.axis === 'x' ? bl : bd, bh2, F.axis === 'x' ? bd : bl), 'deck', id).position.set(bx, DECK.top + bh2 / 2, bz);
     }
+  }
+
+  // the octagon tub's blue night: an additive glow over the water, a liner of the same blue on the
+  // inner walls (a vertical gradient from the water up, a DataTexture so the tests need no DOM), and
+  // a real light over the rim, whose intensity alone follows the night
+  function blueTub(g, w, d, rimY) {
+    const inner = octagon(w - 2 * OCT.wall, d - 2 * OCT.wall), y0 = rimY - OCT.water;
+    const xs = inner.map(p => p[0]), zs = inner.map(p => p[1]);
+    const x0 = Math.min(...xs), z0 = Math.min(...zs), sx = Math.max(...xs) - x0, sz = Math.max(...zs) - z0;
+    const geo = kit.keep(kit.flatShape(inner)), pa = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (pa.getX(i) - x0) / sx, (pa.getZ(i) - z0) / sz);
+    const plane = tag(g, new THREE.Mesh(geo, blueWater), 'glow');
+    plane.position.y = y0 + BLUE.plane;
+    plane.renderOrder = 2;
+    // the liner: one quad per inner wall, v 0 at the water to 1 at LINER.top under the rim
+    const ring = octagon(w - 2 * (OCT.wall + LINER.in), d - 2 * (OCT.wall + LINER.in)), y1 = rimY - LINER.top, pos = [], tex = [], idx = [];
+    ring.forEach(([ax, az], i) => {
+      const [bx, bz] = ring[(i + 1) % ring.length], k = pos.length / 3;
+      pos.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y1, az);
+      tex.push(0, 0, 1, 0, 1, 1, 0, 1);
+      idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    });
+    const liner = new THREE.BufferGeometry();
+    liner.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    liner.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2));
+    liner.setIndex(idx);
+    kit.keep(liner);
+    tag(g, new THREE.Mesh(liner, blueLiner), 'glow').renderOrder = 2;
+    const light = look.realLight(new THREE.PointLight(BLUE.light, 0, BLUE.reach));
+    if (light) {
+      light.position.set(0, rimY + BLUE.over, 0);
+      g.add(light);
+      reals.push([light, BLUE.power]);
+    }
+  }
+
+  // a firewood store (front to -z, its back edge against what it leans on): a sill on bearers, posts
+  // at the front corners and middle and the back corners, a lean-to roof overhanging the front and
+  // the ends, and the logs as two InstancedMeshes (bark sides, end grain facing the front); in the
+  // lit styles a small warm LED under the roof's front edge with its halo and pool
+  function woodstore(g, it) {
+    // a size under the posts' and the logs' margins would break the shape: drawn at least this big
+    const [w, d] = (it.size || SIZE.woodstore).map((v, i) => Math.max(v, [0.4, 0.3][i])), id = it.id, z0 = -d / 2, z1 = d / 2;
+    const fz = z0 + STORE.inset, bz = z1 - STORE.inset, slope = (STORE.back - STORE.front) / (bz - fz), ang = Math.atan(slope);
+    const zA = z0 - STORE.over[0], cz = (zA + z1) / 2, len = (z1 - zA) / Math.cos(ang), height = z => STORE.front + (z - fz) * slope;
+    const roof = add(g, box(w + 2 * STORE.over[1], STORE.roofT, len), 'anthracite', id);
+    roof.position.set(0, height(cz) + STORE.roofT / (2 * Math.cos(ang)), cz);
+    roof.rotation.x = -ang;
+    if (!lit) {
+      add(g, box(w, STORE.front - 0.1, d), 'timber', id).position.set(0, (STORE.front - 0.1) / 2, 0);
+      return;
+    }
+    const post = (x, z, h) => { const p = add(g, box(STORE.post, h, STORE.post), 'timber', id); p.position.set(x, h / 2, z); p.userData.part = 'post'; };
+    const px = w / 2 - STORE.post / 2;
+    [-px, 0, px].forEach(x => post(x, fz, STORE.front));
+    [-px, px].forEach(x => post(x, bz, STORE.back));
+    const slab = add(g, box(w, STORE.sillT, d), 'timber', id);
+    slab.position.set(0, STORE.sill - STORE.sillT / 2, 0);
+    slab.userData.part = 'sill';
+    [-w / 2 + 0.1, 0, w / 2 - 0.1].forEach(x => add(g, box(0.08, STORE.sill - STORE.sillT, d - 0.1), 'timber', id).position.set(x, (STORE.sill - STORE.sillT) / 2, 0));
+    // the logs: rows of them lengthwise, every other row half a log along, lengths and radii jittered
+    const rand = kit.seeded(`woodstore-${id}`), xLo = -px + STORE.post / 2, xHi = px - STORE.post / 2, step = LOGS.r * 2, rows = [];
+    for (let k = 0, y = STORE.sill + LOGS.r; y + LOGS.r <= LOGS.top; k++, y += step * 0.9) {
+      for (let x = xLo + LOGS.r + (k % 2) * LOGS.r; x + LOGS.r <= xHi + 1e-9; x += step) rows.push([x, y]);
+    }
+    const base = d - 0.14, sides = new THREE.InstancedMesh(kit.keep(new THREE.CylinderGeometry(1, 1, 1, 10).rotateX(Math.PI / 2)), kit.surface('timber', { color: new THREE.Color('#66584a'), roughness: 0.95 }), rows.length);
+    const ends = new THREE.InstancedMesh(kit.keep(new THREE.CircleGeometry(1, 10).rotateY(Math.PI)), kit.surface('timber', { color: new THREE.Color('#c9a878'), roughness: 0.9 }), rows.length);
+    const dummy = new THREE.Object3D(), col = new THREE.Color();
+    rows.forEach(([x, y], i) => {
+      const r = LOGS.r * (0.85 + 0.3 * rand()), l = base * (0.85 + 0.15 * rand()), front = z0 + 0.06 + 0.04 * rand();
+      dummy.position.set(x + (rand() - 0.5) * 0.006, y, front + l / 2);
+      dummy.scale.set(r, r, l);
+      dummy.updateMatrix();
+      sides.setMatrixAt(i, dummy.matrix);
+      sides.setColorAt(i, col.setScalar(0.8 + 0.35 * rand()));
+      dummy.position.z = front - 0.002;
+      dummy.scale.set(r, r, 1);
+      dummy.updateMatrix();
+      ends.setMatrixAt(i, dummy.matrix);
+      ends.setColorAt(i, col.setScalar(0.85 + 0.3 * rand()));
+    });
+    sides.instanceMatrix.needsUpdate = ends.instanceMatrix.needsUpdate = true;
+    sides.userData.part = 'logs';
+    ends.userData.part = 'logs';
+    add(g, sides, 'timber', id);
+    add(g, ends, 'timber', id);
+    const ly = height(zA) - 0.03, led = tag(g, new THREE.Mesh(box(w - 0.3, LOGS.led[0] * 0.4, LOGS.led[1]), fixture), 'fixture');
+    led.position.set(0, ly, zA + 0.06);
+    led.userData.feature = id;
+    const sp = tag(g, new THREE.Sprite(halo), 'halo');
+    sp.position.set(0, ly - 0.05, zA + 0.06);
+    sp.scale.set(HALO, HALO, 1);
+    const p = tag(g, new THREE.Mesh(kit.keep(new THREE.PlaneGeometry(w + 0.4, 1.2)), pool), 'pool');
+    p.rotation.x = -Math.PI / 2;
+    p.position.set(0, LED.poolY, zA - 0.35);
+    p.renderOrder = 2;
   }
 
   function tub(g, it) {
@@ -332,8 +435,8 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
 
   // the festoon's lights: bulbs and LED strips share one warm emissive surface, halos and pools
   // are additive; all follow the night, as the lights layer's luminaires do
-  let fixture, halo, pool, glow = 0;
-  const glows = [];
+  let fixture, halo, pool, blueWater, blueLiner, glow = 0;
+  const glows = [], reals = [];
   if (lit) {
     fixture = kit.surface('frame', { emissive: new THREE.Color(WARM), emissiveIntensity: 0 });
     halo = kit.keep(new THREE.SpriteMaterial({
@@ -344,6 +447,21 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
       map: kit.canvasTexture(128, [[0, 'rgba(255,205,135,1)'], [0.45, 'rgba(255,190,110,0.4)'], [1, 'rgba(255,180,90,0)']]),
       opacity: 0, blending: THREE.AdditiveBlending
     });
+    blueWater = kit.basic({
+      map: kit.canvasTexture(128, [[0, 'rgba(70,180,255,0.9)'], [0.5, 'rgba(35,140,255,0.85)'], [1, 'rgba(10,70,220,0.6)']]),
+      opacity: 0, blending: THREE.AdditiveBlending
+    });
+    // the liner's vertical gradient, water at the bottom row: rgba(90,190,255,1) to rgba(30,110,255,0.15)
+    const rowsN = 16, px = new Uint8Array(rowsN * 4);
+    for (let i = 0; i < rowsN; i++) {
+      const t = i / (rowsN - 1);
+      px.set([90 + (30 - 90) * t, 190 + (110 - 190) * t, 255, 255 * (1 + (0.15 - 1) * t)].map(Math.round), i * 4);
+    }
+    const ramp = kit.keep(new THREE.DataTexture(px, 1, rowsN, THREE.RGBAFormat));
+    ramp.magFilter = ramp.minFilter = THREE.LinearFilter;
+    ramp.colorSpace = THREE.SRGBColorSpace;
+    ramp.needsUpdate = true;
+    blueLiner = kit.basic({ map: ramp, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   }
   // a glow part: no shadows, hidden by day with the rest
   const tag = (parent, o, part) => { o.userData.part = part; o.castShadow = o.receiveShadow = false; parent.add(o); glows.push(o); return o; };
@@ -355,10 +473,11 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
     (it.walk_leds || []).filter(i => it.walks[i]).forEach(i => {
       const [x0, z0, x1, z1] = it.walks[i], alongX = x1 - x0 >= z1 - z0, len = alongX ? x1 - x0 : z1 - z0;
       [-1, 1].forEach(side => {
-        const edge = alongX ? (side < 0 ? z0 : z1) : (side < 0 ? x0 : x1), inset = edge - side * LED.inset;
+        // on the slab's face, just outside its long edge
+        const edge = alongX ? (side < 0 ? z0 : z1) : (side < 0 ? x0 : x1), inset = edge + side * (LED.w / 2 + 0.002);
         const mid = alongX ? (x0 + x1) / 2 : (z0 + z1) / 2;
         const led = tag(g, new THREE.Mesh(box(alongX ? len : LED.w, LED.h, alongX ? LED.w : len), fixture), 'fixture');
-        led.position.set(alongX ? mid : inset, LED.y, alongX ? inset : mid);
+        led.position.set(alongX ? mid : inset, DECK.walk - 0.025, alongX ? inset : mid);
         led.userData.feature = it.id;
         const p = tag(g, new THREE.Mesh(poolGeo, pool), 'pool');
         p.rotation.x = -Math.PI / 2;
@@ -373,15 +492,31 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
     const path = it.path || [];
     if (path.length < 2) return;
     const P = path.map(([x, y, z]) => new THREE.Vector3(x, y, z));
-    const bulbs = [];
+    const bulbs = [], curves = [];
+    let length = 0;
     for (let i = 0; i + 1 < P.length; i++) {
       const a = P[i], b = P[i + 1], span = a.distanceTo(b), sag = FEST.sag * span + FEST.sag0;
       const c = a.clone().add(b).multiplyScalar(0.5);
       c.y -= 2 * sag; // a quadratic Bezier's middle is the control point's half way down
       const curve = new THREE.QuadraticBezierCurve3(a, c, b);
+      curves.push(curve);
+      length += span;
       add(g, kit.keep(new THREE.TubeGeometry(curve, 16, FEST.wire, 4)), 'handle', it.id).castShadow = false;
       const n = Math.max(1, Math.round(span / FEST.every));
       for (let k = i === 0 ? 0 : 1; k <= n; k++) bulbs.push(curve.getPointAt(k / n));
+    }
+    if (lit) {
+      const lens = curves.map(c => c.getLength()), total = lens.reduce((a, v) => a + v, 0), n = Math.min(FEST_LIGHT.most, Math.ceil(length / FEST_LIGHT.every));
+      for (let j = 0; j < n; j++) {
+        const light = look.realLight(new THREE.PointLight(FEST_LIGHT.color, 0, FEST_LIGHT.reach));
+        if (!light) break;
+        let t = ((j + 0.5) / n) * total, k = 0;
+        while (k < curves.length - 1 && t > lens[k]) t -= lens[k++];
+        light.position.copy(curves[k].getPointAt(Math.min(1, t / lens[k])));
+        light.position.y -= FEST_LIGHT.under;
+        g.add(light);
+        reals.push([light, FEST_LIGHT.power]);
+      }
     }
     // a path point within ARM of a post hangs from a short arm from the post's top
     (it.posts || []).forEach(([px, pz, h]) => {
@@ -417,7 +552,7 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
     bulbM.userData.bulbs = bulbs.length;
   }
 
-  const KINDS = { charger, battery, greenhouse, tub, festoon };
+  const KINDS = { charger, battery, greenhouse, woodstore, tub, festoon };
   // the tubs first, so a festoon knows which of its posts a screen already stands on
   [...items.filter(it => it.kind !== 'festoon'), ...items.filter(it => it.kind === 'festoon')].forEach(it => {
     if (it.kind === 'pv') return pv(it);
@@ -441,8 +576,9 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
     lift,
     lifts: B.lifts,
     toggle: true,
-    // the festoon's bulbs and the walks' LED strips glow with the night, as the lights layer's do
-    update: lit && glows.length ? (dt, k) => {
+    // the festoon's bulbs, the walks' LED strips and the tub's blue glow with the night, as the lights
+    // layer's do; the real lights change only their intensity
+    update: lit && (glows.length || reals.length) ? (dt, k) => {
       const goal = state.night || 0;
       let moving = false;
       if (kit.near(glow, goal)) glow = goal;
@@ -450,6 +586,8 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
       fixture.emissiveIntensity = glow * GLOW;
       halo.opacity = glow * HALO_OPACITY;
       pool.opacity = glow * POOL_OPACITY;
+      blueWater.opacity = blueLiner.opacity = glow * BLUE.opacity;
+      reals.forEach(([light, power]) => { light.intensity = glow * power; });
       glows.forEach(o => { o.visible = glow > 0; });
       return moving;
     } : undefined,

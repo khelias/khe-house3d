@@ -10,7 +10,12 @@
 // are in, it draws as Päris, the cards hidden, but for the winter: the deciduous crowns go bare
 // (bare) from the start, their branches drawn at once.
 // The light tier (quality 'low') keeps fewer and larger leaf cards, half the twig cards, one
-// level of branches less, and drops the normal maps and the contact shadows (ao false).
+// level of branches less, and drops the normal maps, the contact shadows (ao false) and the grass
+// tufts on the lawn (lawn(), high tier only; the mount's tufts: false leaves them out too). Both
+// tiers grade the lawn: two samples of its photograph blended by the mottle, dry and dark patches,
+// less saturation, and a night grade driven by a uniform (userData.night) the ground layer writes,
+// shared with the tufts, so a change of night recompiles nothing. The light tier and the glows-only
+// mount also leave out the real-time lights (look.realLight, scene/look.js).
 //
 // The skies are HDR equirectangular panoramas with their sun at sunU across the image (measured
 // from the .hdr before encoding), turned so it stands at the model's sun; horizon is the median of
@@ -40,6 +45,45 @@ const SURFACES = {
   paving: { map: 'paving.ktx2', normal: 'paving-normal.ktx2', repeat: 0.5, mean: [0.2527, 0.2535, 0.2303] }
 };
 const NORMAL = 0.6;
+// the lawn's grade: a second sample of the photograph at SECOND of the scale, turned and offset,
+// blended in by the mottle (1 over MOTTLE_DEPTH, kit's lawn depth) at BLEND_MOTTLE's scale; dry
+// patches and darker patches from the mottle at their own scales and offsets; then the saturation
+// and value; at night toward a bluish grey and darker (the same uniform for the tufts)
+const LAWN_GRADE = {
+  second: 0.43, offset: [0.17, 0.53], blend: 5, depth: 0.16,
+  dry: { scale: 13, offset: 0.37, tint: [1.1, 1.0, 0.68], amount: 0.45 },
+  dark: { scale: 2.1, offset: 0.71, amount: 0.8 },
+  saturation: 0.88, value: 0.85, night: { grey: [0.8, 0.9, 1.05], toward: 0.4, darker: 0.4 }
+};
+const f3 = a => a.map(v => v.toFixed(3)).join(', ');
+const NIGHT_GLSL = `uniform float uNight;
+vec3 lawnNight(vec3 c) {
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(c, lum * vec3(${f3(LAWN_GRADE.night.grey)}), ${LAWN_GRADE.night.toward.toFixed(2)} * uNight);
+  return c * (1.0 - ${LAWN_GRADE.night.darker.toFixed(2)} * uNight);
+}
+`;
+const lawnMapGlsl = mottle => `#ifdef USE_MAP
+  vec4 lawnA = texture2D(map, vMapUv);
+  vec2 lawnUv = vec2(0.8 * vMapUv.x - 0.6 * vMapUv.y, 0.6 * vMapUv.x + 0.8 * vMapUv.y) * ${LAWN_GRADE.second.toFixed(2)} + vec2(${f3(LAWN_GRADE.offset)});
+  vec4 lawnB = texture2D(map, lawnUv);
+  float lawnBlend = smoothstep(0.3, 0.7, (1.0 - texture2D(uMottle, vMapUv / ${LAWN_GRADE.blend.toFixed(1)}).r) / ${LAWN_GRADE.depth.toFixed(2)});
+  diffuseColor *= mix(lawnA, lawnB, lawnBlend);
+  diffuseColor.rgb *= texture2D(uMottle, vMapUv / ${mottle.toFixed(1)}).rgb;
+  float lawnDry = smoothstep(0.5, 0.9, (1.0 - texture2D(uMottle, vMapUv / ${LAWN_GRADE.dry.scale.toFixed(1)} + ${LAWN_GRADE.dry.offset.toFixed(2)}).r) / ${LAWN_GRADE.depth.toFixed(2)});
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(${f3(LAWN_GRADE.dry.tint)}), lawnDry * ${LAWN_GRADE.dry.amount.toFixed(2)});
+  float lawnDark = smoothstep(0.45, 0.85, (1.0 - texture2D(uMottle, vMapUv / ${LAWN_GRADE.dark.scale.toFixed(1)} + ${LAWN_GRADE.dark.offset.toFixed(2)}).r) / ${LAWN_GRADE.depth.toFixed(2)});
+  diffuseColor.rgb *= mix(1.0, ${LAWN_GRADE.dark.amount.toFixed(2)}, lawnDark);
+  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, ${LAWN_GRADE.saturation.toFixed(2)}) * ${LAWN_GRADE.value.toFixed(2)};
+#endif
+  diffuseColor.rgb = lawnNight(diffuseColor.rgb);`;
+// grass tufts (Foto high tier): two crossed quads, WIDTH x HEIGHT metres, in a Lambert material (a
+// Standard one with the yard's real lights cost 50% of the frame; both take the sky's environment), per m² over the lot's lawn
+// and BAND times that in a band along what stands on it; the colours run base to tip
+const TUFT = { w: 0.09, h: 0.065, density: 160, band: 3, bandW: 0.22, base: '#2e391c', tip: '#525f2e', blades: 120, most: 300000, scale: [0.6, 1.4], tall: [0.8, 1.3], shade: [0.8, 1.15], y: -0.015 };
+// what a tuft keeps clear of, by metres from the thing: rooms and walls, hedges, trunks, and the
+// paved or built places of the lot
+const TUFT_CLEAR = { room: 0.45, wall: 0.08, hedge: 0.5, trunk: 0.12, built: 0.05 };
 // the house's detail photographs, by role (look.material's, kept in material.userData.role) and,
 // for the cladding and a roof, its pattern ('plain' for a roof without Päris's map): grain only,
 // never boards, seams or joints of their own, multiplied over Päris's surface and its map. size is
@@ -144,10 +188,13 @@ export const daylight = alt => Math.min(1, Math.max(0.06, (alt + 6) / 14));
 // cardCount(perM2, area, low) -> how many leaf cards an area in m² gets, half in the light tier
 export const cardCount = (perM2, area, low) => Math.round(perM2 * area * (low ? 0.5 : 1));
 
-export function photoLook(THREE, kit, real, { quality } = {}) {
+export function photoLook(THREE, kit, real, { quality, tufts: wantTufts } = {}) {
   const low = quality === 'low', tier = low ? 'low' : 'high';
   const surfaces = [], dressings = [], hedges = [], cardMats = {}, sky = { tex: {}, targets: {}, at: null, backdrop: null };
   const models = [];
+  // the lawn's night grade, written by the ground layer and read by the lawn's shader and the tufts'
+  const nightU = { value: 0 };
+  let tufts = null;
   // cast: true overcast, false clear, null the season's; the dusk is the season's whatever the
   // weather, and above it the overcast softens the sun
   let winter = false, cast = null;
@@ -433,6 +480,7 @@ void main() {
     material(role, o, surface) {
       const m = real.material(role, o, surface);
       if (SURFACES[role]) surfaces.push([role, m]);
+      if (role === 'lawn') m.userData.night = nightU;
       return m;
     },
     // the car's body in a clearcoated lacquer and its glass a dark reflective tint, both taking the
@@ -570,6 +618,7 @@ void main() {
     // the ground's snow over the lawn and the meadow, 0 to 1
     snow(amount) {
       snow = amount;
+      if (tufts) tufts.visible = tufts.userData.ready && amount <= SNOW_BARE;
       surfaces.forEach(([role, m]) => {
         const tex = m.userData.photo;
         if ((role !== 'lawn' && role !== 'outside') || !tex) return;
@@ -660,6 +709,12 @@ void main() {
               if (gain) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n#ifdef USE_MAP\n  diffuseColor.rgb *= vec3(${gain});\n#endif`);
               if (!mottled) return;
               sh.uniforms.uMottle = { value: mottle };
+              if (role === 'lawn') {
+                // the graded lawn: its own map block in place of the plain mottle, and the night grade
+                sh.uniforms.uNight = nightU;
+                sh.fragmentShader = `uniform sampler2D uMottle;\n${NIGHT_GLSL}` + sh.fragmentShader.replace('#include <map_fragment>', lawnMapGlsl(s.mottle));
+                return;
+              }
               sh.fragmentShader = 'uniform sampler2D uMottle;\n' + sh.fragmentShader.replace('#include <map_fragment>',
                 `#include <map_fragment>\n#ifdef USE_MAP\n  diffuseColor.rgb *= texture2D(uMottle, vMapUv / ${s.mottle.toFixed(1)}).rgb;\n#endif`);
             };
@@ -675,6 +730,7 @@ void main() {
         dressCards();
         loaded = true;
         dressings.forEach(f => f());
+        if (tufts) { tufts.userData.ready = true; look.snow(snow); }
         done();
         // a photograph that fails leaves its surfaces as Päris draws them
         return Promise.all(detailFiles(sceneMaterials(scene)).map(f => load(f).then(t => [f, kit.keep(t)], () => null))).then(list => {
@@ -693,5 +749,151 @@ void main() {
       Object.values(sky.targets).forEach(t => t.dispose());
     }
   };
+
+  // the tufts' blade textures: a colour gradient from the base up and an alpha mask of tapered blades
+  // (a painted colour with alpha would bleed black fringes, so the mask is its own alphaMap)
+  function tuftTextures(rand) {
+    const canvas = () => {
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 128;
+      return [cv, cv.getContext('2d')];
+    };
+    const [cc, cx] = canvas(), grad = cx.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0, TUFT.tip);
+    grad.addColorStop(1, TUFT.base);
+    cx.fillStyle = grad;
+    cx.fillRect(0, 0, 256, 128);
+    const [ac, ax] = canvas();
+    ax.fillStyle = '#000';
+    ax.fillRect(0, 0, 256, 128);
+    ax.fillStyle = '#fff';
+    for (let i = 0; i < TUFT.blades; i++) {
+      const x = 8 + rand() * 240, w = 3 + rand() * 4, h = 50 + rand() * 76, lean = (rand() - 0.5) * 36;
+      ax.beginPath();
+      ax.moveTo(x - w / 2, 128);
+      ax.quadraticCurveTo(x - w / 4 + lean / 2, 128 - h / 2, x + lean, 128 - h);
+      ax.quadraticCurveTo(x + w / 4 + lean / 2, 128 - h / 2, x + w / 2, 128);
+      ax.closePath();
+      ax.fill();
+    }
+    const colour = kit.keep(new THREE.CanvasTexture(cc)), alpha = kit.keep(new THREE.CanvasTexture(ac));
+    colour.colorSpace = THREE.SRGBColorSpace;
+    colour.anisotropy = 4;
+    return [colour, alpha];
+  }
+  // the places a tuft keeps clear of, as shapes { pts, closed, r }: inside a closed one or within r
+  // of an edge, and where to sow the denser band (a shape's edges)
+  function tuftShapes(model) {
+    const site = model.site || {}, shapes = [];
+    const rect = ([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    const area = (v, r) => v && shapes.push({ pts: Array.isArray(v[0]) ? v : rect(v), closed: true, r });
+    const line = (a, b, r, band = true) => shapes.push({ pts: [a, b], closed: false, r, band });
+    (model.rooms || []).forEach(room => (room.rects || []).forEach(v => area(v, TUFT_CLEAR.room)));
+    (model.walls || []).forEach(w => line(w.a, w.b, (w.t || 0.3) / 2 + TUFT_CLEAR.wall));
+    [...(site.decks || []), ...(site.paving || [])].forEach(v => area(v, TUFT_CLEAR.built));
+    [site.porch, site.sandpit && site.sandpit.rect, site.swing && site.swing.rect, site.trampoline && site.trampoline.rect]
+      .forEach(v => area(v, TUFT_CLEAR.built));
+    const garage = site.garage_roof || {};
+    (garage.rects || (garage.rect ? [garage.rect] : [])).forEach(v => area(v, TUFT_CLEAR.built));
+    [...(site.steps || []), ...(site.planters || []), ...(site.outdoor_units || [])].forEach(o => area(o.rect, TUFT_CLEAR.built));
+    (site.hedges || []).forEach(([a, b]) => line(a, b, TUFT_CLEAR.hedge));
+    (site.trees || []).forEach(t => line(t.pos, t.pos, TUFT_CLEAR.trunk, false));
+    shapes.forEach(sh => {
+      const xs = sh.pts.map(p => p[0]), zs = sh.pts.map(p => p[1]);
+      sh.box = [Math.min(...xs) - sh.r, Math.min(...zs) - sh.r, Math.max(...xs) + sh.r, Math.max(...zs) + sh.r];
+    });
+    return shapes;
+  }
+  const inPoly = (pts, x, z) => {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[j];
+      if ((az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+    }
+    return inside;
+  };
+  const nearSeg = (a, b, x, z, r) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
+    const t = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)) : 0;
+    return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) <= r;
+  };
+  const blocked = (shapes, x, z) => shapes.some(sh => {
+    if (x < sh.box[0] || x > sh.box[2] || z < sh.box[1] || z > sh.box[3]) return false;
+    if (sh.closed && inPoly(sh.pts, x, z)) return true;
+    const n = sh.closed ? sh.pts.length : sh.pts.length - 1;
+    for (let i = 0; i < n; i++) if (nearSeg(sh.pts[i], sh.pts[(i + 1) % sh.pts.length], x, z, sh.r)) return true;
+    return false;
+  });
+  // the tufts' places [x, z]: TUFT.density per m² over the lot, then (TUFT.band - 1) times that in a
+  // band TUFT.bandW wide beside each edge of what stands on the lawn
+  function tuftPlaces(model, frame, rand) {
+    const lot = (model.site || {}).lot, [bx0, bz0, bx1, bz1] = frame.lotBox, ring = lot && lot.length >= 3 ? lot : null;
+    const shapes = tuftShapes(model), out = [];
+    const keep = (x, z) => { if ((!ring || inPoly(ring, x, z)) && !blocked(shapes, x, z)) out.push(x, z); };
+    // a big lot is sown thinner, so the instance count stays within what a tablet draws
+    const n = Math.min(TUFT.most, Math.round((bx1 - bx0) * (bz1 - bz0) * TUFT.density));
+    for (let i = 0; i < n; i++) keep(bx0 + rand() * (bx1 - bx0), bz0 + rand() * (bz1 - bz0));
+    shapes.filter(sh => sh.band !== false).forEach(sh => {
+      const m = sh.closed ? sh.pts.length : sh.pts.length - 1;
+      for (let i = 0; i < m; i++) {
+        const a = sh.pts[i], b = sh.pts[(i + 1) % sh.pts.length], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+        if (!len) continue;
+        // each side gets the whole extra, a closed shape's inside being refused by keep()
+        const count = Math.round(len * TUFT.bandW * TUFT.density * (TUFT.band - 1));
+        [-1, 1].forEach(side => {
+          for (let k = 0; k < count; k++) {
+            const along = rand(), off = side * (sh.r + 0.01 + rand() * TUFT.bandW);
+            keep(a[0] + dx * along - (dz / len) * off, a[1] + dz * along + (dx / len) * off);
+          }
+        });
+      }
+    });
+    return out;
+  }
+  // grass tufts on the lot's lawn (Foto, high tier): one InstancedMesh of two crossed quads, hidden
+  // until the look's textures are in and under the snow
+  function lawnTufts({ group, model, frame, rand }) {
+    const [colour, alpha] = tuftTextures(rand), quads = [], uvs = [], index = [], hw = TUFT.w / 2;
+    [[1, 0], [0, 1]].forEach(([cx, cz], q) => {
+      [[-hw, 0, 0], [hw, 0, 1], [hw, TUFT.h, 1], [-hw, TUFT.h, 0]].forEach(([u, y, tu], i) => {
+        quads.push(u * cx, y, u * cz);
+        uvs.push(tu, y ? 1 : 0);
+        if (i === 3) index.push(q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3, q * 4, q * 4 + 2, q * 4 + 1, q * 4, q * 4 + 3, q * 4 + 2);
+      });
+    });
+    // every normal straight up, so a tuft takes the lawn's light; each triangle is in the index twice,
+    // once reversed, so both faces are front faces and neither flips the normal
+    const geo = kit.keep(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(quads, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 8 }, () => [0, 1, 0]).flat(), 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(index);
+    const material = kit.keep(new THREE.MeshLambertMaterial({ map: colour, alphaMap: alpha, alphaTest: 0.5, reflectivity: 0 }));
+    material.onBeforeCompile = sh => {
+      sh.uniforms.uNight = nightU;
+      sh.fragmentShader = NIGHT_GLSL + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = lawnNight(diffuseColor.rgb);');
+    };
+    material.customProgramCacheKey = () => 'photo-tufts';
+    const places = tuftPlaces(model, frame, rand), n = places.length / 2;
+    const mesh = new THREE.InstancedMesh(geo, material, Math.max(n, 1)), dummy = new THREE.Object3D(), col = new THREE.Color();
+    mesh.count = n;
+    for (let i = 0; i < n; i++) {
+      const s = lerp(TUFT.scale, rand()), tall = lerp(TUFT.tall, rand());
+      dummy.position.set(places[2 * i], TUFT.y, places[2 * i + 1]);
+      dummy.rotation.set(0, rand() * Math.PI, 0);
+      dummy.scale.set(s, s * tall, s);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, col.setScalar(lerp(TUFT.shade, rand())));
+    }
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    mesh.visible = false;
+    mesh.userData = { part: 'tufts', ready: false };
+    group.add(mesh);
+    tufts = mesh;
+  }
+  if (!low && wantTufts !== false) look.lawn = lawnTufts;
   return look;
 }

@@ -98,7 +98,10 @@ JSON:
    future kind of its own (amended 2026-12-06): a wire of bulbs through
    points in the item's frame, on optional posts, glowing at dusk. A festoon
    is a future item and not a `site.lights` entry because it is planned; a
-   built one would move to `site.lights`. The lit styles draw the whole
+   built one would move to `site.lights`. A `woodstore` is a planned thing
+   of its own, sized like a greenhouse (amended 2026-12-06): a roofed
+   firewood store with logs, its front to -z at rot 0 and its back edge
+   against what it leans on; a built one would be a `site.props` kind. The lit styles draw the whole
    layer in the house's real materials with shadows, the toggle and the
    card's sheet marking it as a plan.
    The surroundings are stand-ins (amended 2026-11-26): ETAK gives a
@@ -117,7 +120,19 @@ JSON:
    wall washer, a wall spot and a pendant by id, each at its body's centre,
    on its `level` or the storey of the room under it, a wall kind facing out
    from a wall of that storey, in black, white or rattan. The lit styles
-   draw them with emissive bodies and additive glows, no real-time lights;
+   draw them with emissive bodies and additive glows and no real-time
+   lights, with one exception (amended 2026-12-06): Foto at the high tier
+   lights the yard with a few real ones, at most eight per mount, counted in
+   one place (`look.realLight`), casting no shadows: a blue light over the
+   octagon tub's water, warm ones along the festoon's wire and one under
+   each pergola module. They are made with their layer and only their
+   intensity changes, with the night (the tub's and the festoon's) or the
+   pergola's LED (the pergola's), never `visible` or their count, since
+   three.js puts the number of lights into every material's shader and a
+   change recompiles them all; showing or hiding a layer that holds them
+   (the Tulevik layer, off by default) recompiles once, which is accepted.
+   Päris, Lihtne, Foto's light tier and a mount with `lights: 'glow'` keep
+   the glows alone;
    one a light device names glows with that light's state and level, one
    none names glows whenever it is dark unless its `night` is false (a lamp
    that will never reach HA).
@@ -153,8 +168,11 @@ JSON:
    plants, in their own photographed colours but the garden table's and the
    thuja's, which take the model's timber and hedge,
    and a light tier for weaker devices. A look may dress a tree's crown and
-   its bare crown, a hedge and the ground past the lot, and put a model in
-   an item's place (`look.js` lists the hooks). A layer asks its look and
+   its bare crown, a hedge, the ground past the lot and the lot's lawn
+   (`lawn`, amended 2026-12-06: Foto grades the lawn, two samples of its
+   photograph, patches, less saturation and a night grade from one uniform,
+   and at the high tier sows grass tufts on it, which a mount's `tufts:
+   false` leaves out), and put a model in an item's place (`look.js` lists the hooks). A layer asks its look and
    branches only on whether the style is lit, so a new style is a new look,
    not a branch in every layer; the studio stage is Päris's in every lit
    style. The lit styles' finishes are the model's `look` in its geometry layer: colours and

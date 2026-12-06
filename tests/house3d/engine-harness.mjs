@@ -17,7 +17,11 @@ globalThis.document = {
   createElement: () => ({
     width: 0,
     height: 0,
-    getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {}, fillStyle: '' })
+    // any drawing call is a no-op; the gradients take colour stops
+    getContext: () => new Proxy({}, {
+      get: (_, name) => (name === 'createRadialGradient' || name === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}),
+      set: () => true
+    })
   })
 };
 
@@ -53,7 +57,7 @@ export const options = {
 export function makeCtx(opts = options, m = model) {
   const { style, stage } = resolveStyle(opts);
   const kit = createKit(THREE, style, m.look);
-  const look = createLook(THREE, kit, style, { light: realLight, photo: photoLook, quality: opts.quality });
+  const look = createLook(THREE, kit, style, { light: realLight, photo: photoLook, quality: opts.quality, lights: opts.lights, tufts: opts.tufts });
   const { roof, frame } = modelFrame(m);
   const storeys = storeysOf(m);
   const byId = {};

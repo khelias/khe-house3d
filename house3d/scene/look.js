@@ -30,12 +30,21 @@
 //   weather(kind)?      the core's setSky: 'clear', 'overcast', anything else the season's
 //   ao?                 false when the look wants no contact shadows
 //   carPaint(o)?        { body, glass }: the car's own materials (the car layer), with o's options
+//   lawn({ group, model, frame, rand })?  dress the lot's lawn (Foto, high tier: grass tufts, scene/photo.js)
+//   realLights, realLight(light)  the real-time light budget: realLights is true only for Foto at the
+//                       high tier with the mount's lights option not 'glow'; realLight(light) returns
+//                       the light, set to no shadow, decay 2 and intensity 0, while fewer than
+//                       REAL_LIGHTS were handed out in this mount, else null; layers add only what it
+//                       returns, and change only its intensity afterwards (ADR-001 point 4); the
+//                       budget goes in build order, the pergola's lights before the future layer's
 //   dispose()? }
 // The studio stage is Päris's in every lit style: mount() asks for 'real' there.
 const MAPS = { lawn: 'lawn', road: 'asphalt', paving: 'pavers' };
 
-export function createLook(THREE, kit, id, { light, photo, quality } = {}) {
-  if (id !== 'real' && id !== 'photo') return { id: 'simple', lit: false };
+const REAL_LIGHTS = 8;
+
+export function createLook(THREE, kit, id, { light, photo, quality, lights, tufts } = {}) {
+  if (id !== 'real' && id !== 'photo') return { id: 'simple', lit: false, realLights: false, realLight: () => null };
   const real = {
     id: 'real', lit: true,
     material: (role, o = {}, surface = role) => {
@@ -45,5 +54,18 @@ export function createLook(THREE, kit, id, { light, photo, quality } = {}) {
     },
     light
   };
-  return id === 'photo' && photo ? photo(THREE, kit, real, { quality }) : real;
+  const isPhoto = id === 'photo' && photo;
+  const look = isPhoto ? photo(THREE, kit, real, { quality, tufts }) : real;
+  // the budget is counted here, once per mount
+  let handed = 0;
+  look.realLights = !!isPhoto && quality !== 'low' && lights !== 'glow';
+  look.realLight = l => {
+    if (!look.realLights || handed >= REAL_LIGHTS) return null;
+    handed++;
+    l.castShadow = false;
+    l.decay = 2;
+    l.intensity = 0;
+    return l;
+  };
+  return look;
 }

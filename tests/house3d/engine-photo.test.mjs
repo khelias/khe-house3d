@@ -388,3 +388,62 @@ test('Foto: the rooms\' oak floor, an instanced worktop, the sofa and the splash
   const tops = roleMaterials(pScene, 'kitchenTop');
   assert.ok(tops.length && tops.every(m => m.color.getHexString() === p.ctx.kit.surface('anthracite').color.getHexString() && m.userData.detail.key === 'kitchenTop'));
 });
+
+// the lawn's grass tufts and night grade (Foto, scene/photo.js lawn())
+const tuftsOf = L => partsOf(L, 'tufts');
+const inRect = ([x0, z0, x1, z1], x, z) => x > x0 && x < x1 && z > z0 && z < z1;
+
+test('Foto high: grass tufts on the lawn, none in a room or on a deck, hidden until the textures are in', () => {
+  const { byId, ctx } = photo({ quality: 'high' });
+  const [t] = tuftsOf(byId.ground);
+  assert.equal(tuftsOf(byId.ground).length, 1);
+  assert.ok(t.isInstancedMesh && t.count > 20000, `${t.count} tufts`);
+  assert.equal(t.castShadow, false);
+  assert.equal(t.receiveShadow, true);
+  assert.equal(t.visible, false);
+  const m4 = new THREE.Matrix4(), p = new THREE.Vector3(), rects = loadModel('fixture-model.md').rooms.flatMap(r => r.rects), decks = ctx.model.site.decks;
+  for (let i = 0; i < t.count; i++) {
+    t.getMatrixAt(i, m4);
+    p.setFromMatrixPosition(m4);
+    assert.ok(!rects.some(r => inRect(r, p.x, p.z)), `a tuft in a room at ${p.x}, ${p.z}`);
+    assert.ok(!decks.some(d => inRect([Math.min(...d.map(v => v[0])), Math.min(...d.map(v => v[1])), Math.max(...d.map(v => v[0])), Math.max(...d.map(v => v[1]))], p.x, p.z)), `a tuft on a deck at ${p.x}, ${p.z}`);
+  }
+  // both faces front-facing with every normal up
+  const n = t.geometry.attributes.normal;
+  for (let i = 0; i < n.count; i++) assert.deepEqual([n.getX(i), n.getY(i), n.getZ(i)], [0, 1, 0]);
+  assert.equal(t.material.side, THREE.FrontSide);
+  assert.ok(t.material.alphaMap && t.material.alphaTest === 0.5);
+});
+
+test('Foto: no tufts in the light tier, with tufts false, in Päris or in Lihtne', () => {
+  for (const o of [{ quality: 'low' }, { quality: 'high', tufts: false }, { style: 'real' }, { style: 'simple' }]) {
+    assert.equal(tuftsOf(photo(o).byId.ground).length, 0, JSON.stringify(o));
+  }
+});
+
+test('Foto: the tufts show once the textures are in and hide under the snow; the lawn\'s night is one uniform, no recompile', async () => {
+  const { byId, ctx } = photo({ quality: 'high' });
+  const [t] = tuftsOf(byId.ground), lawn = byId.ground.group.children.find(o => o.material.userData.role === 'lawn').material;
+  await ctx.look.start({ load, done() {} });
+  assert.equal(t.visible, true);
+  byId.ground.api.snow(0.5);
+  assert.equal(t.visible, false, 'past SNOW_BARE');
+  byId.ground.api.snow(0.1);
+  assert.equal(t.visible, true);
+  const night = lawn.userData.night, version = lawn.version, key = lawn.customProgramCacheKey();
+  assert.ok(night && night.value === 0);
+  ctx.state.night = 1;
+  byId.ground.update(0.016, 1);
+  assert.ok(night.value > 0.8, 'follows state.night');
+  assert.equal(lawn.version, version, 'no recompile');
+  assert.equal(lawn.customProgramCacheKey(), key);
+  const sh = { uniforms: {}, fragmentShader: '#include <map_fragment>' };
+  t.material.onBeforeCompile(sh);
+  assert.equal(sh.uniforms.uNight, night, 'the tufts take the same uniform');
+  const lh = { uniforms: {}, vertexShader: '', fragmentShader: '#include <map_fragment>' };
+  lawn.onBeforeCompile(lh);
+  assert.equal(lh.uniforms.uNight, night, 'and so does the lawn\'s shader');
+  assert.match(lh.fragmentShader, /lawnNight/);
+  byId.ground.api.snow(1);
+  assert.equal(night.value, 0, 'a snowed lawn keeps its snow colour');
+});

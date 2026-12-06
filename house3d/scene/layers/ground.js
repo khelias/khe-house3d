@@ -1,6 +1,7 @@
 // The ground: a soft glow under the lot and the metre grid. The lit styles lay a mottled lawn
-// (kit.lawn()) over the lot and a plane round it (the look's 'outside', look.outsideScale times as
-// wide, with metre UVs), both taking shadows, and no grid; the plane darkens to OUT_NIGHT of its
+// (kit.lawn(); Foto also sows grass tufts on it through look.lawn and grades it by night through the
+// uniform in its material's userData.night) over the lot and a plane round it (the look's 'outside',
+// look.outsideScale times as wide, with metre UVs), both taking shadows, and no grid; the plane darkens to OUT_NIGHT of its
 // colour with the night, so the lot stays the lit place. api.snow(amount), from the winter layer,
 // blends both towards the snow's colour, 0 none to 1 all, the plane towards the far snow by day
 // and the snow by night; the night's darkening works on top of it. A look that colours the plane
@@ -37,12 +38,15 @@ export default function build({ THREE, kit, C, frame, model, look, state, pit = 
     }
     lawn.receiveShadow = out.receiveShadow = true;
     group.add(out, lawn);
+    if (look.lawn) look.lawn({ group, model, frame, rand: kit.seeded('lawn tufts') });
     const tint = kit.nightTint([out.material], OUT_NIGHT), white = new THREE.Color(kit.REAL.snow);
     const far = new THREE.Color(kit.REAL.farSnow), snow = new THREE.Color();
     // the lawn's daytime colour lives on its material: a look may change it once its photograph is in
     lawn.material.userData.day = lawn.material.color.clone();
     const day = out.material.color.clone();
     let night = 0, snowed = 0, own;
+    // the lawn's night grade, a uniform the look keeps (userData.night), less as the snow covers it
+    const grade = () => { const u = lawn.material.userData.night; if (u) u.value = night * (1 - snowed); };
     const paint = () => { tint.day[0].copy(own || day).lerp(snow.copy(far).lerp(white, night), snowed); tint(night); };
     return {
       id: 'ground', group,
@@ -52,6 +56,7 @@ export default function build({ THREE, kit, C, frame, model, look, state, pit = 
         night = state.night;
         own = out.material.userData.look;
         paint();
+        grade();
       },
       api: {
         snow(amount) {
@@ -60,6 +65,7 @@ export default function build({ THREE, kit, C, frame, model, look, state, pit = 
           if (look.snow) look.snow(a);
           snowed = a;
           paint();
+          grade();
         }
       }
     };

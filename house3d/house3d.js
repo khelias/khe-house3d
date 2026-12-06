@@ -869,6 +869,9 @@ export function stageLayers(style, stage) {
  *                    textures, house3d/assets/, are in after the first frame); another style is another mount
  *   quality          Foto's tier: 'high', or 'low' (fewer leaf cards, half the twig cards, no normal maps, no contact
  *                    shadows); autoQuality() picks it when left out
+ *   lights           'real' (default) or 'glow': Foto at the high tier lights the yard with a few real-time lights
+ *                    (the tub, the festoon, the pergola; at most eight); 'glow' keeps the glows only
+ *   tufts            default true; false leaves out Foto's grass tufts on the lawn (high tier only)
  *   stage            a lit style's stage: 'garden' (default), the lot under the sun's clock, or
  *                    'studio', the house alone on a white base in soft studio light, where setSun
  *                    and setTime change nothing drawn; another stage is another mount
@@ -998,7 +1001,7 @@ export function mount(element, model, options = {}) {
 
   const { lit, style, stage: scenery } = resolveStyle(options), studio = scenery === 'studio';
   const kit = createKit(THREE, style, model.look), C = kit.C;
-  const look = createLook(THREE, kit, style, { light: realLight, photo: photoLook, quality: options.quality || autoQuality() });
+  const look = createLook(THREE, kit, style, { light: realLight, photo: photoLook, quality: options.quality || autoQuality(), lights: options.lights, tufts: options.tufts });
   root.classList.toggle('h3d-real', lit);
   const scene = new THREE.Scene();
   scene.background = C.bg;

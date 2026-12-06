@@ -157,7 +157,7 @@ const propOf = k => props.find(p => pkey(p) === k);
 const propName = p => `${PROP_KINDS[p.kind] || p.kind} ${p.id}`;
 const propIcon = p => (p.kind === 'lamp_post' ? 'light' : 'info');
 // the plan footprint as the engine draws it
-const FOOT = { greenhouse: [3, 4], tub: [2, 2], charger: [0.3, 0.3], battery: [0.6, 0.3] };
+const FOOT = { greenhouse: [3, 4], woodstore: [2, 0.75], tub: [2, 2], charger: [0.3, 0.3], battery: [0.6, 0.3] };
 const footOf = f => f.size || FOOT[f.kind] || [0.5, 0.5];
 const KINDS = { apple: 'Õunapuu', birch: 'Kask', maple: 'Vaher' };
 const treeName = {};
