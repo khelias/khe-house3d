@@ -1,0 +1,1480 @@
+{
+ "fixture-model.md": {
+  "simple": {
+   "total": {
+    "objects": 530,
+    "lines": 256,
+    "triangles": 9092
+   },
+   "layers": {
+    "ground": {
+     "objects": 2,
+     "lines": 1,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 2,
+     "materials": 2,
+     "area": 12859.560346,
+     "bbox": [
+      [
+       -35.700001,
+       -0.02,
+       -45.700001
+      ],
+      [
+       77.700001,
+       -0.02,
+       67.700001
+      ]
+     ]
+    },
+    "site": {
+     "objects": 36,
+     "lines": 21,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 204,
+     "materials": 11,
+     "area": 480.382014,
+     "bbox": [
+      [
+       0,
+       0,
+       -6
+      ],
+      [
+       42,
+       2.2,
+       28.4
+      ]
+     ]
+    },
+    "props": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "trees": {
+     "objects": 24,
+     "lines": 12,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 552,
+     "materials": 3,
+     "area": 395.880567,
+     "bbox": [
+      [
+       -0.25,
+       0,
+       -5.25
+      ],
+      [
+       42.25,
+       13,
+       28
+      ]
+     ]
+    },
+    "gates": {
+     "objects": 5,
+     "lines": 3,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 24,
+     "materials": 3,
+     "area": 1.24,
+     "bbox": [
+      [
+       33.15,
+       0,
+       -6.05
+      ],
+      [
+       37.45,
+       1.5,
+       -5.95
+      ]
+     ]
+    },
+    "surroundings": {
+     "objects": 14,
+     "lines": 7,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 74,
+     "materials": 4,
+     "area": 3010.230338,
+     "bbox": [
+      [
+       -30.136999,
+       0,
+       -31.316999
+      ],
+      [
+       72.137001,
+       7.1,
+       43.137001
+      ]
+     ]
+    },
+    "pergola": {
+     "objects": 158,
+     "lines": 80,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 936,
+     "materials": 5,
+     "area": 56.949398,
+     "bbox": [
+      [
+       28.12,
+       0,
+       8.4
+      ],
+      [
+       30.68,
+       2.6,
+       15.6
+      ]
+     ]
+    },
+    "building": {
+     "objects": 145,
+     "lines": 68,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 5828,
+     "materials": 19,
+     "area": 1933.848045,
+     "bbox": [
+      [
+       21.700001,
+       0,
+       -3
+      ],
+      [
+       37.4,
+       5.24,
+       22.299999
+      ]
+     ]
+    },
+    "lights": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "winter": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "car": {
+     "objects": 20,
+     "lines": 13,
+     "deferredObjects": 20,
+     "deferredTriangles": 348,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "future": {
+     "objects": 102,
+     "lines": 51,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 1472,
+     "materials": 2,
+     "area": 217.937176,
+     "bbox": [
+      [
+       21.513,
+       0,
+       3.39001
+      ],
+      [
+       36.563,
+       5.137739,
+       26.013
+      ]
+     ]
+    },
+    "fans": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "doorglow": {
+     "objects": 24,
+     "lines": 0,
+     "deferredObjects": 24,
+     "deferredTriangles": 48,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    }
+   }
+  },
+  "real": {
+   "total": {
+    "objects": 877,
+    "lines": 15,
+    "triangles": 35582
+   },
+   "layers": {
+    "ground": {
+     "objects": 2,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 4,
+     "materials": 2,
+     "area": 114324,
+     "bbox": [
+      [
+       -147,
+       -0.1,
+       -157
+      ],
+      [
+       189,
+       -0.02,
+       179
+      ]
+     ]
+    },
+    "site": {
+     "objects": 150,
+     "lines": 2,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 8918,
+     "materials": 20,
+     "area": 622.425421,
+     "bbox": [
+      [
+       -0.025,
+       -0.015446,
+       -6.03
+      ],
+      [
+       42.025,
+       2.6,
+       28.399968
+      ]
+     ]
+    },
+    "props": {
+     "objects": 8,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 960,
+     "materials": 6,
+     "area": 11.899128,
+     "bbox": [
+      [
+       9.55,
+       0,
+       -5.82
+      ],
+      [
+       37.79,
+       2.34,
+       24.86
+      ]
+     ]
+    },
+    "trees": {
+     "objects": 30,
+     "lines": 0,
+     "deferredObjects": 6,
+     "deferredTriangles": 4212,
+     "triangles": 11856,
+     "materials": 3,
+     "area": 938.481924,
+     "bbox": [
+      [
+       0.063913,
+       0,
+       -5.05996
+      ],
+      [
+       41.941152,
+       12.965099,
+       27.459864
+      ]
+     ]
+    },
+    "gates": {
+     "objects": 5,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 480,
+     "materials": 1,
+     "area": 6.5072,
+     "bbox": [
+      [
+       33.15,
+       0,
+       -6.05
+      ],
+      [
+       37.45,
+       1.5,
+       -5.86
+      ]
+     ]
+    },
+    "surroundings": {
+     "objects": 19,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 110,
+     "materials": 3,
+     "area": 3323.075019,
+     "bbox": [
+      [
+       -30.136999,
+       -0.01,
+       -31.617001
+      ],
+      [
+       72.137001,
+       7.1,
+       43.437
+      ]
+     ]
+    },
+    "pergola": {
+     "objects": 82,
+     "lines": 2,
+     "deferredObjects": 2,
+     "deferredTriangles": 4,
+     "triangles": 936,
+     "materials": 2,
+     "area": 56.949398,
+     "bbox": [
+      [
+       28.12,
+       0,
+       8.4
+      ],
+      [
+       30.68,
+       2.6,
+       15.6
+      ]
+     ]
+    },
+    "building": {
+     "objects": 404,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 9412,
+     "materials": 32,
+     "area": 2075.291112,
+     "bbox": [
+      [
+       21.700001,
+       0,
+       -3
+      ],
+      [
+       37.4,
+       5.24,
+       22.299999
+      ]
+     ]
+    },
+    "interior": {
+     "objects": 13,
+     "lines": 0,
+     "deferredObjects": 1,
+     "deferredTriangles": 96,
+     "triangles": 1230,
+     "materials": 11,
+     "area": 187.931261,
+     "bbox": [
+      [
+       22.199999,
+       0,
+       2.2
+      ],
+      [
+       36.800002,
+       2.1,
+       21.800001
+      ]
+     ]
+    },
+    "fixtures": {
+     "objects": 7,
+     "lines": 1,
+     "deferredObjects": 7,
+     "deferredTriangles": 624,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "lights": {
+     "objects": 10,
+     "lines": 0,
+     "deferredObjects": 10,
+     "deferredTriangles": 206,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "winter": {
+     "objects": 20,
+     "lines": 2,
+     "deferredObjects": 26,
+     "deferredTriangles": 9406,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "car": {
+     "objects": 15,
+     "lines": 8,
+     "deferredObjects": 15,
+     "deferredTriangles": 348,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "future": {
+     "objects": 88,
+     "lines": 0,
+     "deferredObjects": 20,
+     "deferredTriangles": 240,
+     "triangles": 1676,
+     "materials": 9,
+     "area": 227.664728,
+     "bbox": [
+      [
+       21.473,
+       0,
+       3.39001
+      ],
+      [
+       36.563,
+       5.137739,
+       26.053
+      ]
+     ]
+    },
+    "fans": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "doorglow": {
+     "objects": 24,
+     "lines": 0,
+     "deferredObjects": 24,
+     "deferredTriangles": 48,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    }
+   }
+  }
+ },
+ "fixture-twostorey.md": {
+  "simple": {
+   "total": {
+    "objects": 159,
+    "lines": 62,
+    "triangles": 5614
+   },
+   "layers": {
+    "ground": {
+     "objects": 2,
+     "lines": 1,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 2,
+     "materials": 2,
+     "area": 10526.759687,
+     "bbox": [
+      [
+       -40.299999,
+       -0.02,
+       -43.299999
+      ],
+      [
+       62.299999,
+       -0.02,
+       59.299999
+      ]
+     ]
+    },
+    "site": {
+     "objects": 3,
+     "lines": 2,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 12,
+     "materials": 3,
+     "area": 45.38,
+     "bbox": [
+      [
+       15.5,
+       0,
+       -4
+      ],
+      [
+       20.5,
+       0.02,
+       0.5
+      ]
+     ]
+    },
+    "building": {
+     "objects": 124,
+     "lines": 59,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 5600,
+     "materials": 21,
+     "area": 2004.859683,
+     "bbox": [
+      [
+       -0.8,
+       0,
+       -0.5
+      ],
+      [
+       21.299999,
+       8,
+       14.5
+      ]
+     ]
+    },
+    "winter": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "fans": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "doorglow": {
+     "objects": 30,
+     "lines": 0,
+     "deferredObjects": 30,
+     "deferredTriangles": 60,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    }
+   }
+  },
+  "real": {
+   "total": {
+    "objects": 214,
+    "lines": 1,
+    "triangles": 7682
+   },
+   "layers": {
+    "ground": {
+     "objects": 2,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 4,
+     "materials": 2,
+     "area": 93632,
+     "bbox": [
+      [
+       -141,
+       -0.1,
+       -144
+      ],
+      [
+       163,
+       -0.02,
+       160
+      ]
+     ]
+    },
+    "site": {
+     "objects": 2,
+     "lines": 1,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 12,
+     "materials": 2,
+     "area": 45.38,
+     "bbox": [
+      [
+       15.5,
+       0,
+       -4
+      ],
+      [
+       20.5,
+       0.02,
+       0.5
+      ]
+     ]
+    },
+    "building": {
+     "objects": 162,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 6524,
+     "materials": 29,
+     "area": 2082.863408,
+     "bbox": [
+      [
+       -0.8,
+       0,
+       -0.5
+      ],
+      [
+       21.299999,
+       8,
+       14.5
+      ]
+     ]
+    },
+    "interior": {
+     "objects": 14,
+     "lines": 0,
+     "deferredObjects": 2,
+     "deferredTriangles": 12,
+     "triangles": 1142,
+     "materials": 12,
+     "area": 199.40205,
+     "bbox": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       21,
+       3.75,
+       14
+      ]
+     ]
+    },
+    "winter": {
+     "objects": 4,
+     "lines": 0,
+     "deferredObjects": 4,
+     "deferredTriangles": 242,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "fans": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "doorglow": {
+     "objects": 30,
+     "lines": 0,
+     "deferredObjects": 30,
+     "deferredTriangles": 60,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    }
+   }
+  }
+ },
+ "fixture-storeys.md": {
+  "simple": {
+   "total": {
+    "objects": 134,
+    "lines": 54,
+    "triangles": 5351
+   },
+   "layers": {
+    "ground": {
+     "objects": 2,
+     "lines": 1,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 13,
+     "materials": 2,
+     "area": 5662.639771,
+     "bbox": [
+      [
+       -31.799999,
+       -0.02,
+       -32.799999
+      ],
+      [
+       43.799999,
+       -0.02,
+       42.799999
+      ]
+     ]
+    },
+    "site": {
+     "objects": 1,
+     "lines": 1,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 1,
+     "area": 0,
+     "bbox": null
+    },
+    "building": {
+     "objects": 113,
+     "lines": 52,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 5338,
+     "materials": 30,
+     "area": 1355.661538,
+     "bbox": [
+      [
+       -0.5,
+       -2.6,
+       -0.5
+      ],
+      [
+       10.5,
+       7.665948,
+       8.5
+      ]
+     ]
+    },
+    "winter": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "fans": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "doorglow": {
+     "objects": 18,
+     "lines": 0,
+     "deferredObjects": 18,
+     "deferredTriangles": 36,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    }
+   }
+  },
+  "real": {
+   "total": {
+    "objects": 186,
+    "lines": 1,
+    "triangles": 8096
+   },
+   "layers": {
+    "ground": {
+     "objects": 2,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 26,
+     "materials": 2,
+     "area": 50798.560004,
+     "bbox": [
+      [
+       -106,
+       -0.1,
+       -107
+      ],
+      [
+       118,
+       -0.02,
+       117
+      ]
+     ]
+    },
+    "site": {
+     "objects": 1,
+     "lines": 1,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 1,
+     "area": 0,
+     "bbox": null
+    },
+    "building": {
+     "objects": 135,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 5826,
+     "materials": 36,
+     "area": 1280.3113,
+     "bbox": [
+      [
+       -0.5,
+       -2.6,
+       -0.5
+      ],
+      [
+       10.5,
+       7.665948,
+       8.5
+      ]
+     ]
+    },
+    "interior": {
+     "objects": 26,
+     "lines": 0,
+     "deferredObjects": 3,
+     "deferredTriangles": 24,
+     "triangles": 2244,
+     "materials": 23,
+     "area": 291.040662,
+     "bbox": [
+      [
+       0,
+       -2.6,
+       0
+      ],
+      [
+       10,
+       3.65,
+       8
+      ]
+     ]
+    },
+    "fixtures": {
+     "objects": 3,
+     "lines": 0,
+     "deferredObjects": 3,
+     "deferredTriangles": 104,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "winter": {
+     "objects": 1,
+     "lines": 0,
+     "deferredObjects": 1,
+     "deferredTriangles": 24,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "fans": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "doorglow": {
+     "objects": 18,
+     "lines": 0,
+     "deferredObjects": 18,
+     "deferredTriangles": 36,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    }
+   }
+  }
+ },
+ "fixture-demo.md": {
+  "simple": {
+   "total": {
+    "objects": 547,
+    "lines": 261,
+    "triangles": 7276
+   },
+   "layers": {
+    "ground": {
+     "objects": 2,
+     "lines": 1,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 2,
+     "materials": 2,
+     "area": 8427.24056,
+     "bbox": [
+      [
+       -35.900002,
+       -0.02,
+       -40.900002
+      ],
+      [
+       55.900002,
+       -0.02,
+       50.900002
+      ]
+     ]
+    },
+    "site": {
+     "objects": 37,
+     "lines": 22,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 188,
+     "materials": 11,
+     "area": 704.824012,
+     "bbox": [
+      [
+       -6.7,
+       0,
+       -9
+      ],
+      [
+       26.7,
+       1.6,
+       18.7
+      ]
+     ]
+    },
+    "props": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "trees": {
+     "objects": 20,
+     "lines": 10,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 460,
+     "materials": 3,
+     "area": 292.841974,
+     "bbox": [
+      [
+       -6.75,
+       0,
+       -6.6
+      ],
+      [
+       25.5,
+       11,
+       18
+      ]
+     ]
+    },
+    "gates": {
+     "objects": 5,
+     "lines": 3,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 24,
+     "materials": 3,
+     "area": 1.24,
+     "bbox": [
+      [
+       -4.25,
+       0,
+       -9.05
+      ],
+      [
+       0.45,
+       1.5,
+       -8.95
+      ]
+     ]
+    },
+    "surroundings": {
+     "objects": 14,
+     "lines": 7,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 74,
+     "materials": 4,
+     "area": 3079.476916,
+     "bbox": [
+      [
+       -40.137001,
+       0,
+       -33.317001
+      ],
+      [
+       64.137001,
+       7.1,
+       34.137001
+      ]
+     ]
+    },
+    "pergola": {
+     "objects": 82,
+     "lines": 42,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 480,
+     "materials": 5,
+     "area": 56.313599,
+     "bbox": [
+      [
+       10.32,
+       0,
+       10.2
+      ],
+      [
+       15.88,
+       2.65,
+       13.6
+      ]
+     ]
+    },
+    "building": {
+     "objects": 235,
+     "lines": 112,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 4576,
+     "materials": 21,
+     "area": 1733.153345,
+     "bbox": [
+      [
+       -3.8,
+       0,
+       -0.7
+      ],
+      [
+       16.700001,
+       6.120744,
+       10.7
+      ]
+     ]
+    },
+    "lights": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "winter": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "car": {
+     "objects": 20,
+     "lines": 13,
+     "deferredObjects": 20,
+     "deferredTriangles": 348,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "future": {
+     "objects": 102,
+     "lines": 51,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 1472,
+     "materials": 2,
+     "area": 217.937176,
+     "bbox": [
+      [
+       -0.83599,
+       0,
+       3.113
+      ],
+      [
+       21.925571,
+       5.944966,
+       17.013
+      ]
+     ]
+    },
+    "fans": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "doorglow": {
+     "objects": 30,
+     "lines": 0,
+     "deferredObjects": 30,
+     "deferredTriangles": 60,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    }
+   }
+  },
+  "real": {
+   "total": {
+    "objects": 846,
+    "lines": 13,
+    "triangles": 38452
+   },
+   "layers": {
+    "ground": {
+     "objects": 2,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 4,
+     "materials": 2,
+     "area": 74936,
+     "bbox": [
+      [
+       -126,
+       -0.1,
+       -131
+      ],
+      [
+       146,
+       -0.02,
+       141
+      ]
+     ]
+    },
+    "site": {
+     "objects": 111,
+     "lines": 1,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 9654,
+     "materials": 11,
+     "area": 832.319324,
+     "bbox": [
+      [
+       -7.025,
+       0,
+       -9.03
+      ],
+      [
+       27.025,
+       2.07,
+       19.025
+      ]
+     ]
+    },
+    "props": {
+     "objects": 15,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 1752,
+     "materials": 6,
+     "area": 20.598195,
+     "bbox": [
+      [
+       -4.99,
+       0,
+       -8.7
+      ],
+      [
+       22.36,
+       2.32,
+       14.84
+      ]
+     ]
+    },
+    "trees": {
+     "objects": 24,
+     "lines": 0,
+     "deferredObjects": 5,
+     "deferredTriangles": 3456,
+     "triangles": 9988,
+     "materials": 3,
+     "area": 687.772463,
+     "bbox": [
+      [
+       -6.678732,
+       0,
+       -6.558935
+      ],
+      [
+       25.414182,
+       10.810444,
+       17.931371
+      ]
+     ]
+    },
+    "gates": {
+     "objects": 5,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 516,
+     "materials": 1,
+     "area": 6.9616,
+     "bbox": [
+      [
+       -4.25,
+       0,
+       -9.05
+      ],
+      [
+       0.45,
+       1.5,
+       -8.86
+      ]
+     ]
+    },
+    "surroundings": {
+     "objects": 19,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 110,
+     "materials": 3,
+     "area": 3406.588654,
+     "bbox": [
+      [
+       -40.137001,
+       -0.01,
+       -33.617001
+      ],
+      [
+       64.137001,
+       7.1,
+       34.437
+      ]
+     ]
+    },
+    "pergola": {
+     "objects": 44,
+     "lines": 2,
+     "deferredObjects": 2,
+     "deferredTriangles": 4,
+     "triangles": 480,
+     "materials": 2,
+     "area": 56.313599,
+     "bbox": [
+      [
+       10.32,
+       0,
+       10.2
+      ],
+      [
+       15.88,
+       2.65,
+       13.6
+      ]
+     ]
+    },
+    "building": {
+     "objects": 403,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 7698,
+     "materials": 35,
+     "area": 1683.192119,
+     "bbox": [
+      [
+       -3.8,
+       0,
+       -0.7
+      ],
+      [
+       16.700001,
+       6.120744,
+       10.7
+      ]
+     ]
+    },
+    "interior": {
+     "objects": 38,
+     "lines": 0,
+     "deferredObjects": 1,
+     "deferredTriangles": 156,
+     "triangles": 6574,
+     "materials": 36,
+     "area": 437.517973,
+     "bbox": [
+      [
+       0.2,
+       0,
+       0.2
+      ],
+      [
+       15.8,
+       2.4,
+       9.8
+      ]
+     ]
+    },
+    "fixtures": {
+     "objects": 7,
+     "lines": 1,
+     "deferredObjects": 7,
+     "deferredTriangles": 624,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "lights": {
+     "objects": 26,
+     "lines": 0,
+     "deferredObjects": 26,
+     "deferredTriangles": 454,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "winter": {
+     "objects": 19,
+     "lines": 1,
+     "deferredObjects": 25,
+     "deferredTriangles": 9206,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "car": {
+     "objects": 15,
+     "lines": 8,
+     "deferredObjects": 15,
+     "deferredTriangles": 348,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "future": {
+     "objects": 88,
+     "lines": 0,
+     "deferredObjects": 20,
+     "deferredTriangles": 240,
+     "triangles": 1676,
+     "materials": 9,
+     "area": 227.664728,
+     "bbox": [
+      [
+       -0.83599,
+       0,
+       3.113
+      ],
+      [
+       21.925571,
+       5.944966,
+       17.053
+      ]
+     ]
+    },
+    "fans": {
+     "objects": 0,
+     "lines": 0,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "doorglow": {
+     "objects": 30,
+     "lines": 0,
+     "deferredObjects": 30,
+     "deferredTriangles": 60,
+     "triangles": 0,
+     "materials": 0,
+     "area": 0,
+     "bbox": null
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,43 @@
+// What a layer builder gets and how it emits parts. Builders return Part[] with semantic roles
+// and declarative flags; a theme decides what a role looks like.
+import type { HouseModel, ItemLike, PlanFrame, RoofFrame, Storeys, Vec2 } from '../../core/index.js';
+import type { Finish } from '../finish.js';
+import type { LayerId, Part } from '../types.js';
+
+export interface BuildContext {
+  model: HouseModel;
+  frame: PlanFrame;
+  roof: RoofFrame;
+  ceiling: number;
+  storeys: Storeys;
+  /** The outlines of the pit under the ground (core pitOf), which ground-level surfaces leave open. */
+  pit: Vec2[][];
+  finish: Finish;
+  /** A wall's, room's or chimney's storey: its level, else the ground's. */
+  levelOf: (o: { level?: number }) => number;
+  /** A piece of furniture's or a fixture's storey. */
+  storeyOf: (f: ItemLike) => number;
+}
+
+export type LayerBuilder = (ctx: BuildContext) => Part[];
+
+/** The band where storey s's contents go: -1 (the ground group) for the lowest, else lift s - 1 (v1 `bands.of(s)`). */
+export const bandOf = (ctx: Pick<BuildContext, 'storeys'>, s: number): number => (s <= 0 ? -1 : Math.min(s, ctx.storeys.list.length) - 1);
+
+/** The band over storey s's cut (v1 `bands.above(s)`). */
+export const bandAbove = (ctx: Pick<BuildContext, 'storeys'>, s: number): number => Math.max(0, Math.min(s, ctx.storeys.list.length - 1));
+
+export type PartInit = Pick<Part, 'role' | 'geometry'> & Partial<Omit<Part, 'role' | 'geometry' | 'layer'>>;
+
+/** A collector for one layer: `add` fills a part's defaults (ground group, no shadows, no edges, not decor). */
+export function sink(layer: LayerId): { parts: Part[]; add: (p: PartInit) => Part } {
+  const parts: Part[] = [];
+  return {
+    parts,
+    add(p) {
+      const part: Part = { band: -1, group: 'static', cast: false, receive: false, edges: 'none', decor: false, ...p, layer };
+      parts.push(part);
+      return part;
+    },
+  };
+}

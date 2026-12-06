@@ -1,0 +1,64 @@
+// Parity of a compiled layer with v1's lit geometry: summed triangles, summed world-space
+// surface area and bounding box against v1's real style (v1-stats.json, from
+// scripts/house3d-v1-stats.mjs, parts the compiler defers already left out), before batching
+// and after merging.
+import { Box3, BufferGeometry, Vector3 } from 'three';
+import { expect } from 'vitest';
+import { loadModel, storeysOf, type HouseModel } from '../../core/index.js';
+import { fixtureText } from '../../core/__tests__/helpers.js';
+import { batchParts } from '../batch.js';
+import { collectParts } from '../index.js';
+import type { LayerId, Part } from '../types.js';
+import stats from './v1-stats.json';
+
+// float32 positions baked at build against v1's matrices applied in double: a few 1e-6 m of drift
+export const AREA_REL = 1e-5, BBOX_M = 1e-4;
+
+export const FIXTURES = ['fixture-model.md', 'fixture-twostorey.md', 'fixture-storeys.md', 'fixture-demo.md'] as const;
+export type Fixture = (typeof FIXTURES)[number];
+
+interface V1Layer { objects: number; triangles: number; area: number; bbox: [number[], number[]] | null }
+const v1 = stats as unknown as Record<string, { real: { layers: Record<string, V1Layer> } }>;
+
+export const modelOf = (fixture: Fixture): HouseModel => loadModel(fixtureText(fixture));
+
+export interface GeoStats { triangles: number; area: number; bbox: Box3 }
+
+export function geoStats(geos: readonly BufferGeometry[]): GeoStats {
+  const bbox = new Box3();
+  let triangles = 0, area = 0;
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), ab = new Vector3(), ac = new Vector3();
+  for (const g of geos) {
+    const pos = g.attributes.position!, index = g.index;
+    const n = (index ? index.count : pos.count) / 3;
+    triangles += n;
+    for (let k = 0; k < pos.count; k++) bbox.expandByPoint(a.fromBufferAttribute(pos, k));
+    for (let t = 0; t < n; t++) {
+      const i = (j: number): number => (index ? index.getX(t * 3 + j) : t * 3 + j);
+      a.fromBufferAttribute(pos, i(0)); b.fromBufferAttribute(pos, i(1)); c.fromBufferAttribute(pos, i(2));
+      area += ab.subVectors(b, a).cross(ac.subVectors(c, a)).length() / 2;
+    }
+  }
+  return { triangles, area, bbox };
+}
+
+/** The layer's compiled parts equal v1's real-style layer, and so do they once merged. */
+export function expectLayerParity(fixture: Fixture, layer: LayerId, parts: Part[] = collectParts(modelOf(fixture), layer)): void {
+  const want = v1[fixture]!.real.layers[layer];
+  if (!want) {
+    expect(parts, `${fixture} ${layer}: v1 builds no such layer`).toEqual([]);
+    return;
+  }
+  const bands = storeysOf(modelOf(fixture)).list.length;
+  const check = (label: string, got: GeoStats): void => {
+    expect(got.triangles, `${fixture} ${layer} ${label} triangles`).toBe(want.triangles);
+    expect(Math.abs(got.area - want.area) / Math.max(want.area, 1e-9), `${fixture} ${layer} ${label} relative area`).toBeLessThan(AREA_REL);
+    if (want.bbox) {
+      expect(got.bbox.isEmpty(), `${fixture} ${layer} ${label} bbox`).toBe(false);
+      [got.bbox.min, got.bbox.max].forEach((p, k) => p.toArray().forEach((v, d) => expect(Math.abs(v - want.bbox![k]![d]!), `${fixture} ${layer} ${label} bbox ${k}:${d}`).toBeLessThan(BBOX_M)));
+    } else expect(got.bbox.isEmpty()).toBe(true);
+  };
+  check('parts', geoStats(parts.map((p) => p.geometry)));
+  const scene = batchParts(parts, bands);
+  check('merged', geoStats(scene.batches.map((b) => b.geometry)));
+}

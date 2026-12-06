@@ -30,6 +30,16 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   schema validator in `src/core/generated/` from `schema/house3d.schema.json`
   (`-- --check` compares instead; a test does too). `check.sh` runs `npm run
   check` when `node_modules/` exists or `V2_CHECK=1`, else notes that it skipped.
+- `node scripts/house3d-v1-stats.mjs [--json]` counts what v1 draws per fixture,
+  style and layer through the engine tests' harness (triangles, world area,
+  bounding box, objects, materials, parts v2 defers left out);
+  `src/compiler/__tests__/v1-stats.json` is its `--json` output, which the
+  compiler's parity tests read: regenerate it when v1's geometry or the
+  deferred lists change.
+- `npm run dev:build -- --outDir DIR --emptyOutDir` bundles `dev/compiled.html`,
+  a laptop-only page that compiles a fixture and shows it in SimpleTheme (orbit,
+  fade each band, switch groups, read the counts); serve DIR with
+  `python3 -m http.server`. It is not part of the library or CI.
 - `python3 -I scripts/house3d_model.py --check FILE` validates a model.
 - `python3 -I scripts/house3d_viewer.py MODEL OUTDIR [--bake DIR]` builds the
   standalone viewer from a model's shareable layers, with DIR's baked contact
@@ -133,6 +143,17 @@ src/core/          v2's framework-free domain layer in TypeScript: the model's
                    so no Ajv or `new Function()` ships; __tests__/ holds the
                    parity suite, which calls v1's functions and the Python
                    scripts on the four made-up houses
+src/compiler/      v2's scene compiler: a model becomes parts (a semantic role,
+                   world-space geometry, a lift band, a group and flags; no
+                   colour, material or style), one builder per v1 layer in
+                   build/, then batches per (group, band, role, shadow flags)
+                   and edge batches; imports three's core classes only;
+                   __tests__/ holds the parity suite against v1-stats.json,
+                   the budgets and a scan that keeps style out of the builders
+src/materials/     the themes on three's node materials (`three/webgpu`,
+                   `three/tsl`): SimpleTheme and assembleScene, which turns a
+                   compiled scene into a Group with a shared fade per band
+dev/               the laptop-only dev page over the compiler and SimpleTheme
 schema/            house3d.schema.json, the model format as JSON Schema 2020-12
                    (open objects, `additionalProperties: false` only where
                    house3d_model.py rejects unknown keys)
@@ -174,6 +195,13 @@ docs/decisions/    this repo's decisions
    ([ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-architecture.md));
    the Python validator stays the reference, and `validate.ts` ports a subset of
    it (the schema's shape plus the cross-field rules it lists).
+6. **`src/compiler/` imports three's core classes only**, never `three/webgpu`,
+   `three/tsl` or `src/materials/` (ESLint enforces it), and its builders say
+   what a thing is, never how it looks: no style or lit switch, `model.look`
+   read in `finish.ts` alone (`no-style.test.ts` scans for it). The themes in
+   `src/materials/` import the compiler, never the other way round
+   ([ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-architecture.md)
+   points 3 and 5).
 
 ## CI and automated writers
 

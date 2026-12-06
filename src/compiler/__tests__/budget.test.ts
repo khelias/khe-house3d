@@ -1,0 +1,57 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+import { loadModel } from '../../core/index.js';
+import { compileScene } from '../index.js';
+import { FIXTURES, modelOf } from './parity-helpers.js';
+
+const compiled = (f: (typeof FIXTURES)[number]) => compileScene(modelOf(f));
+
+describe('compiled scene budgets (ADR-002 point 8, fixture-demo)', () => {
+  const demo = compileScene(modelOf('fixture-demo.md'));
+  test('draw calls (fills + edges) <= 100', () => expect(demo.stats.fillBatches + demo.stats.edgeBatches).toBeLessThanOrEqual(100));
+  test('shadow draws <= 60', () => expect(demo.stats.shadowBatches).toBeLessThanOrEqual(60));
+  test('triangles <= 150000', () => expect(demo.stats.triangles).toBeLessThanOrEqual(150_000));
+  test('build <= 80 ms (best of 5 warm runs, since the suite runs in parallel)', () => {
+    const model = modelOf('fixture-demo.md');
+    compileScene(model);
+    const best = Math.min(...Array.from({ length: 5 }, () => compileScene(model).stats.buildMs));
+    expect(best).toBeLessThanOrEqual(80);
+  });
+  test('prints the counts', () => {
+    console.info('fixture-demo', JSON.stringify(demo.stats));
+  });
+});
+
+describe('bands follow the storeys', () => {
+  test.each([
+    ['fixture-model.md', 1],
+    ['fixture-twostorey.md', 2],
+    ['fixture-storeys.md', 3],
+    ['fixture-demo.md', 1],
+  ] as const)('%s', (f, bands) => {
+    const c = compiled(f);
+    expect(c.bands).toBeGreaterThanOrEqual(1);
+    expect(c.batches.every((b) => b.band >= -1 && b.band < c.bands)).toBe(true);
+    expect(c.batches.some((b) => b.band === -1)).toBe(true);
+    expect(c.bands).toBe(bands);
+  });
+});
+
+describe('a model without surroundings', () => {
+  test('compiles and holds no surroundings group', () => {
+    const model = modelOf('fixture-model.md');
+    delete (model as { surroundings?: unknown }).surroundings;
+    const c = compileScene(model);
+    expect(c.groups).not.toContain('surroundings');
+  });
+});
+
+const REAL = new URL('../../../../../repos/khe-meta/house/house-model.md', import.meta.url);
+describe.skipIf(!existsSync(REAL))('the real house, when at hand', () => {
+  test('compiles, with its bands and counts in range', () => {
+    const c = compileScene(loadModel(readFileSync(REAL, 'utf-8')));
+    expect(c.bands).toBeGreaterThanOrEqual(1);
+    expect(c.stats.triangles).toBeLessThanOrEqual(150_000);
+    console.info('real house', JSON.stringify(c.stats));
+  });
+});

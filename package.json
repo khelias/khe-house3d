@@ -1,7 +1,7 @@
 {
   "name": "@khelias/house3d",
   "version": "0.1.0-alpha.0",
-  "description": "KHE house 3D engine: JSON Schema, framework-free domain and geometry core",
+  "description": "KHE house 3D engine: JSON Schema, framework-free domain and geometry core, the scene compiler and its themes",
   "type": "module",
   "license": "MIT",
   "exports": {
@@ -12,6 +12,14 @@
     "./core": {
       "types": "./dist/core/index.d.ts",
       "default": "./dist/core/index.js"
+    },
+    "./compiler": {
+      "types": "./dist/compiler/index.d.ts",
+      "default": "./dist/compiler/index.js"
+    },
+    "./materials": {
+      "types": "./dist/materials/index.d.ts",
+      "default": "./dist/materials/index.js"
     },
     "./schema": "./schema/house3d.schema.json"
   },
@@ -25,14 +33,15 @@
   "scripts": {
     "prepublishOnly": "npm run check",
     "gen:validator": "node scripts/gen-schema-validator.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p dev/tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
     "build": "vite build",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "dev:build": "vite build --config vite.dev.config.ts"
   },
   "peerDependencies": {
-    "three": ">=0.180.0"
+    "three": ">=0.187.0"
   },
   "peerDependenciesMeta": {
     "three": {

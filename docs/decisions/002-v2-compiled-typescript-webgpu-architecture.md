@@ -49,7 +49,11 @@ consumers have moved (estate ADR-053):
    emit semantic roles and never branch on whether a style is lit; the
    simple wireframe is a theme of its own, and Foto builds its materials
    directly instead of patching Päris's.
-6. **Transparency only while a band fades,** opaque at rest.
+6. **Transparency only while a band fades,** opaque at rest. This holds for
+   the lit themes. SimpleTheme's fills stay translucent at rest, as the v1
+   simple style's do, and a lit theme's glass and glows are translucent too:
+   those are the exceptions, and the budget on permanently transparent
+   draws (at most 25) is asserted for the lit themes only.
 7. **An adaptive quality governor** scales pixel ratio and effects from the
    measured frame time instead of guessing a tier from the device.
 8. **Performance budgets fail CI** on the reference house: at most 100 draw
