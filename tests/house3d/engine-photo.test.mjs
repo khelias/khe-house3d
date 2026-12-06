@@ -4,7 +4,7 @@
 // the house's detail photographs over Päris's surfaces.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { THREE, LAYERS, E, options, buildAll, partsOf, autoQuality, rootsOf, loadModel, hexOf } from './engine-harness.mjs';
+import { THREE, LAYERS, E, options, buildAll, partsOf, autoQuality, pixelRatioFor, rootsOf, loadModel, hexOf } from './engine-harness.mjs';
 
 const { DETAILS } = await import(new URL('scene/photo.js', E));
 
@@ -209,11 +209,27 @@ test('Foto: the light tier has fewer, larger leaves, half the hedge cards and tw
   assert.ok(!asked.some(f => f.includes('normal')), asked.join());
 });
 
-test('autoQuality: the light tier on few cores or little memory', () => {
-  assert.equal(autoQuality({ hardwareConcurrency: 8, deviceMemory: 8 }), 'high');
+test('autoQuality: the light tier on few cores, little memory, coarse pointer or mobile/tablet UA', () => {
+  const fine = { matchMedia: () => ({ matches: false }) };
+  const coarse = { matchMedia: q => ({ matches: q === '(pointer: coarse)' }) };
+  assert.equal(autoQuality({ hardwareConcurrency: 8, deviceMemory: 8 }, fine), 'high');
+  assert.equal(autoQuality({ hardwareConcurrency: 8, deviceMemory: 8, maxTouchPoints: 5 }, fine), 'high');
+  assert.equal(autoQuality({ hardwareConcurrency: 8, deviceMemory: 8 }, coarse), 'low');
+  assert.equal(autoQuality({ hardwareConcurrency: 8, userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-X210)' }, fine), 'low');
+  assert.equal(autoQuality({ hardwareConcurrency: 6, userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)' }, fine), 'low');
+  assert.equal(autoQuality({ hardwareConcurrency: 6, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }, fine), 'low');
   assert.equal(autoQuality({ hardwareConcurrency: 4 }), 'low');
   assert.equal(autoQuality({ deviceMemory: 2 }), 'low');
   assert.equal(autoQuality({}), 'high');
+});
+
+test('pixelRatioFor: caps DPR at 1.5 on low tier and 2 on high tier', () => {
+  assert.equal(pixelRatioFor('low', 3), 1.5);
+  assert.equal(pixelRatioFor('low', 2), 1.5);
+  assert.equal(pixelRatioFor('low', 1), 1);
+  assert.equal(pixelRatioFor('high', 3), 2);
+  assert.equal(pixelRatioFor('high', 1.5), 1.5);
+  assert.equal(pixelRatioFor('low', 0), 1);
 });
 
 // every material under the built layers, as the core's scene holds them

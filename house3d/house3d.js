@@ -103,8 +103,8 @@ const BUILDERS = LOADED.map((r, i) => {
 const D2R = Math.PI / 180;
 const ROOF_GAP = 0.06; // walls stop just under the roof so the two outlines do not z-fight
 const BLOOM_MIN_WIDTH = 720;
-// autoQuality(): at or below these the Foto style takes the light tier
-const LOW_CORES = 4, LOW_MEMORY = 4;
+// autoQuality(): at or below these, or on a touch/mobile device, the light tier is used
+const LOW_CORES = 4, LOW_MEMORY = 4, MOBILE_UA = /Android|iPhone|iPad|iPod|Mobile/i;
 // the contact shadows: how far a surface darkens what is near it, in metres, the fade in and out in
 // seconds, and the roof's fade below which it counts as off
 const AO_RADIUS = 0.45, AO_SCALE = 1.15, AO_SAMPLES = 12, AO_RAMP = 0.3, AO_ROOF_OFF = 0.01;
@@ -787,10 +787,24 @@ export function frameStep(now, last, reduceMotion) {
   return { dt, k: reduceMotion ? 1 : 1 - Math.exp(-dt * 4.2) };
 }
 
-// the light tier unless options.quality says otherwise: a device that reports few cores or little
-// memory (a tablet), where Foto's cards and normal maps cost the most
-export function autoQuality(nav = typeof navigator === 'undefined' ? {} : navigator) {
-  return (nav.hardwareConcurrency || 8) <= LOW_CORES || (nav.deviceMemory || 8) <= LOW_MEMORY ? 'low' : 'high';
+// the light tier unless options.quality says otherwise: a phone, a tablet (coarse primary pointer
+// or mobile/tablet UA), or a device that reports few cores or little memory
+export function autoQuality(
+  nav = typeof navigator === 'undefined' ? {} : navigator,
+  win = typeof window === 'undefined' ? {} : window
+) {
+  if ((nav.hardwareConcurrency || 8) <= LOW_CORES || (nav.deviceMemory || 8) <= LOW_MEMORY) return 'low';
+  if (typeof win.matchMedia === 'function' && win.matchMedia('(pointer: coarse)').matches) return 'low';
+  if (MOBILE_UA.test(nav.userAgent || '')) return 'low';
+  return 'high';
+}
+
+/**
+ * pixelRatioFor(quality, dpr = 1) -> the canvas pixel ratio cap: at most 1.5 on the light tier,
+ * at most 2 on the high tier.
+ */
+export function pixelRatioFor(quality, dpr = 1) {
+  return Math.min(dpr > 0 ? dpr : 1, quality === 'low' ? 1.5 : 2);
 }
 
 /**
@@ -868,7 +882,7 @@ export function stageLayers(style, stage) {
  *   style            'simple' (default), 'real' (Päris) or 'photo' (Foto, scene/photo.js: Päris until its
  *                    textures, house3d/assets/, are in after the first frame); another style is another mount
  *   quality          Foto's tier: 'high', or 'low' (fewer leaf cards, half the twig cards, no normal maps, no contact
- *                    shadows); autoQuality() picks it when left out
+ *                    shadows, no grass tufts or real lights, pixel ratio capped at 1.5); autoQuality() picks it when left out
  *   lights           'real' (default) or 'glow': Foto at the high tier lights the yard with a few real-time lights
  *                    (the tub, the festoon, the pergola; at most eight); 'glow' keeps the glows only
  *   tufts            default true; false leaves out Foto's grass tufts on the lawn (high tier only)
@@ -994,14 +1008,15 @@ export function mount(element, model, options = {}) {
       setSun: noop, setTime: noop, setSky: noop, snapshot: () => null, dispose: () => root.remove(),
       setPicture: () => Promise.resolve(false), liveBusy: () => false, homeCamera: () => null, three: () => null, mode: 'roof', level: null, storeys: [], carState: 'away', carScreen: null, layers: [], time: null, view: null, sun: null };
   }
-  const PR = Math.min(window.devicePixelRatio || 1, 2);
+  const { lit, style, stage: scenery } = resolveStyle(options), studio = scenery === 'studio';
+  const quality = options.quality || autoQuality();
+  const PR = pixelRatioFor(quality, window.devicePixelRatio || 1);
   renderer.setPixelRatio(PR);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   stage.appendChild(renderer.domElement);
 
-  const { lit, style, stage: scenery } = resolveStyle(options), studio = scenery === 'studio';
   const kit = createKit(THREE, style, model.look), C = kit.C;
-  const look = createLook(THREE, kit, style, { light: realLight, photo: photoLook, quality: options.quality || autoQuality(), lights: options.lights, tufts: options.tufts });
+  const look = createLook(THREE, kit, style, { light: realLight, photo: photoLook, quality, lights: options.lights, tufts: options.tufts });
   root.classList.toggle('h3d-real', lit);
   const scene = new THREE.Scene();
   scene.background = C.bg;
