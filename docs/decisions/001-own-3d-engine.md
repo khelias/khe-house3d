@@ -1,6 +1,6 @@
 # ADR-001: The 3D view is our own three.js engine over the measured house model
 
-- **Status:** Accepted (2026-12-02)
+- **Status:** Accepted (2026-12-06)
 - **Related:** [estate ADR-001](https://github.com/khelias/khe-architecture/blob/main/decisions/001-repo-per-product.md), [estate ADR-012](https://github.com/khelias/khe-architecture/blob/main/decisions/012-estate-architecture-is-public.md), [estate ADR-043](https://github.com/khelias/khe-architecture/blob/main/decisions/043-household-parts-are-public-source-built-into-khe-sites.md), [estate ADR-052](https://github.com/khelias/khe-architecture/blob/main/decisions/052-the-3d-house-engine-has-a-repo-of-its-own.md)
 
 ## Context
@@ -93,6 +93,14 @@ JSON:
    2026-11-26): inside one wing, on one side of its ridge, where that wing is
    the surface; its panels are laid edge to edge up the face's true slope and
    its normal for the PV figure is that face's. A flat roof takes none.
+   A future tub may be an octagon on a deck with screens, a stove and
+   walks, a future item may carry its own `as_of`, and a `festoon` is a
+   future kind of its own (amended 2026-12-06): a wire of bulbs through
+   points in the item's frame, on optional posts, glowing at dusk. A festoon
+   is a future item and not a `site.lights` entry because it is planned; a
+   built one would move to `site.lights`. The lit styles draw the whole
+   layer in the house's real materials with shadows, the toggle and the
+   card's sheet marking it as a plan.
    The surroundings are stand-ins (amended 2026-11-26): ETAK gives a
    neighbour's footprint and height but no roof, so the real style gives a
    house-sized one (9 m high at most) whose footprint fills 95 % of its

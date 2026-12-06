@@ -708,9 +708,11 @@ class FutureTub(unittest.TestCase):
                 self.assertIn(f"future item tub: {key} needs a deck", self.problems(drop=("deck",)))
 
     def test_tub_fields_on_another_kind_are_refused(self):
-        L = layers()
-        _future(L, "greenhouse")["shape"] = "octagon"
-        self.assertIn("future item greenhouse: shape not allowed on kind greenhouse", hm.validate(L))
+        for key, value in dict(TUB_FULL).items():
+            with self.subTest(key):
+                L = layers()
+                _future(L, "greenhouse")[key] = value
+                self.assertIn(f"future item greenhouse: {key} not allowed on kind greenhouse", [p.replace(", ".join(k for k in (*hm.TUB_FIELDS, "path", "posts") if k in _future(L, "greenhouse")), key) for p in hm.validate(L)])
 
     def test_the_deck_turns_with_the_item_as_the_engine_turns_it(self):
         # at rot 90 (dx, dz) lands at (-dz, dx): this deck reaches 4.6 m east of pos only unturned
@@ -721,6 +723,14 @@ class FutureTub(unittest.TestCase):
         # tub to where only the turned one leaves the lot
         self.assertTrue(any("a walk is outside the lot" in p for p in self.problems(tub=tub, pos=[10, 20], rot=90)))
         self.assertEqual(self.problems(tub=tub, pos=[10, 20], rot=0), [])
+
+    def test_a_deck_corner_leaves_the_lot_only_when_turned_the_engines_way(self):
+        # the deck's north-most point is 1.85 m from pos at rot 0 and 2.25 m at rot 90, where
+        # (dx, dz) lands at (-dz, dx); the lot's edge is at z -6
+        tub = dict(TUB_FULL, walks=[[-1, -1, 1, 1]], walk_leds=[0])
+        pos = [22, -3.9]
+        self.assertEqual(self.problems(tub=tub, pos=pos, rot=0), [])
+        self.assertIn("future item tub: the deck is outside the lot", self.problems(tub=tub, pos=pos, rot=90))
 
     def test_festoon_refusals(self):
         for name, change, problem in [
