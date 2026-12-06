@@ -24,6 +24,12 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   module and script module), the privacy scan when a real model is at hand (skipped in CI) and
   ruff lint and format over `scripts/`. CI runs it with `RUFF=ruff`, the workspace
   commit gate before each commit.
+- v2 (TypeScript, Node 26): `npm ci` once, then `npm run check` (typecheck, ESLint,
+  the Vitest parity suite, the library build), or each of `typecheck`, `lint`,
+  `test` and `build` alone. `npm run gen:validator` rewrites the precompiled
+  schema validator in `src/core/generated/` from `schema/house3d.schema.json`
+  (`-- --check` compares instead; a test does too). `check.sh` runs `npm run
+  check` when `node_modules/` exists or `V2_CHECK=1`, else notes that it skipped.
 - `python3 -I scripts/house3d_model.py --check FILE` validates a model.
 - `python3 -I scripts/house3d_viewer.py MODEL OUTDIR [--bake DIR]` builds the
   standalone viewer from a model's shareable layers, with DIR's baked contact
@@ -119,6 +125,17 @@ tests/house3d/     made-up houses: the test houses (fixture-model.md, the
                    (engine-*.test.mjs by area over engine-harness.mjs), the
                    simple-style snapshot, the geometry and look baselines,
                    model, build, placement and copy tests (Python unittest)
+src/core/          v2's framework-free domain layer in TypeScript: the model's
+                   types, Markdown layer reading, validation (the schema, then
+                   cross-field rules), roofs, storeys, openings, frame, sun,
+                   future items, the privacy scan and the scene budget;
+                   generated/ holds the validator precompiled from the schema,
+                   so no Ajv or `new Function()` ships; __tests__/ holds the
+                   parity suite, which calls v1's functions and the Python
+                   scripts on the four made-up houses
+schema/            house3d.schema.json, the model format as JSON Schema 2020-12
+                   (open objects, `additionalProperties: false` only where
+                   house3d_model.py rejects unknown keys)
 docs/decisions/    this repo's decisions
 ```
 
@@ -151,14 +168,24 @@ docs/decisions/    this repo's decisions
    there ([estate ADR-053](https://github.com/khelias/khe-architecture/blob/main/decisions/053-the-3d-house-engine-is-published-as-an-npm-package.md)
    point 2).
 
+5. **`src/core/` imports no three.js** (ESLint enforces it): geometry there is
+   plain tuples, so the core runs in Node, a worker or a build step. v2 is
+   checked against v1 and `house3d_model.py` until the consumers move
+   ([ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-architecture.md));
+   the Python validator stays the reference, and `validate.ts` ports a subset of
+   it (the schema's shape plus the cross-field rules it lists).
+
 ## CI and automated writers
 
-`.github/workflows/ci.yml` runs `check.sh` on a GitHub-hosted runner. Nothing
+`.github/workflows/ci.yml` runs `check.sh` on a GitHub-hosted runner; its v2
+part runs once the workflow runs `npm ci` and sets `V2_CHECK=1`. Nothing
 deploys from this repo.
 
 Renovate ([estate
 ADR-007](https://github.com/khelias/khe-architecture/blob/main/decisions/007-automated-writers.md))
 automerges GitHub Actions minor and patch updates, digests and pins
-(`renovate.json`) once a release is three days old. The way back is to revert
-its commit on `main` and push. three.js is vendored, so Renovate does not see
-it: update it with `house3d-vendor.sh`.
+(`renovate.json`) once a release is three days old. npm packages get PRs that
+wait out `security:minimumReleaseAgeNpm` and are merged by hand. The way back is
+to revert its commit on `main` and push. The vendored three.js is not
+Renovate's: update it with `house3d-vendor.sh` (the npm `three` is only a
+dev dependency of the v2 build).

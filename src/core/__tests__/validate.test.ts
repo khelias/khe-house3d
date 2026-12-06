@@ -1,0 +1,105 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any */
+// The model validator: it accepts what scripts/house3d_model.py accepts on the made-up houses and
+// refuses each malformed model listed here, as Python does. It is stricter in one place: the schema
+// requires an id on a room and a showcase feature, which Python's validate() does not. v2 checks a subset of Python's rules
+// (the schema's shape plus the cross-field rules in validate.ts), so Python stays the reference and
+// the cases here are ones both must refuse.
+import { readFileSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+import { loadModel, parseLayers, validateLayers, validateModel } from '../index.js';
+import { FIXTURES, ROOT, fixtureText, python } from './helpers.js';
+
+type Any = Record<string, any>;
+const layersOf = (name: string): Any => structuredClone(parseLayers(fixtureText(name)));
+
+interface Case {
+  name: string;
+  layers: Any;
+  /** Python's and v2's verdicts: accepted or refused. */
+  ok: boolean;
+}
+const cases: Case[] = [];
+const accepts = (name: string, layers: Any) => cases.push({ name, layers, ok: true });
+const refuses = (name: string, layers: Any) => cases.push({ name, layers, ok: false });
+const mutated = (fixture: string, f: (l: Any) => void): Any => {
+  const l = layersOf(fixture);
+  f(l);
+  return l;
+};
+const firstWith = <T>(list: T[], pred: (t: T) => boolean): T => list.find(pred) as T;
+
+for (const f of FIXTURES) accepts(f, layersOf(f));
+accepts('a model carrying ground', mutated('fixture-model.md', (l) => { l.geometry.ground = -0.5; }));
+accepts('ground 0', mutated('fixture-model.md', (l) => { l.geometry.ground = 0; }));
+
+refuses('hip wing with x0 past x1', mutated('fixture-twostorey.md', (l) => { l.geometry.roofs.main.rects[0] = [9, 0, 1, 5]; }));
+refuses('hip wing without eave_y', mutated('fixture-twostorey.md', (l) => { delete l.geometry.roofs.main.eave_y; }));
+refuses('gable wing with a ridge on y', mutated('fixture-twostorey.md', (l) => { l.geometry.roofs.garage.ridge = 'y'; }));
+refuses('flat wing without rects', mutated('fixture-twostorey.md', (l) => { delete l.geometry.roofs.porch.rects; }));
+refuses('levels not ascending', mutated('fixture-twostorey.md', (l) => { l.geometry.levels = [3, 0]; }));
+refuses('levels without 0', mutated('fixture-twostorey.md', (l) => { l.geometry.levels = [1, 3]; }));
+refuses('ceilings of the wrong length', mutated('fixture-storeys.md', (l) => { l.geometry.ceilings = [2.5, 2.5]; }));
+refuses('furniture on a level that does not exist', mutated('fixture-twostorey.md', (l) => { l.geometry.furniture[0].level = 7; }));
+refuses('opening past the wall end', mutated('fixture-model.md', (l) => {
+  const w = firstWith<Any>(l.geometry.walls, (x) => (x.openings ?? []).length > 0);
+  w.openings[0].c = 500;
+}));
+refuses('unknown fixture finish', mutated('fixture-model.md', (l) => { l.geometry.fixtures[0].finish = 'gold'; }));
+refuses('woodstore with a path', mutated('fixture-model.md', (l) => {
+  l.private.future.items.push({ id: 'wood', kind: 'woodstore', name: 'Wood', pos: [34.013, 13.013], path: [[0, 1, 0], [1, 1, 1]] });
+}));
+refuses('ground out of range', mutated('fixture-model.md', (l) => { l.geometry.ground = 1; }));
+refuses('duplicate room ids', mutated('fixture-model.md', (l) => { l.rooms.rooms.push(structuredClone(l.rooms.rooms[0])); }));
+refuses('roof step naming a roof that is not there', mutated('fixture-model.md', (l) => { l.geometry.roof_steps[0].top = 'nowhere'; }));
+refuses('no ceiling', mutated('fixture-model.md', (l) => { delete l.geometry.ceiling; }));
+refuses('a missing layer', mutated('fixture-model.md', (l) => { delete l.showcase; }));
+refuses('a layer that is not an object', mutated('fixture-model.md', (l) => { l.showcase = []; }));
+refuses('a key in two layers', mutated('fixture-model.md', (l) => { l.rooms.ceiling = 2.5; }));
+
+const pythonVerdicts = python<number[]>(
+  `
+import house3d_model as m
+print(json.dumps([len(m.validate(c)) for c in json.load(sys.stdin)]))
+`,
+  cases.map((c) => c.layers),
+);
+
+describe('model validation against house3d_model.py', () => {
+  test.each(cases.map((c, i) => [c.name, c, pythonVerdicts[i]] as const))('%s', (_, c, pyProblems) => {
+    const problems = validateLayers(c.layers);
+    expect(pyProblems === 0, `python says ${pyProblems} problems`).toBe(c.ok);
+    expect(problems.length === 0, JSON.stringify(problems.slice(0, 3))).toBe(c.ok);
+  });
+
+  test('a refusal says where and why', () => {
+    const m = loadModel(fixtureText('fixture-model.md')) as unknown as Any;
+    m.fixtures[0].finish = 'gold';
+    const [p] = validateModel(m);
+    expect(p).toMatchObject({ source: 'schema', path: '/fixtures/0/finish' });
+    m.fixtures[0].finish = 'black';
+    m.walls[0].openings = [{ kind: 'window', c: 50, w: 1, h: 1, sill: 1 }];
+    expect(validateModel(m).map((x) => x.source)).toEqual(['semantic']);
+  });
+
+  test('a non-object model is refused, not thrown at', () => {
+    expect(validateModel(null).length).toBeGreaterThan(0);
+    expect(validateModel([]).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the generated schema validator', () => {
+  const generated = readFileSync(new URL('../generated/schema-validator.js', import.meta.url), 'utf-8');
+
+  test('has no import, require or new Function, so a strict CSP can load it', () => {
+    expect(generated).not.toMatch(/\brequire\s*\(/);
+    expect(generated).not.toMatch(/^\s*import[\s{(]/m);
+    expect(generated).not.toMatch(/new Function|\beval\s*\(/);
+  });
+
+  test('is what gen:validator makes of the schema now', async () => {
+    const gen = (await import(/* @vite-ignore */ `${ROOT}scripts/gen-schema-validator.mjs`)) as { generate: () => { js: string; dts: string } };
+    const { js, dts } = gen.generate();
+    expect(js === generated, 'schema-validator.js is stale: run npm run gen:validator').toBe(true);
+    expect(dts === readFileSync(new URL('../generated/schema-validator.d.ts', import.meta.url), 'utf-8'), 'schema-validator.d.ts is stale').toBe(true);
+  });
+});

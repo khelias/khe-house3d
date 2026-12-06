@@ -1,7 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    "security:minimumReleaseAgeNpm"
   ],
   "labels": [
     "dependencies"
@@ -40,7 +41,10 @@
       "automerge": true
     },
     {
-      "description": "Automerge digest and pin updates",
+      "description": "Automerge GitHub Actions digest and pin updates; npm packages stay manual",
+      "matchManagers": [
+        "github-actions"
+      ],
       "matchUpdateTypes": [
         "digest",
         "pin"

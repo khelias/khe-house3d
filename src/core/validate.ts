@@ -1,0 +1,145 @@
+// Validates a house model: the JSON Schema (precompiled, no runtime dependency) for the shape of
+// every field, then the cross-field rules a schema cannot say. The rules are a subset of
+// scripts/house3d_model.py's validate(), and the Python validator stays the reference for every
+// check here. Not ported yet: the rules that a field is required for a given kind (a window's sill,
+// a sliding gate's slide, a wall fixture's or light's face, a PV item's roof, size, kwp and panels,
+// a stair's up, kitchen units' along and fronts) and the surroundings layer's key check; M4 adds
+// them as if/then rules in the schema.
+import schemaValidator from './generated/schema-validator.js';
+import { mergeLayers, REQUIRED } from './markdown.js';
+import type { Layers } from './types.js';
+import { LAYER_NAMES } from './types.js';
+import { isNum, isPoint } from './util.js';
+
+export interface Problem {
+  /** 'schema' for a shape the schema refuses, 'semantic' for a cross-field rule. */
+  source: 'schema' | 'semantic';
+  /** A JSON pointer into the merged model, '' for the model itself. */
+  path: string;
+  message: string;
+}
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const isRect = (v: unknown): boolean => isPoint(v, 4) && (v[0] ?? 0) < (v[2] ?? 0) && (v[1] ?? 0) < (v[3] ?? 0);
+
+/** A merged model against the schema and the cross-field rules; no problems means usable. */
+export function validateModel(model: unknown): Problem[] {
+  const out: Problem[] = [];
+  if (!schemaValidator(model)) {
+    for (const e of schemaValidator.errors ?? []) {
+      // an if/else only repeats what its failing branch already says
+      if (e.keyword === 'if') continue;
+      out.push({ source: 'schema', path: e.instancePath, message: `${e.message ?? e.keyword}${e.params && 'additionalProperty' in e.params ? ` (${String(e.params.additionalProperty)})` : ''}` });
+    }
+  }
+  if (isObj(model)) semantic(model, (path, message) => out.push({ source: 'semantic', path, message }));
+  return out;
+}
+
+/** The layers of a parsed file: every required layer present and an object, then the merged model validated. */
+export function validateLayers(layers: Layers): Problem[] {
+  const out: Problem[] = [];
+  for (const name of LAYER_NAMES) {
+    const layer: unknown = layers[name];
+    if (layer === undefined) {
+      if (REQUIRED.includes(name)) out.push({ source: 'semantic', path: '', message: `layer ${name} is missing` });
+    } else if (!isObj(layer)) out.push({ source: 'semantic', path: '', message: `layer ${name} is not a JSON object` });
+  }
+  if (out.length) return out;
+  let merged: Obj;
+  try {
+    merged = mergeLayers(layers, LAYER_NAMES);
+  } catch (e) {
+    return [{ source: 'semantic', path: '', message: (e as Error).message }];
+  }
+  return validateModel(merged);
+}
+
+function semantic(model: Obj, bad: (path: string, message: string) => void): void {
+  const roofs = isObj(model.roofs) ? model.roofs : {};
+  const levels = Array.isArray(model.levels) ? model.levels : [0];
+  const ascending = levels.length > 0 && levels.every(isNum) && levels.includes(0) && levels.every((v, i) => i === 0 || (levels[i - 1] as number) < v);
+  if (!ascending) bad('/levels', `levels ${JSON.stringify(levels)} must be ascending floor heights holding 0`);
+  const n = ascending ? levels.length : 1;
+  const ground = ascending ? levels.indexOf(0) : 0;
+
+  if (model.ceilings !== undefined && ascending) {
+    const cs = model.ceilings;
+    if (Array.isArray(cs) && cs.length !== n) bad('/ceilings', `ceilings must be one number per level (${n})`);
+    else if (Array.isArray(cs) && isNum(model.ceiling) && isNum(cs[ground]) && Math.abs(cs[ground] - model.ceiling) > 1e-6) {
+      bad('/ceilings', `ceilings[${ground}] is not ceiling ${model.ceiling}`);
+    }
+  }
+
+  const levelOk = (path: string, item: Obj) => {
+    const lv = item.level ?? ground;
+    if (!(Number.isInteger(lv) && (lv as number) >= 0 && (lv as number) < n)) bad(path, `level ${JSON.stringify(lv)} is not an index into levels (0..${n - 1})`);
+  };
+  const unique = (where: string, ids: unknown[]) => {
+    const seen = new Set<unknown>();
+    for (const id of ids) {
+      if (typeof id !== 'string') continue; // a missing or non-string id is the schema's to report
+      if (seen.has(id)) bad(`/${where}`, `id ${JSON.stringify(id)} is not unique`);
+      seen.add(id);
+    }
+  };
+  const rect = (path: string, v: unknown) => {
+    if (v !== undefined && !isRect(v)) bad(path, `rect ${JSON.stringify(v)} is not [x0, z0, x1, z1] with x0 < x1 and z0 < z1`);
+  };
+
+  for (const [id, roof] of Object.entries(roofs)) {
+    if (isObj(roof)) list(roof.rects).forEach((q, i) => rect(`/roofs/${id}/rects/${i}`, q));
+  }
+  list(model.roof_steps).forEach((s, i) => {
+    if (!isObj(s)) return;
+    for (const k of ['top', 'bot']) if (typeof s[k] !== 'string' || !(s[k] in roofs)) bad(`/roof_steps/${i}/${k}`, `${k} ${JSON.stringify(s[k])} is not a roof`);
+  });
+
+  list(model.chimneys).forEach((c, i) => {
+    if (!isObj(c)) return;
+    rect(`/chimneys/${i}/rect`, c.rect);
+    levelOk(`/chimneys/${i}/level`, c);
+  });
+  unique('chimneys', list(model.chimneys).map((c) => (isObj(c) ? c.id : undefined)));
+
+  list(model.walls).forEach((w, i) => {
+    if (!isObj(w) || !isPoint(w.a) || !isPoint(w.b)) return;
+    levelOk(`/walls/${i}/level`, w);
+    if (typeof w.top === 'string' && !(w.top in roofs)) bad(`/walls/${i}/top`, `top ${JSON.stringify(w.top)} is not a roof`);
+    const [ax = 0, az = 0] = w.a, [bx = 0, bz = 0] = w.b;
+    const length = Math.hypot(bx - ax, bz - az);
+    list(w.openings).forEach((o, j) => {
+      if (!isObj(o) || !isNum(o.c) || !isNum(o.w)) return;
+      if (o.c - o.w / 2 < -1e-6 || o.c + o.w / 2 > length + 1e-6) {
+        bad(`/walls/${i}/openings/${j}`, `span ${(o.c - o.w / 2).toFixed(3)}..${(o.c + o.w / 2).toFixed(3)} is outside the wall (length ${length.toFixed(3)})`);
+      }
+    });
+  });
+
+  list(model.furniture).forEach((f, i) => {
+    if (!isObj(f)) return;
+    rect(`/furniture/${i}/rect`, f.rect);
+    levelOk(`/furniture/${i}/level`, f);
+  });
+  list(model.fixtures).forEach((f, i) => isObj(f) && levelOk(`/fixtures/${i}/level`, f));
+  unique('fixtures', list(model.fixtures).map((f) => (isObj(f) ? f.id : undefined)));
+
+  list(model.rooms).forEach((r, i) => {
+    if (!isObj(r)) return;
+    levelOk(`/rooms/${i}/level`, r);
+    list(r.rects).forEach((q, j) => rect(`/rooms/${i}/rects/${j}`, q));
+  });
+  unique('rooms', list(model.rooms).map((r) => (isObj(r) ? r.id : undefined)));
+  unique('devices', list(model.devices).map((d) => (isObj(d) ? d.entity : undefined)));
+  const future = isObj(model.future) ? model.future : {};
+  unique('future/items', list(future.items).map((it) => (isObj(it) ? it.id : undefined)));
+  const showcase = isObj(model.showcase) ? model.showcase : {};
+  unique('showcase/features', list(showcase.features).map((f) => (isObj(f) ? f.id : undefined)));
+  if (isObj(showcase.level_names)) {
+    for (const k of Object.keys(showcase.level_names)) {
+      if (!(/^\d+$/.test(k) && Number(k) < n)) bad(`/showcase/level_names/${k}`, `${JSON.stringify(k)} is not a level index (0..${n - 1})`);
+    }
+  }
+}
