@@ -1,10 +1,12 @@
 // Validates a house model: the JSON Schema (precompiled, no runtime dependency) for the shape of
 // every field, then the cross-field rules a schema cannot say. The rules are a subset of
 // scripts/house3d_model.py's validate(), and the Python validator stays the reference for every
-// check here. Not ported yet: the rules that a field is required for a given kind (a window's sill,
-// a sliding gate's slide, a wall fixture's or light's face, a PV item's roof, size, kwp and panels,
-// a stair's up, kitchen units' along and fronts) and the surroundings layer's key check; M4 adds
-// them as if/then rules in the schema.
+// check here. What a kind needs or may not carry (a window's sill, a gate's slide or opens, a
+// wall fixture's face, a PV item's fields, a fitted item's along and fronts and so on) is if/then
+// rules in the schema. Not ported yet: the geometry checks (fronts summing to the item's size, a
+// wall fixture's back near a wall face, its position inside a room, a wall's top above its
+// level's floor, a PV item's roof being a roof, a car's path against the gate) and the
+// per-surface and per-device detail Python checks beyond the schema's shape.
 import schemaValidator from './generated/schema-validator.js';
 import { mergeLayers, REQUIRED } from './markdown.js';
 import type { Layers } from './types.js';
@@ -54,7 +56,13 @@ export function validateLayers(layers: Layers): Problem[] {
   } catch (e) {
     return [{ source: 'semantic', path: '', message: (e as Error).message }];
   }
-  return validateModel(merged);
+  const problems = validateModel(merged);
+  const surroundings = layers.surroundings;
+  if (isObj(surroundings) && !(Object.keys(surroundings).length === 1 && Object.hasOwn(surroundings, 'surroundings'))) {
+    const held = Object.keys(surroundings).sort().map((k) => `'${k}'`).join(', ');
+    problems.push({ source: 'semantic', path: '', message: `layer surroundings: holds [${held}], only the key surroundings belongs there` });
+  }
+  return problems;
 }
 
 function semantic(model: Obj, bad: (path: string, message: string) => void): void {
@@ -133,6 +141,10 @@ function semantic(model: Obj, bad: (path: string, message: string) => void): voi
   });
   unique('rooms', list(model.rooms).map((r) => (isObj(r) ? r.id : undefined)));
   unique('devices', list(model.devices).map((d) => (isObj(d) ? d.entity : undefined)));
+  const fixtureIds = new Set(list(model.fixtures).map((f) => (isObj(f) ? f.id : undefined)));
+  list(model.devices).forEach((d, i) => {
+    if (isObj(d) && typeof d.fixture === 'string' && d.type === 'light' && !fixtureIds.has(d.fixture)) bad(`/devices/${i}/fixture`, `fixture ${JSON.stringify(d.fixture)} is not a fixture`);
+  });
   const future = isObj(model.future) ? model.future : {};
   unique('future/items', list(future.items).map((it) => (isObj(it) ? it.id : undefined)));
   const showcase = isObj(model.showcase) ? model.showcase : {};

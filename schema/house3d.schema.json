@@ -290,6 +290,42 @@
             "required": [
               "pos",
               "kind"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "wall"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "face"
+                  ],
+                  "properties": {
+                    "face": {
+                      "not": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "const": 0
+                          },
+                          {
+                            "const": 0
+                          }
+                        ],
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  }
+                }
+              }
             ]
           }
         },
@@ -464,6 +500,30 @@
               "b",
               "height",
               "kind"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "sliding"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "slide"
+                  ]
+                },
+                "else": {
+                  "required": [
+                    "opens"
+                  ]
+                }
+              }
             ]
           }
         },
@@ -864,6 +924,25 @@
           "name",
           "room",
           "pos"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "fixture"
+              ]
+            },
+            "then": {
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "const": "light"
+                }
+              }
+            }
+          }
         ]
       }
     },
@@ -1567,6 +1646,25 @@
         "c",
         "w",
         "h"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "window"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "sill"
+            ]
+          }
+        }
       ]
     },
     "wall": {
@@ -1752,6 +1850,285 @@
             "circle"
           ]
         }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "back"
+            ]
+          },
+          "then": {
+            "required": [
+              "kind",
+              "rect"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "sofa",
+                  "chair",
+                  "office_chair"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "arm"
+            ]
+          },
+          "then": {
+            "required": [
+              "kind",
+              "rect"
+            ],
+            "properties": {
+              "kind": {
+                "const": "sofa"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "base_units",
+                  "wall_units",
+                  "tall_units",
+                  "vanity"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "along",
+              "fronts",
+              "rect"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "along"
+                  ]
+                },
+                {
+                  "required": [
+                    "fronts"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "up"
+            ]
+          },
+          "then": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "stair"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "stair"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "up"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "stove",
+                  "plant",
+                  "picture",
+                  "stair",
+                  "landing"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "rect"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "vanity"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "basins"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "basins"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "finish"
+            ]
+          },
+          "then": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "base_units",
+                  "wall_units",
+                  "tall_units",
+                  "vanity",
+                  "bookcase",
+                  "table",
+                  "desk",
+                  "chair"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind",
+              "finish"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "table",
+                  "desk",
+                  "chair"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "finish": {
+                "enum": [
+                  "dark_oak",
+                  "medium_oak"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "bloom"
+            ]
+          },
+          "then": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "plant"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "art"
+            ]
+          },
+          "then": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "picture"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind",
+              "back"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "chair",
+                  "office_chair"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "back": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array"
+              }
+            }
+          }
+        }
       ]
     },
     "room": {
@@ -1884,7 +2261,53 @@
         "pos",
         "finish"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "wall_updown",
+                  "wall_spot"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "face"
+            ],
+            "properties": {
+              "face": {
+                "not": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "const": 0
+                    },
+                    {
+                      "const": 0
+                    }
+                  ],
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "face"
+              ]
+            }
+          }
+        }
+      ]
     },
     "futureItem": {
       "type": "object",
@@ -2073,6 +2496,26 @@
                 }
               ]
             }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "pv"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "roof",
+              "size",
+              "kwp",
+              "panels"
+            ]
           }
         }
       ]

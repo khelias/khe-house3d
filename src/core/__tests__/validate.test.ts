@@ -52,6 +52,54 @@ refuses('ground out of range', mutated('fixture-model.md', (l) => { l.geometry.g
 refuses('duplicate room ids', mutated('fixture-model.md', (l) => { l.rooms.rooms.push(structuredClone(l.rooms.rooms[0])); }));
 refuses('roof step naming a roof that is not there', mutated('fixture-model.md', (l) => { l.geometry.roof_steps[0].top = 'nowhere'; }));
 refuses('no ceiling', mutated('fixture-model.md', (l) => { delete l.geometry.ceiling; }));
+const piece = { rect: [1, 1, 2, 2], y: [0, 1] };
+const furnished = (item: Any) => mutated('fixture-model.md', (l) => { l.geometry.furniture.push(item); });
+refuses('a window without a sill', mutated('fixture-model.md', (l) => {
+  const isWindow = (o: Any): boolean => o.kind === 'window';
+  const w = firstWith<Any>(l.geometry.walls, (x) => ((x.openings ?? []) as Any[]).some(isWindow));
+  const win = firstWith<Any>(w.openings, isWindow);
+  delete win.sill;
+}));
+refuses('a sliding gate without slide', mutated('fixture-model.md', (l) => {
+  (l.geometry.site.gates ??= []).push({ a: [0, 0], b: [3, 0], height: 1.5, kind: 'sliding' });
+}));
+refuses('a swing gate without opens', mutated('fixture-model.md', (l) => {
+  (l.geometry.site.gates ??= []).push({ a: [0, 0], b: [3, 0], height: 1.5, kind: 'swing1' });
+}));
+refuses('a wall light without face', mutated('fixture-model.md', (l) => {
+  (l.geometry.site.lights ??= []).push({ pos: [1, 2, 1], kind: 'wall' });
+}));
+refuses('a wall fixture without face', mutated('fixture-model.md', (l) => {
+  l.geometry.fixtures.push({ id: 'wash', kind: 'wall_spot', pos: [1, 2, 1], finish: 'black' });
+}));
+refuses('a PV item without kwp', mutated('fixture-model.md', (l) => {
+  l.private.future.items.push({ id: 'pv-x', kind: 'pv', name: 'PV', pos: [30.013, 10.013], roof: Object.keys(l.geometry.roofs)[0], size: [3, 2], panels: 4 });
+}));
+refuses('a stair without up', furnished({ kind: 'stair', ...piece }));
+refuses('base units without along and fronts', furnished({ kind: 'base_units', ...piece }));
+refuses('a vanity without basins', furnished({ kind: 'vanity', along: 'x', fronts: [['door', 1]], ...piece }));
+refuses('a pendant with a face', mutated('fixture-model.md', (l) => {
+  l.geometry.fixtures.push({ id: 'drop', kind: 'pendant', pos: [1, 2, 1], face: [1, 0], finish: 'black' });
+}));
+refuses('a wall fixture facing nowhere', mutated('fixture-model.md', (l) => {
+  l.geometry.fixtures.push({ id: 'wash', kind: 'wall_spot', pos: [1, 2, 1], face: [0, 0], finish: 'black' });
+}));
+refuses('a wall light facing nowhere', mutated('fixture-model.md', (l) => {
+  (l.geometry.site.lights ??= []).push({ pos: [1, 2, 1], kind: 'wall', face: [0, 0] });
+}));
+refuses('a chair with two backs', furnished({ kind: 'chair', back: ['x0', 'x1'], ...piece }));
+refuses('a sofa back on a circle', furnished({ kind: 'sofa', back: ['x0'], circle: [1, 1, 1], y: [0, 1] }));
+refuses('a back on a bed', furnished({ kind: 'bed', back: ['x0'], ...piece }));
+refuses('art on a table', furnished({ kind: 'table', art: 1, ...piece }));
+refuses('a plant without a rect', furnished({ kind: 'plant', circle: [1, 1, 0.3], y: [0, 1] }));
+refuses('a table in a kitchen finish', furnished({ kind: 'table', finish: 'kitchen', ...piece }));
+refuses('the surroundings layer with another key', mutated('fixture-model.md', (l) => {
+  l.surroundings = { surroundings: { source: 'made up', buildings: [], roads: [] }, extra: 1 };
+}));
+refuses('a device naming a fixture that is not one', mutated('fixture-model.md', (l) => {
+  const d = firstWith<Any>(l.private.devices, (x) => x.type === 'light');
+  d.fixture = 'nowhere';
+}));
 refuses('a missing layer', mutated('fixture-model.md', (l) => { delete l.showcase; }));
 refuses('a layer that is not an object', mutated('fixture-model.md', (l) => { l.showcase = []; }));
 refuses('a key in two layers', mutated('fixture-model.md', (l) => { l.rooms.ceiling = 2.5; }));
