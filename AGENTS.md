@@ -8,8 +8,11 @@ model format and its validator, the standalone viewer build with its privacy
 scan, the device and tree placement page, three made-up test houses and the
 made-up house the khe.ee/ha demo shows. Why the engine is its own and how it
 is built: [ADR-001](docs/decisions/001-own-3d-engine.md).
-Why it has a repo of its own and how its consumers, khe-home-assistant and
-khe-makett, carry a copy: [estate ADR-052](https://github.com/khelias/khe-architecture/blob/main/decisions/052-the-3d-house-engine-has-a-repo-of-its-own.md).
+Why it has a repo of its own and why its consumers, khe-home-assistant and
+khe-makett, move from a pinned copy to the `@khelias/house3d` npm package:
+[estate ADR-053](https://github.com/khelias/khe-architecture/blob/main/decisions/053-the-3d-house-engine-is-published-as-an-npm-package.md).
+The v2 rebuild in TypeScript beside v1, whose rules below hold until the
+consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-architecture.md).
 
 ## Commands
 
@@ -145,7 +148,7 @@ docs/decisions/    this repo's decisions
    demo house (`fixture-demo.md`) is what khe.ee/ha shows, on the test
    house's device, car and future ids, which the card's tests read: a demo
    that needs a new device adds it to both houses here and takes a new copy
-   there ([estate ADR-052](https://github.com/khelias/khe-architecture/blob/main/decisions/052-the-3d-house-engine-has-a-repo-of-its-own.md)
+   there ([estate ADR-053](https://github.com/khelias/khe-architecture/blob/main/decisions/053-the-3d-house-engine-is-published-as-an-npm-package.md)
    point 2).
 
 ## CI and automated writers

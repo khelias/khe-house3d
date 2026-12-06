@@ -1,0 +1,87 @@
+# ADR-002: The engine is rebuilt as a compiled TypeScript library over a batched scene and node materials
+
+- **Status:** Accepted (2026-12-06)
+- **Related:** [ADR-001](001-own-3d-engine.md), [estate ADR-053](https://github.com/khelias/khe-architecture/blob/main/decisions/053-the-3d-house-engine-is-published-as-an-npm-package.md)
+
+## Context
+
+The engine of [ADR-001](001-own-3d-engine.md) grew layer by layer as plain
+ES modules with no bundler, so that Home Assistant could serve them from its
+local folder. Measured on our house in Foto's high tier, it draws over a
+million triangles, nearly all of them one unchunked, shadow-receiving field
+of grass tufts, in over a thousand draw calls (half of them the building's,
+some twenty triangles each), with some two hundred materials, because each
+surface allocates its own. Several hundred draw calls stay transparent with
+the roof closed. Seven real lights in WebGL2's forward renderer recompile
+shader programs when the future layer is switched on, stalling the main
+thread for up to seconds; the CPU builds a dozen procedural textures and
+places the tufts point by point before the first frame. Tablets and phones
+stutter, and a quick relief of the tiers is all v1 can take.
+
+The way the code is built adds to it. Scene modules may import nothing
+(ADR-001 point 3), so they share one context object and get no types or tree
+shaking; the geometry is written twice, here in JavaScript and in the Python
+that validates models and serves the print model; Foto patches Päris's
+materials afterwards through shader string replacement; and the baselines
+record traversal order, so any batching breaks them.
+
+## Decision
+
+We rebuild the engine beside v1 in this repo, and v1 stays live until the
+consumers have moved (estate ADR-053):
+
+1. **Strict TypeScript, built in library mode by Vite,** published as the
+   package estate ADR-053 names, with its own types.
+2. **One JSON Schema is the model format's single source.** The validator,
+   the types and the Python consumers' checks read it, not a copy.
+3. **Four layers, each a module boundary:** a domain and geometry layer with
+   no three.js at all (walls, openings, roof planes, storeys, pits,
+   chimneys, sun, solar yield, privacy scan), which the command-line
+   interface also serves; a scene compiler that merges and batches static
+   geometry by lift band, material role and shadow flags; a material and
+   theme library of node materials, one cached material per role and band;
+   and a runtime with the renderer, camera, markers and quality governor.
+4. **WebGPU first, WebGL2 as the fallback,** through three.js's
+   `WebGPURenderer` and its node materials, which compile to both. Real
+   night lights use clustered lighting where WebGPU runs; WebGL2 keeps baked
+   and emissive glows.
+5. **The styles are themes over the same compiled scene.** Geometry builders
+   emit semantic roles and never branch on whether a style is lit; the
+   simple wireframe is a theme of its own, and Foto builds its materials
+   directly instead of patching Päris's.
+6. **Transparency only while a band fades,** opaque at rest.
+7. **An adaptive quality governor** scales pixel ratio and effects from the
+   measured frame time instead of guessing a tier from the device.
+8. **Performance budgets fail CI** on the reference house: at most 100 draw
+   calls, 150,000 triangles and 40 materials, and budgets of the same kind
+   for shadow draws, transparent draws, grass, build time and recompiles.
+
+When the consumers have moved, this supersedes only these clauses of
+ADR-001: the vendored three.js and no-bundler clause of point 3; WebGL2's
+real-light limit and its accepted recompiles in point 4; the vendored copy
+of point 5, which estate ADR-053 replaces; and the look hooks, the
+lit-or-not branch and the unchunked tufts of point 6. ADR-001 points 1, 2
+and 7, the rest of point 4, point 3's no-CDN rule and its CC0 KTX2 and glTF
+assets kept as files for khe.ee's CSP, point 5's repo ownership and point
+6's look as model data, its neutral default and its Maa- ja Ruumiamet,
+never-Google-Maps sources all stay.
+
+## Alternatives considered
+
+- **Tune v1 in place.** Batching across modules that share a context
+  object and baselines in traversal order means rewriting most of it anyway,
+  without types or a build.
+- **A game engine compiled to WebAssembly** (Bevy, Godot, Unity): several
+  megabytes to load, a poor fit for a card in Home Assistant's shadow DOM
+  and for a phone's cold start.
+- **React Three Fiber:** couples the engine to React, while its consumers
+  are a web component and a small static page.
+
+## Consequences
+
+- Until cutover, v1 and v2 live side by side and v1's rules still bind its
+  code; both test suites run in the check.
+- The baselines change from traversal order to the compiled scene's budgets
+  and pictures.
+- A WebGPU edge case on an older Android WebView falls back to WebGL2,
+  which draws baked night light instead of real lights.
