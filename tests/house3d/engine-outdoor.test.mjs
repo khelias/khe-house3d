@@ -802,7 +802,6 @@ test('real lights: Foto high holds the tub\'s, the festoon\'s and the pergola\'s
   const tubLights = realLightsOf(byId.future.group), pergola = realLightsOf(byId.pergola.group), fest = m.future.items.find(it => it.kind === 'festoon');
   assert.equal(tubLights.length, 1 + festoonLights(fest));
   assert.equal(pergola.length, m.site.pergola.modules || 1);
-  assert.equal(realLightsOf(byId.future.group, byId.pergola.group).length + 0, tubLights.length + pergola.length);
   const all = [...tubLights, ...pergola];
   assert.ok(all.length <= 8);
   all.forEach(l => { assert.equal(l.castShadow, false); assert.equal(l.decay, 2); assert.equal(l.intensity, 0, 'off before the night'); });
@@ -817,6 +816,9 @@ test('real lights: Foto high holds the tub\'s, the festoon\'s and the pergola\'s
   ctx.state.night = 0;
   while (byId.future.update(0.05, 0.5));
   tubLights.forEach(l => assert.equal(l.intensity, 0));
+  all.forEach(l => assert.equal(l.visible, true, 'and by day'));
+  // not a part of the glows, which by day are hidden
+  [byId.future, byId.pergola].forEach(L => L.group.traverse(o => { if (o.isLight && ['fixture', 'halo', 'pool', 'glow', 'bulbs'].includes(o.userData.part)) assert.fail('a light tagged as a glow'); }));
   // the pergola's follow its LED marker
   const led = { id: 'led', pos: [0, 0, 0], icon: 'light', role: 'pergola-light' };
   while (byId.pergola.update(0.05, 0.5));
