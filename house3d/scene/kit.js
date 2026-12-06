@@ -51,8 +51,15 @@ const REAL = {
   pot: '#d4cec4', leaf: '#4b7343', bloom: '#d98aa0', canvas: '#efe9de', artA: '#c4744e', artB: '#8da488', artC: '#d8b05c', artD: '#3e5a6f',
   brushGround: '#c9ced3', brushA: '#5d7086', brushB: '#8e9caa', brushC: '#e2e5e8', brushD: '#3d4b5b',
   snow: '#f1f4f7', farSnow: '#8f9db0', spruce: '#2b4a2f', baubleRed: '#a8232c', baubleGold: '#d0a038', baubleSilver: '#c4c8cd',
-  rattan: '#b89568', water: '#4a8a8c'
+  rattan: '#b89568', water: '#4a8a8c', tubWood: '#2f251f', tubLiner: '#23272c'
 };
+// the deck's boards: DECK_BOARD wide along world x, separated by deep shadow gaps DECK_GAP with
+// subtle longitudinal anti-slip ribs (DECK_RIBS across each board) and per-board shade variation
+const DECK_TILE = 1.4, DECK_BOARD = 0.14, DECK_GAP = 0.009, DECK_PX = 512, DECK_VAR = 0.045, DECK_RIBS = 8;
+// the hot tub's vertical dark-stained wood staves: 10 boards per 0.9 m tile with dark grooves
+const STAVE_TILE = 0.9, STAVE_W = 0.09, STAVE_GAP = 0.005, STAVE_PX = 256, STAVE_VAR = 0.07;
+// the hot tub's rippled water normal map, tiled at WATER_TILE m
+const WATER_TILE = 0.55, WATER_PX = 256;
 // the cladding's boards (a look's cladding pattern 'boards'): about 12 cm wide, at 45 degrees
 // rising to the right, 0 horizontal or 90 upright, only their grooves drawn, on a 2 m tile of the
 // walls' metre UVs; BOARDS is the boards across the tile at 45, BOARDS_SQUARE at 0 and 90 unless
@@ -138,6 +145,7 @@ export function createKit(THREE, style = 'simple', look) {
     screen: { roughness: 0.12 },
     steel: { roughness: 0.38, metalness: 0.65 },
     water: { roughness: 0.06 },
+    tubLiner: { roughness: 0.16, metalness: 0.08 },
     sanitary: { roughness: 0.18 },
     mirror: { roughness: 0.08, metalness: 0.2 },
     baubleRed: { roughness: 0.25, metalness: 0.35 },
@@ -506,5 +514,81 @@ export function createKit(THREE, style = 'simple', look) {
     return out;
   }
 
-  return { C, style, REAL: colors, look: resolved, base, trim, disposables, keep, basic, lineMat, mats, edges, box, prism, canvasTexture, applyFade, nightTint, near, exterior, spans, surface, solid, strut, flatShape, boards, roofMap, pavers, planks, tiles, splashTiles, wireMesh, bars, lawn, asphalt, seeded, merge, shade };
+  // lit styles: the terrace's grooved composite/timber boards along world x, one texture per mount
+  let deckTex;
+  function deckBoards() {
+    if (deckTex) return deckTex;
+    const S = DECK_PX, m = DECK_TILE / S, rows = Math.round(DECK_TILE / DECK_BOARD), w = DECK_TILE / rows;
+    deckTex = tileTexture(S, DECK_TILE, (i, j) => {
+      const v = (j + 0.5) * m, r = Math.floor(v / w), lv = v - r * w;
+      const edge = Math.min(lv, w - lv);
+      if (edge < DECK_GAP / 2) return [36, 32, 30, 255];
+      const inner = (lv - DECK_GAP / 2) / (w - DECK_GAP);
+      const bevel = edge < DECK_GAP / 2 + 0.005 ? 0.82 + 0.18 * ((edge - DECK_GAP / 2) / 0.005) : 1;
+      const rib = 1 - 0.055 * (0.5 - 0.5 * Math.cos(2 * Math.PI * inner * DECK_RIBS));
+      const shade = 0.94 * (1 + 2 * DECK_VAR * (hash(r, 17) - 0.5)) * bevel * rib;
+      const g = Math.round(Math.min(1, Math.max(0, shade)) * 255);
+      return [g, g, g, 255];
+    });
+    return deckTex;
+  }
+
+  // lit styles: the hot tub's vertical dark-stained wood staves, one texture per mount
+  let staveTex;
+  function tubStaves() {
+    if (staveTex) return staveTex;
+    const S = STAVE_PX, m = STAVE_TILE / S, cols = Math.round(STAVE_TILE / STAVE_W), w = STAVE_TILE / cols;
+    staveTex = tileTexture(S, STAVE_TILE, (i, j) => {
+      const u = (i + 0.5) * m, v = (j + 0.5) * m, c = Math.floor(u / w), lu = u - c * w;
+      const edge = Math.min(lu, w - lu);
+      if (edge < STAVE_GAP / 2) return [30, 27, 25, 255];
+      const bevel = edge < STAVE_GAP / 2 + 0.004 ? 0.8 + 0.2 * ((edge - STAVE_GAP / 2) / 0.004) : 1;
+      const grain = 1 + 0.03 * Math.sin(2 * Math.PI * (u * 35 + hash(c, 5) * 6)) * Math.cos(2 * Math.PI * (v / STAVE_TILE));
+      const shade = 0.92 * (1 + 2 * STAVE_VAR * (hash(c, 29) - 0.5)) * bevel * grain;
+      const g = Math.round(Math.min(1, Math.max(0, shade)) * 255);
+      return [g, g, g, 255];
+    });
+    return staveTex;
+  }
+
+  // lit styles: soft organic water ripples normal map (linear space)
+  let waterNormTex;
+  function waterNormal() {
+    if (waterNormTex) return waterNormTex;
+    const S = WATER_PX, data = new Uint8Array(S * S * 4), P2 = Math.PI * 2;
+    const waves = [
+      [2, 1, 0.35, 0.4], [-1, 3, 0.28, 1.7], [3, -2, 0.22, 3.1],
+      [4, 3, 0.16, 0.9], [-3, -4, 0.14, 2.3], [6, -1, 0.09, 4.2]
+    ];
+    for (let j = 0; j < S; j++) {
+      const v = j / S;
+      for (let i = 0; i < S; i++) {
+        const u = i / S;
+        let dx = 0, dy = 0;
+        for (const [fx, fy, amp, ph] of waves) {
+          const c = Math.cos(P2 * (fx * u + fy * v) + ph) * amp;
+          dx += c * fx;
+          dy += c * fy;
+        }
+        const nx = -dx * 0.08, ny = -dy * 0.08, nz = 1, l = Math.hypot(nx, ny, nz);
+        data.set([
+          Math.round(((nx / l) * 0.5 + 0.5) * 255),
+          Math.round(((ny / l) * 0.5 + 0.5) * 255),
+          Math.round(((nz / l) * 0.5 + 0.5) * 255),
+          255
+        ], (j * S + i) * 4);
+      }
+    }
+    const tex = keep(new THREE.DataTexture(data, S, S));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.repeat.set(1 / WATER_TILE, 1 / WATER_TILE);
+    tex.needsUpdate = true;
+    return (waterNormTex = tex);
+  }
+
+  return { C, style, REAL: colors, look: resolved, base, trim, disposables, keep, basic, lineMat, mats, edges, box, prism, canvasTexture, applyFade, nightTint, near, exterior, spans, surface, solid, strut, flatShape, boards, roofMap, pavers, planks, tiles, splashTiles, wireMesh, bars, lawn, asphalt, deckBoards, tubStaves, waterNormal, seeded, merge, shade };
 }

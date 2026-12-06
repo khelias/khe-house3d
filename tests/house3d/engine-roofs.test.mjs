@@ -358,3 +358,28 @@ test('shed roofs carry roof texture, uphill v, normal and PV tilt for all four f
     }
   }
 });
+
+test('roof snow_guards: two horizontal tubes and vertical brackets in the lift, lit styles only', () => {
+  const m = structuredClone(model);
+  const [rid] = Object.keys(m.roofs);
+  const r = m.roofs[rid];
+  const xs = r.outline.map(p => p[0]), zs = r.outline.map(p => p[1]);
+  const x = Math.max(...xs) - 0.3, z0 = Math.min(...zs) + 0.2, z1 = Math.max(...zs) - 0.2;
+  r.snow_guards = [{ a: [x, z0], b: [x, z1] }, { a: [x - 0.5, z0], b: [x - 0.5, z0 + 0.12] }];
+  const { built } = buildAll({ style: 'real' }, m);
+  const bld = built.find(b => b.want === 'building').L;
+  const guards = [];
+  bld.lift.traverse(o => { if (o.userData?.part === 'snow-guard') guards.push(o); });
+  const tubes = guards.filter(o => o.geometry.type === 'CylinderGeometry');
+  const posts = guards.filter(o => o.geometry.type === 'BoxGeometry');
+  assert.equal(tubes.length, 4, 'two rails per snow guard');
+  assert.ok(posts.length >= 4, 'brackets along each rail');
+  posts.filter(p => Math.abs(p.position.x - (x - 0.5)) < 1e-6).forEach(p => {
+    assert.ok(p.position.z >= z0 && p.position.z <= z0 + 0.12, 'short rail brackets stay within its endpoints');
+  });
+  guards.forEach(o => assert.equal(o.castShadow, true));
+  const simple = buildAll({ style: 'simple' }, m).built.find(b => b.want === 'building').L;
+  const simpleGuards = [];
+  simple.lift.traverse(o => { if (o.userData?.part === 'snow-guard') simpleGuards.push(o); });
+  assert.equal(simpleGuards.length, 0, 'none in the simple style');
+});

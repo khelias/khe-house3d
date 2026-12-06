@@ -40,7 +40,8 @@ nearest edge, gable to the nearest edge across the ridge, flat y; outside every 
 wing's at the nearest point. roof_height(), roof_planes(), roof_rects(), roof_bbox() and
 roof_area() read every kind. PV items lie on a shed roof inside its outline, or on one face of a
 hip or gable roof: inside one wing, on one side of its ridge, where that wing is the roof's
-surface; never on a flat roof.
+surface; never on a flat roof. A roof may carry optional "snow_guards", a list of {"a": [x, z],
+"b": [x, z]} segments lying on that roof, drawn in the lit styles as two-tube snow guard rails.
 
 Storeys: geometry.levels is the floor heights, ascending and holding 0, the ground storey's
 (default [0]): [-2.6, 0, 2.9] has a basement, [0, 1.4, 2.8] a split level. A wall, room, chimney
@@ -255,6 +256,7 @@ SURFACES = (
     "sanitary", "mirror", "stones", "darkOak", "mediumOak", "shell", "pot", "leaf", "bloom",
     "canvas", "artA", "artB", "artC", "artD", "brushGround", "brushA", "brushB", "brushC",
     "brushD", "snow", "farSnow", "spruce", "baubleRed", "baubleGold", "baubleSilver", "rattan", "water",
+    "tubWood", "tubLiner",
 )  # fmt: skip
 CLADDING_PATTERNS = ("plain", "boards")
 BOARD_ANGLES = (0, 45, 90)
@@ -742,6 +744,7 @@ def _validate_roof(rid, roof, bad):
         for k in (high_key, "high_y"):
             if not _num(roof.get(k)):
                 bad(f"roof {rid}: {k} is not a number")
+        _validate_snow_guards(rid, roof, bad)
         return
     if "outline" in roof:
         bad(f"roof {rid}: a {kind} roof has rects, not an outline")
@@ -784,6 +787,57 @@ def _validate_roof(rid, roof, bad):
                 todo.append(j)
     if len(linked) < len(rects):
         bad(f"roof {rid}: its wings do not overlap into one roof")
+    _validate_snow_guards(rid, roof, bad)
+
+
+def _validate_snow_guards(rid, roof, bad):
+    guards = roof.get("snow_guards")
+    if guards is None:
+        return
+    if not isinstance(guards, list):
+        bad(f"roof {rid}: snow_guards must be a list of {{a, b}} segments")
+        return
+    kind = _kind(roof)
+    if kind == "flat":
+        bad(f"roof {rid}: a flat roof takes no snow_guards")
+        return
+    outline = roof.get("outline") if kind == "shed" else None
+    rects = roof.get("rects") if kind != "shed" else None
+
+    def on_roof(p):
+        if outline and len(outline) >= 3 and all(_point(q) for q in outline):
+            return _inside(p, outline)
+        if rects:
+            return any(
+                q[0] - 1e-6 <= p[0] <= q[2] + 1e-6 and q[1] - 1e-6 <= p[1] <= q[3] + 1e-6
+                for q in rects
+            )
+        return True
+
+    for i, sg in enumerate(guards):
+        where = f"roof {rid}: snow_guards[{i}]"
+        if not isinstance(sg, dict) or not _point(sg.get("a")) or not _point(sg.get("b")):
+            bad(f"{where}: needs a and b [x, z] points")
+            continue
+        extra = set(sg) - {"a", "b"}
+        if extra:
+            bad(f"{where}: unknown keys {', '.join(sorted(extra))}")
+        ax, az = sg["a"]
+        bx, bz = sg["b"]
+        if math.hypot(bx - ax, bz - az) < 0.1:
+            bad(f"{where}: segment is too short")
+            continue
+        samples = [(ax + (bx - ax) * t, az + (bz - az) * t) for t in (0.0, 0.25, 0.5, 0.75, 1.0)]
+        if not all(on_roof(p) for p in samples):
+            bad(f"{where}: segment must lie on roof {rid}")
+            continue
+        if kind in ("hip", "gable"):
+            ha, hb = roof_height(roof, ax, az), roof_height(roof, bx, bz)
+            if any(
+                abs(roof_height(roof, px, pz) - (ha + (hb - ha) * t)) > 1e-3
+                for t, (px, pz) in zip((0.25, 0.5, 0.75), samples[1:4])
+            ):
+                bad(f"{where}: segment must lie on one slope face of roof {rid}")
 
 
 def _cross(o, a, b):

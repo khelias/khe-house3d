@@ -107,7 +107,8 @@ export const DETAILS = {
   'roof-tile': { map: 'clay.ktx2', normal: 'clay-normal.ktx2', size: [0.2, 0.2], mean: [0.3428, 0.188, 0.1079], strength: 0.7, grain: 90 },
   base: { ...CONCRETE, strength: 0.8 },
   chimney: { ...CONCRETE, strength: 0.8 },
-  deck: { ...WOOD, normal: 'wood-normal.ktx2', strength: 0.9 },
+  deck: { ...WOOD, normal: 'wood-normal.ktx2', strength: 0.55 },
+  tubWood: { ...WOOD, normal: 'wood-normal.ktx2', strength: 0.7, grain: 90 },
   timber: { ...WOOD, strength: 0.9 },
   // inside, no normal maps: oak along the floors' planks (the photograph's grain runs up its v,
   // which a floor's projection lays along z, as Päris's planks run) and the oak furniture, the wet

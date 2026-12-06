@@ -96,7 +96,10 @@ JSON:
    A future tub may be an octagon on a deck with screens, a stove and
    walks, a future item may carry its own `as_of`, and a `festoon` is a
    future kind of its own (amended 2026-12-06): a wire of bulbs through
-   points in the item's frame, on optional posts, glowing at dusk. A festoon
+   points in the item's frame, on optional posts, glowing at dusk. A roof
+   may carry optional `snow_guards` (`{a, b}` segments on its slope, drawn
+   as two-tube rails in the lit styles), and PV panels carry winter snow
+   cushions toggled with the winter layer. A festoon
    is a future item and not a `site.lights` entry because it is planned; a
    built one would move to `site.lights`. A `woodstore` is a planned thing
    of its own, sized like a greenhouse (amended 2026-12-06): a roofed
@@ -116,7 +119,10 @@ JSON:
    lit styles as simple shapes, which Foto replaces with models (point 3);
    a lamp post's head glows at dusk with the site's lights. The placement page adds, moves, turns and removes them.
    Indoor lamps are `fixtures` (amended 2026-11-29), not more `site.lights`
-   kinds, which stay outdoor, unswitched and with a pool on the ground: a
+   kinds, which stay outdoor and unswitched (amended 2026-12-06: wall
+   luminaires wash their facade wall up and down in a wide triangular beam
+   with a faint diffuse bounce on the ground, while ceiling luminaires and
+   lamp posts cast wide soft ambient pools): a
    wall washer, a wall spot and a pendant by id, each at its body's centre,
    on its `level` or the storey of the room under it, a wall kind facing out
    from a wall of that storey, in black, white or rattan. The lit styles

@@ -5,9 +5,9 @@
 // Foto at the high tier each module also holds a real SpotLight (look.realLight) under its frame,
 // lighting what is under it, its intensity following the LED the way the pool's opacity does.
 const POOL_Y = 0.14; // over the terrace deck (0.12), as the lights layer's pools
-const SPOT = { color: '#ffc27a', power: 18, reach: 6, angle: 1.15, penumbra: 0.9, under: 0.25 };
-const POOL_FULL = 0.7; // the pool's opacity at the LED's full level (0.25 + 0.45)
-const POOL_SPILL = 1; // the pool reaches this far past a module's frame in each direction
+const SPOT = { color: '#ffc27a', power: 10, reach: 8, angle: 1.38, penumbra: 1.0, under: 0.25 };
+const POOL_FULL = 0.26; // the pool's opacity at the LED's full level (soft diffuse terrace glow)
+const POOL_SPILL = 2.2; // the pool reaches this far past a module's frame in each direction
 export default function build({ THREE, kit, C, model, look }) {
   const p = (model.site || {}).pergola;
   if (!p) return null;
@@ -35,7 +35,7 @@ export default function build({ THREE, kit, C, model, look }) {
   // one additive pool for every module, over the terrace (the lights layer's pool look), a
   // transparent glow part that never takes a bake
   const poolM = lit ? basic({
-    map: kit.canvasTexture(128, [[0, 'rgba(255,205,135,1)'], [0.45, 'rgba(255,190,110,0.4)'], [1, 'rgba(255,180,90,0)']]),
+    map: kit.canvasTexture(128, [[0, 'rgba(255,208,142,0.82)'], [0.38, 'rgba(255,194,118,0.34)'], [0.72, 'rgba(255,184,102,0.09)'], [1, 'rgba(255,180,90,0)']]),
     opacity: 0, blending: THREE.AdditiveBlending
   }) : null;
   const poolGeo = lit ? kit.keep(new THREE.PlaneGeometry(W + POOL_SPILL, D + POOL_SPILL)) : null;
@@ -85,7 +85,7 @@ export default function build({ THREE, kit, C, model, look }) {
       let moving = false;
       const led = light ? 0.35 + 0.65 * light : 0;
       if (!near(ledMat.opacity, led)) { ledMat.opacity += (led - ledMat.opacity) * k; moving = true; }
-      const glow = light ? 0.25 + 0.45 * light : 0;
+      const glow = light ? POOL_FULL * (0.35 + 0.65 * light) : 0;
       if (poolM && !near(poolM.opacity, glow)) { poolM.opacity += (glow - poolM.opacity) * k; moving = true; }
       pools.forEach(p => { p.visible = poolM.opacity > 0.002; });
       spots.forEach(l => { l.intensity = SPOT.power * (poolM.opacity / POOL_FULL); });

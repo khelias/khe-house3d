@@ -16,7 +16,8 @@ const EAVES = 1.8, RIDGE = 2.4, BAR = 0.05, SILL = [0.15, 0.08]; // the greenhou
 const TUB = { h: 1.05, flare: 0.94, wall: 0.06, floor: 0.12, water: 0.87, hoops: [0.22, 0.85], pipe: 0.06, chimney: 1.0, step: [0.7, 0.42, 0.4] };
 // the octagonal tub: rim over the deck, bottom under the ground, the water under the rim; the deck
 // and the walks (the house deck's height) it sits in, the screens and the stove beside them
-const OCT = { rim: 0.89, bottom: -0.25, water: 0.16, wall: 0.06, lip: [0.03, 0.025] };
+const OCT = { rim: 0.89, bottom: -0.25, water: 0.16, wall: 0.06, lip: [0.035, 0.03], bench: 0.34, benchDrop: 0.44, floorDrop: 0.82 };
+const PANEL_SNOW = { t: 0.045, inset: 0.03 };
 const DECK = { top: 0.295, walk: 0.12, step: 0.3, nudge: 0.0005 };
 const SCREEN = { h: 2.0, post: 0.09, inset: 0.045, every: 1.2, board: [0.095, 0.02], pitch: 0.06, rail: [0.1, 0.06], panel: 1.5, joint: 0.1 };
 const STOVE = { size: [0.4, 0.68, 0.665], out: 0.6, pad: [0.6, 1.15, 0.03], pipe: 0.075, top: 3.3, cap: 0.1, flue: 0.12, pipes: [[0.12, 0.45], [-0.12, 0.6]], pipeR: 0.025 };
@@ -35,7 +36,7 @@ const FEST_LIGHT = { color: '#ffc27a', power: 7, reach: 7, every: 5, most: 4, un
 // the logs stacked to LOGS.top
 const STORE = { post: 0.07, front: 1.75, back: 1.95, inset: 0.05, sill: 0.15, sillT: 0.05, roofT: 0.04, over: [0.25, 0.1] };
 const LOGS = { r: 0.065, top: 1.45, led: [0.05, 0.03] };
-const WARM = '#ffcf8a', GLOW = 2.2, HALO = 0.5, HALO_OPACITY = 0.7, POOL_OPACITY = 0.7;
+const WARM = '#ffcf8a', GLOW = 2.2, HALO = 0.45, HALO_OPACITY = 0.48, POOL_OPACITY = 0.38;
 const CHARGER = { post: 1.2, w: 0.3, h: 0.45, d: 0.15 };
 const BATTERY = [0.6, 1.0, 0.3];
 const SIMPLE_FILL = 0.08, SIMPLE_LINE = 0.55;
@@ -124,6 +125,15 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
   // the festoons' posts on the plan: a screen post within JOINT of one is that post, drawn once
   const fposts = items.filter(it => it.kind === 'festoon').flatMap(it => (it.posts || []).map(([dx, dz, h]) => ({ it, dx, dz, h, at: turned(it, dx, dz), used: false })));
 
+  // snow blankets over the PV panels, toggled with the winter layer
+  const pvSnow = lit ? new THREE.Group() : null;
+  if (pvSnow) {
+    pvSnow.userData.part = 'pv-snow';
+    pvSnow.visible = false;
+    lift.add(pvSnow);
+  }
+  const pvSnowMat = lit ? kit.surface('snow', { transparent: true, opacity: 1 }) : null;
+
   function pv(it) {
     const top = roof.top(it.roof);
     // the card's model is not validated: an item off a hip or gable roof's faces is left out
@@ -140,6 +150,8 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
     const geoL = box(PANEL[0], PANEL_T, PANEL[1]), geoP = box(PANEL[1], PANEL_T, PANEL[0]);
     // the steel frame is a slightly wider, thinner box under the glass, so a rim of it shows
     const rimL = box(PANEL[0] + PANEL_RIM, PANEL_T - 0.012, PANEL[1] + PANEL_RIM), rimP = box(PANEL[1] + PANEL_RIM, PANEL_T - 0.012, PANEL[0] + PANEL_RIM);
+    const snowL = lit ? box(PANEL[0] - PANEL_SNOW.inset, PANEL_SNOW.t, PANEL[1] - PANEL_SNOW.inset) : null;
+    const snowP = lit ? box(PANEL[1] - PANEL_SNOW.inset, PANEL_SNOW.t, PANEL[0] - PANEL_SNOW.inset) : null;
     const n = [-Math.sin(tx), Math.cos(tx) * Math.cos(tz), -Math.sin(tz)];
     panelGrid(w / su, d / sv, it.panels).forEach(p => {
       // the grid's frame turned by rot onto the plan, the long side along u
@@ -149,8 +161,19 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
       const m = add(lift, alongX ? geoL : geoP, 'blackGlass', it.id, true);
       m.userData.panel = true;
       add(m, alongX ? rimL : rimP, 'steel', it.id, true).position.y = -0.004;
-      m.position.set(x + n[0] * (PANEL_T / 2), top(x, z) + PANEL_LIFT + n[1] * (PANEL_T / 2), z + n[2] * (PANEL_T / 2));
+      const px = x + n[0] * (PANEL_T / 2), py = top(x, z) + PANEL_LIFT + n[1] * (PANEL_T / 2), pz = z + n[2] * (PANEL_T / 2);
+      m.position.set(px, py, pz);
       m.rotation.set(-tz, 0, tx);
+      if (pvSnow) {
+        const liftS = PANEL_T / 2 + PANEL_SNOW.t / 2 - 0.002;
+        const sm = new THREE.Mesh(alongX ? snowL : snowP, pvSnowMat);
+        sm.position.set(px + n[0] * liftS, py + n[1] * liftS, pz + n[2] * liftS);
+        sm.rotation.set(-tz, 0, tx);
+        sm.castShadow = false;
+        sm.receiveShadow = true;
+        sm.userData = { part: 'pv-snow', lifted: true };
+        pvSnow.add(sm);
+      }
     });
   }
 
@@ -222,30 +245,93 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
   }
   const OPPOSITE = { n: 's', s: 'n', e: 'w', w: 'e' };
 
+  // vertical outer cladding around a polygon ring [[x, z], ...] from y0 to y1, with metre UVs
+  // running along the perimeter (u) and height (v) so vertical staves wrap cleanly round every face
+  function ringWall(pts, y0, y1) {
+    const pos = [], uv = [], idx = [];
+    let perim = 0;
+    pts.forEach(([ax, az], i) => {
+      const [bx, bz] = pts[(i + 1) % pts.length], len = Math.hypot(bx - ax, bz - az), k = pos.length / 3;
+      pos.push(ax, y0, az, ax, y1, az, bx, y1, bz, bx, y0, bz);
+      uv.push(perim, y0, perim, y1, perim + len, y1, perim + len, y0);
+      idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+      perim += len;
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return kit.keep(geo);
+  }
+
   function octagonTub(g, it) {
     const [w, d] = it.size || SIZE.tub, id = it.id, deck = it.deck;
     const [ox, oz] = deck && Array.isArray(deck.offset) ? deck.offset : [0, 0], rimY = OCT.rim, y0 = deck ? OCT.bottom : 0;
     const outer = octagon(w, d), inner = octagon(w - 2 * OCT.wall, d - 2 * OCT.wall);
-    add(g, slab(outer, [inner], y0, rimY), 'anthracite', id);
-    add(g, slab(octagon(w + 2 * OCT.lip[0], d + 2 * OCT.lip[0]), [inner], rimY, rimY + OCT.lip[1]), 'handle', id);
-    const water = add(g, kit.keep(kit.flatShape(inner)), 'water', id);
-    water.position.y = rimY - OCT.water;
+    if (lit) {
+      // outer dark stained wood vertical staves + vertical corner trims
+      const woodShell = add(g, ringWall(outer, y0, rimY), 'tubWood', id);
+      woodShell.material.side = THREE.DoubleSide;
+      const trimY0 = deck ? DECK.top : 0, trimH = rimY - trimY0;
+      outer.forEach(([cx, cz]) => {
+        const c = add(g, box(0.032, trimH, 0.032), 'handle', id);
+        c.position.set(cx, trimY0 + trimH / 2, cz);
+      });
+      // dark glossy fibreglass interior shell, submerged octagonal bench and floor
+      const mid = octagon(w - OCT.wall, d - OCT.wall);
+      add(g, slab(mid, [inner], y0, rimY), 'tubLiner', id);
+      const seatInner = octagon(Math.max(0.4, w - 2 * (OCT.wall + OCT.bench)), Math.max(0.4, d - 2 * (OCT.wall + OCT.bench)));
+      const benchY = rimY - OCT.benchDrop, floorY = rimY - OCT.floorDrop;
+      add(g, slab(inner, [seatInner], floorY, benchY), 'tubLiner', id);
+      add(g, slab(inner, [], floorY - 0.04, floorY), 'tubLiner', id);
+      // wide sculpted glossy dark fibreglass rim lip
+      add(g, slab(octagon(w + 2 * OCT.lip[0], d + 2 * OCT.lip[0]), [inner], rimY, rimY + OCT.lip[1]), 'tubLiner', id);
+      // rippled semi-transparent water so the dark interior bench softly reads underneath
+      const waterGeo = kit.keep(kit.flatShape(inner));
+      const wp = waterGeo.attributes.position, wuv = waterGeo.attributes.uv;
+      for (let i = 0; i < wuv.count; i++) wuv.setXY(i, wp.getX(i), wp.getZ(i));
+      const waterMat = look.material('water', {
+        color: new THREE.Color('#1d4b58'),
+        roughness: 0.07,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.72,
+        normalMap: kit.waterNormal(),
+        normalScale: new THREE.Vector2(0.22, 0.22)
+      });
+      const water = add(g, new THREE.Mesh(waterGeo, waterMat), 'water', id);
+      water.position.y = rimY - OCT.water;
+      water.castShadow = false;
+    } else {
+      add(g, slab(outer, [inner], y0, rimY), 'anthracite', id);
+      add(g, slab(octagon(w + 2 * OCT.lip[0], d + 2 * OCT.lip[0]), [inner], rimY, rimY + OCT.lip[1]), 'handle', id);
+      const water = add(g, kit.keep(kit.flatShape(inner)), 'water', id);
+      water.position.y = rimY - OCT.water;
+    }
     if (lit) blueTub(g, w, d, rimY);
     if (!deck) return;
     const num2 = v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
     if (!num2(deck.size) || !num2(deck.offset)) return; // the card's model is not validated
     const [dw, dd] = deck.size, rectD = [ox - dw / 2, oz - dd / 2, ox + dw / 2, oz + dd / 2];
-    add(g, slab(rect(...rectD), [outer], 0, DECK.top), 'deck', id).userData.part = 'deck';
-    // each walk a slab at the house deck's height, a step up to the deck where one meets it; the
-    // later of two overlapping walks stands a hair higher, so their tops do not fight
+    // shift deck & walk UVs by item world pos when unrotated so board seams align seamlessly with house decks
+    const worldUv = geo => {
+      if ((it.rot || 0) === 0 && geo.attributes.uv) {
+        const uv = geo.attributes.uv, [px, pz] = it.pos;
+        for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) + px, uv.getY(k) + pz);
+      }
+      return geo;
+    };
+    add(g, worldUv(slab(rect(...rectD), [outer], 0, DECK.top)), 'deck', id).userData.part = 'deck';
+    // each walk a slab at the house deck's height (extruded for metre-scale deck board UVs), a step
+    // up to the deck where one meets it; the later of two overlapping walks stands a hair higher
     (it.walks || []).forEach(([x0, z0, x1, z1], i) => {
       const top = DECK.walk + i * DECK.nudge;
-      const walk = add(g, box(x1 - x0, top, z1 - z0), 'deck', id);
-      walk.position.set((x0 + x1) / 2, top / 2, (z0 + z1) / 2);
+      const walk = add(g, worldUv(slab(rect(x0, z0, x1, z1), [], 0, top)), 'deck', id);
       walk.userData.part = 'walk';
       const [dx0, dz0, dx1, dz1] = rectD, near = (a, b) => Math.abs(a - b) < 0.01;
       const lapX = Math.min(x1, dx1) - Math.max(x0, dx0), lapZ = Math.min(z1, dz1) - Math.max(z0, dz0), sh = (DECK.top + DECK.walk) / 2;
-      const step = (cx, cz, sx, sz) => add(g, box(sx, sh, sz), 'deck', id).position.set(cx, sh / 2, cz);
+      const step = (cx, cz, sx, sz) => add(g, worldUv(slab(rect(cx - sx / 2, cz - sz / 2, cx + sx / 2, cz + sz / 2), [], 0, sh)), 'deck', id);
       if (lapZ > 0 && near(x1, dx0)) step(x1 - DECK.step / 2, (Math.max(z0, dz0) + Math.min(z1, dz1)) / 2, DECK.step, lapZ);
       if (lapZ > 0 && near(x0, dx1)) step(x0 + DECK.step / 2, (Math.max(z0, dz0) + Math.min(z1, dz1)) / 2, DECK.step, lapZ);
       if (lapX > 0 && near(z1, dz0)) step((Math.max(x0, dx0) + Math.min(x1, dx1)) / 2, z1 - DECK.step / 2, lapX, DECK.step);
@@ -568,6 +654,10 @@ export default function build({ THREE, kit, C, model, look, state, roof, layer, 
     (indoor.has(it.id) ? B.of(storeys.ground) : group).add(g);
   });
   glows.forEach(o => { o.visible = false; });
+  if (pvSnow) {
+    const wApi = layer('winter') && layer('winter').api;
+    if (wApi && wApi.watch) wApi.watch(v => { pvSnow.visible = v; });
+  }
 
   B.separate();
   return {

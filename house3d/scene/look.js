@@ -39,7 +39,7 @@
 //                       budget goes in build order, the pergola's lights before the future layer's
 //   dispose()? }
 // The studio stage is Päris's in every lit style: mount() asks for 'real' there.
-const MAPS = { lawn: 'lawn', road: 'asphalt', paving: 'pavers' };
+const MAPS = { lawn: 'lawn', road: 'asphalt', paving: 'pavers', deck: 'deckBoards', tubWood: 'tubStaves' };
 
 const REAL_LIGHTS = 8;
 

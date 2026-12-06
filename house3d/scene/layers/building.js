@@ -767,6 +767,47 @@ export default function build({ THREE, kit, C, model, roof, ceiling, state, look
     const faces = roof.faces(id);
     if (faces) wingRoof(id, faces, r.thick, r.kind !== 'flat');
     else shedRoof(id, r.outline, roof.fns[id], r.thick);
+    if (lit && Array.isArray(r.snow_guards) && r.snow_guards.length) {
+      const top = roof.top(id), guardM = mR.frame;
+      const tubeGeo = kit.keep(new THREE.CylinderGeometry(0.016, 0.016, 1, 8));
+      const postGeo = kit.keep(new THREE.BoxGeometry(0.032, 0.175, 0.045));
+      r.snow_guards.forEach(sg => {
+        if (!sg || !Array.isArray(sg.a) || !Array.isArray(sg.b) || sg.a.length !== 2 || sg.b.length !== 2) return;
+        const [ax, az] = sg.a, [bx, bz] = sg.b;
+        if (![ax, az, bx, bz].every(Number.isFinite)) return;
+        const len = Math.hypot(bx - ax, bz - az);
+        if (!(len >= 0.1)) return;
+        const ya = top(ax, az), yb = top(bx, bz);
+        const dir = new THREE.Vector3(bx - ax, yb - ya, bz - az), fullLen = dir.length();
+        const mid = new THREE.Vector3((ax + bx) / 2, (ya + yb) / 2, (az + bz) / 2);
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+        // two horizontal snow-guard rails above the roof surface
+        [0.075, 0.155].forEach(h => {
+          const m = new THREE.Mesh(tubeGeo, guardM);
+          m.position.set(mid.x, mid.y + h, mid.z);
+          m.quaternion.copy(q);
+          m.scale.set(1, fullLen, 1);
+          m.castShadow = m.receiveShadow = true;
+          m.userData.part = 'snow-guard';
+          m.userData.roof = id;
+          lift.add(m);
+        });
+        // vertical brackets spaced ~1 m along the rail, inset clamped for short rails
+        const n = Math.max(2, Math.round(len / 1.0) + 1), yaw = Math.atan2(bx - ax, bz - az);
+        const pad = Math.min(0.12 / len, 0.25);
+        for (let i = 0; i < n; i++) {
+          const t = pad + (i / (n - 1)) * (1 - 2 * pad);
+          const px = ax + (bx - ax) * t, pz = az + (bz - az) * t, py = top(px, pz);
+          const b = new THREE.Mesh(postGeo, guardM);
+          b.position.set(px, py + 0.088, pz);
+          b.rotation.y = yaw;
+          b.castShadow = b.receiveShadow = true;
+          b.userData.part = 'snow-guard';
+          b.userData.roof = id;
+          lift.add(b);
+        }
+      });
+    }
   }
   (model.roof_steps || []).forEach(s => {
     const low = model.roofs[s.bot];

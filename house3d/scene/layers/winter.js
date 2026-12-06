@@ -403,6 +403,7 @@ export default function build({ THREE, kit, model, options, look, state, roof, f
   }
 
   let on = true, glow = 0, shown = -1;
+  const watchers = [];
   // the lights as they are at glow g: by day small dim points, no halo and no wash
   const light = g => {
     const level = LED_DAY_LEVEL + (1 - LED_DAY_LEVEL) * g;
@@ -419,6 +420,7 @@ export default function build({ THREE, kit, model, options, look, state, roof, f
     lift,
     lifts: B.lifts,
     toggle: true,
+    api: { watch(fn) { watchers.push(fn); fn(on); } },
     // mount() calls it with the starting state before the first frame
     setOn(v) {
       on = !!v;
@@ -426,6 +428,7 @@ export default function build({ THREE, kit, model, options, look, state, roof, f
       if (look.bare && treesApi.bare) treesApi.bare(on);
       if (look.winter) look.winter(on);
       if (ground.snow) ground.snow(on ? 1 : 0);
+      watchers.forEach(fn => fn(on));
     },
     update(dt, k) {
       let moving = false;

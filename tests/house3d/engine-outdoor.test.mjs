@@ -511,6 +511,10 @@ for (const style of ['simple', 'real']) {
         assert.equal(o.castShadow, false);
       } else if (mt.userData.role === 'glass') {
         assert.equal(o.castShadow, false, 'glass casts nothing');
+      } else if (o.userData.part === 'pv-snow') {
+        assert.ok(mt.transparent && mt.opacity === 1, 'pv snow fades with the roof');
+        assert.equal(o.castShadow, false, 'snow casts nothing');
+        assert.equal(o.receiveShadow, true, 'snow receives shadows');
       } else if (o.userData.lifted) {
         assert.ok(mt.transparent && mt.opacity === 1, `${what} lifted, transparent at opacity 1 so it fades with the roof`);
         assert.equal(o.castShadow, true);
@@ -891,4 +895,59 @@ test('woodstore: builds in every style, the logs in two InstancedMeshes, a tap g
     }
     assert.equal(L.hit(downAt(...at)).feature, 'woodstore', style);
   }
+});
+
+test('real style: decks carry the deckBoards texture on world (x, z), without 40 cm wireframe lines', () => {
+  const { ctx, byId } = buildAll({ ...options, style: 'real' });
+  const decks = byId.site.group.children.filter(o => o.isMesh && o.material.userData.role === 'deck');
+  assert.equal(decks.length, model.site.decks.length);
+  decks.forEach(m => {
+    assert.equal(m.material.map, ctx.kit.deckBoards());
+    const pos = m.geometry.attributes.position, uv = m.geometry.attributes.uv, nor = m.geometry.attributes.normal;
+    const top = Math.max(...Array.from({ length: pos.count }, (_, k) => pos.getY(k)));
+    let n = 0;
+    for (let k = 0; k < pos.count; k++) {
+      if (Math.abs(pos.getY(k) - top) > 1e-6 || Math.abs(nor.getY(k)) < 0.99) continue;
+      n++;
+      assert.ok(Math.abs(uv.getX(k) - pos.getX(k)) < 1e-6 && Math.abs(uv.getY(k) - pos.getZ(k)) < 1e-6);
+    }
+    assert.ok(n >= 4);
+  });
+});
+
+test('lights layer: wall lights wash their facade up and down with glowing lenses and stay hidden by day', () => {
+  const { ctx, byId } = buildAll({ ...options, style: 'real' });
+  const L = byId.lights, of = part => L.group.children.filter(o => o.userData.part === part);
+  const walls = model.site.lights.filter(l => l.kind === 'wall').length;
+  assert.equal(of('wash').length, walls * 2, 'an up and a down wash per wall light');
+  assert.equal(of('lens').length, walls * 2, 'top and bottom lenses per wall light');
+  for (let i = 0; i < 60; i++) L.update(0.05, 0.5);
+  of('wash').forEach(w => { assert.equal(w.visible, false); assert.equal(w.material.opacity, 0); });
+  ctx.state.night = 1;
+  for (let i = 0; i < 60; i++) L.update(0.05, 0.5);
+  of('wash').forEach(w => { assert.equal(w.visible, true); assert.ok(w.material.opacity > 0.5); });
+});
+
+test('winter PV snow toggles with the winter layer and sits on the panels in the lift', () => {
+  const { byId } = buildAll({ ...options, style: 'real', layers: { winter: true } });
+  const pvSnow = byId.future.lift.children.find(o => o.userData.part === 'pv-snow');
+  assert.ok(pvSnow, 'pv-snow group exists in future lift');
+  const pv = model.future.items.find(it => it.kind === 'pv');
+  assert.equal(pvSnow.children.length, pv.panels, 'one snow cushion per panel');
+  byId.winter.setOn(false);
+  assert.equal(pvSnow.visible, false, 'hidden outside winter');
+  byId.winter.setOn(true);
+  assert.equal(pvSnow.visible, true, 'shown in winter');
+});
+
+test('octagon tub: dark wood staves outside, glossy dark liner with bench inside, rippled water', () => {
+  const { ctx, L } = withTub();
+  const tubMeshes = meshesOf(L, 'tub');
+  const wood = tubMeshes.find(m => m.material.userData.role === 'tubWood');
+  const liners = tubMeshes.filter(m => m.material.userData.role === 'tubLiner');
+  const water = tubMeshes.find(m => m.material.userData.role === 'water');
+  assert.ok(wood && wood.material.map === ctx.kit.tubStaves(), 'outer staves carry tubStaves map');
+  assert.ok(liners.length >= 4, 'inner wall, submerged bench, floor and rim in tubLiner');
+  assert.ok(liners.every(m => m.material.roughness < 0.25), 'glossy dark interior');
+  assert.ok(water && water.material.normalMap === ctx.kit.waterNormal() && water.material.transparent, 'rippled semi-transparent water');
 });

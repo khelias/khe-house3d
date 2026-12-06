@@ -1329,3 +1329,45 @@ class BuildAndScan(unittest.TestCase):
             self.assertNotIn(str(allowed), r.stdout)
             r = run("--scan", "--allow-device-name", "light.nowhere", allowed, FIXTURE, tmp)
             self.assertIn("no device light.nowhere", r.stderr)
+
+
+class SnowGuards(unittest.TestCase):
+    def test_valid_snow_guards_on_shed_and_wing_roofs(self):
+        L = layers()
+        r = next(iter(_geo(L)["roofs"].values()))
+        xs = [p[0] for p in r["outline"]]
+        zs = [p[1] for p in r["outline"]]
+        r["snow_guards"] = [{"a": [max(xs) - 0.25, min(zs) + 0.1], "b": [max(xs) - 0.25, max(zs) - 0.1]}]
+        self.assertEqual(hm.validate(L), [])
+
+        T = twostorey()
+        main = _geo(T)["roofs"]["main"]
+        q = main["rects"][0]
+        main["snow_guards"] = [{"a": [q[0] + 0.5, q[1] + 0.2], "b": [q[2] - 0.5, q[1] + 0.2]}]
+        self.assertEqual(hm.validate(T), [])
+
+    def test_invalid_snow_guards_are_refused(self):
+        for bad_val, msg in [
+            ("nope", "must be a list"),
+            ([{"a": [1, 1]}], "needs a and b"),
+            ([{"a": [1, 1], "b": [2, 1], "extra": 1}], "unknown keys"),
+            ([{"a": [1, 1], "b": [1.02, 1]}], "too short"),
+            ([{"a": [999, 999], "b": [999, 1005]}], "segment must lie on roof"),
+        ]:
+            with self.subTest(msg):
+                L = layers()
+                r = next(iter(_geo(L)["roofs"].values()))
+                r["snow_guards"] = bad_val
+                probs = hm.validate(L)
+                self.assertTrue(any(msg in p for p in probs), probs)
+
+        # flat roofs and ridge-crossing segments on a wing roof are refused
+        T = twostorey()
+        _geo(T)["roofs"]["porch"]["snow_guards"] = [{"a": [13.2, 1.5], "b": [13.2, 4.0]}]
+        self.assertTrue(any("flat roof takes no snow_guards" in p for p in hm.validate(T)))
+
+        T2 = twostorey()
+        g = _geo(T2)["roofs"]["garage"]
+        q = g["rects"][0]
+        g["snow_guards"] = [{"a": [q[0] + 0.3, q[1] + 0.5], "b": [q[2] - 0.3, q[1] + 0.5]}]
+        self.assertTrue(any("one slope face" in p for p in hm.validate(T2)))

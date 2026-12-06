@@ -69,14 +69,16 @@ export default function build({ THREE, kit, C, model, look }) {
     }
   }
   (site.decks || []).forEach(v => {
-    shade(slab(v, deckM, deckE, [0, DECK_TOP]), false);
-    const pts = [];
-    if (isOutline(v)) outlinePlanks(v, pts);
-    else {
-      const [x0, z0, x1, z1] = v;
-      for (let z = z0 + 0.4; z < z1; z += 0.4) pts.push(new THREE.Vector3(x0, 0.125, z), new THREE.Vector3(x1, 0.125, z));
+    shade(slab(paved(v), deckM, deckE, [0, DECK_TOP]), false);
+    if (!lit) {
+      const pts = [];
+      if (isOutline(v)) outlinePlanks(v, pts);
+      else {
+        const [x0, z0, x1, z1] = v;
+        for (let z = z0 + 0.4; z < z1; z += 0.4) pts.push(new THREE.Vector3(x0, 0.125, z), new THREE.Vector3(x1, 0.125, z));
+      }
+      group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), plankM));
     }
-    group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), plankM));
   });
   (site.paving || []).forEach(v => shade(slab(paved(v), pathM, pathE, [0, PAVING_TOP]), false));
   if (site.porch) shade(slab(paved(site.porch), pathM, pathE, [0, 0.03]), false);
