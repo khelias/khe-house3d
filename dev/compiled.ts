@@ -14,7 +14,7 @@ import twostorey from '../tests/house3d/fixture-twostorey.md?raw';
 const FIXTURES: Record<string, string> = { 'fixture-demo': demo, 'fixture-model': model, 'fixture-twostorey': twostorey, 'fixture-storeys': storeys };
 const el = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
-const renderer = new WebGPURenderer({ antialias: true });
+const renderer = new WebGPURenderer({ antialias: true, forceWebGL: !("gpu" in navigator) });
 await renderer.init();
 el('renderer').textContent = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
