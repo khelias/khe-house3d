@@ -36,7 +36,10 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '26'
-          package-manager-cache: false
+          package-manager-cache: true
+
+      - name: Install npm dependencies
+        run: npm ci
 
       - name: Check
-        run: RUFF=ruff bash scripts/check.sh
+        run: V2_CHECK=1 RUFF=ruff bash scripts/check.sh
