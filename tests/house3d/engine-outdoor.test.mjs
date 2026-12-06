@@ -477,8 +477,10 @@ test('panelGrid: the orientation that holds more, rows centred, never more than 
   assert.ok(Math.abs(Math.min(...u) + Math.max(...u)) < 1e-9, 'centred');
 });
 
+const GLOW_PARTS = ['bulbs', 'fixture', 'halo', 'pool'];
+const VIOLET = new THREE.Color('#b37bff').getHexString();
 for (const style of ['simple', 'real']) {
-  test(`future layer (${style}): the panels lie on the roof inside their rectangle, every item see-through and casting nothing`, () => {
+  test(`future layer (${style}): the panels lie on the roof inside their rectangle, ${style === 'real' ? 'every item in real materials with shadows' : 'every item an outlined see-through box'}`, () => {
     const { byId, ctx } = buildAll({ ...options, style });
     const L = byId.future;
     assert.ok(L && L.toggle);
@@ -500,14 +502,144 @@ for (const style of ['simple', 'real']) {
     });
     let meshes = 0;
     [L.group, L.lift].forEach(root => root.traverse(o => {
-      if (!o.isMesh) return;
+      if (!o.isMesh || GLOW_PARTS.includes(o.userData.part)) return;
       meshes++;
-      assert.ok(o.material.transparent && o.material.opacity < 1, `${o.geometry.type} see-through`);
-      assert.equal(o.castShadow, false, `${o.geometry.type} casts nothing`);
+      const mt = o.material, what = `${o.geometry.type} ${mt.color && mt.color.getHexString()}`;
+      assert.notEqual(mt.color && mt.color.getHexString(), VIOLET, 'no violet');
+      if (style === 'simple') {
+        assert.ok(mt.transparent && mt.opacity < 1, `${what} see-through`);
+        assert.equal(o.castShadow, false);
+      } else if (mt.userData.role === 'glass') {
+        assert.equal(o.castShadow, false, 'glass casts nothing');
+      } else if (o.userData.lifted) {
+        assert.ok(mt.transparent && mt.opacity === 1, `${what} lifted, transparent at opacity 1 so it fades with the roof`);
+        assert.equal(o.castShadow, true);
+      } else {
+        assert.ok(!mt.transparent && mt.opacity === 1, `${what} opaque`);
+        assert.equal(o.castShadow, true, `${what} casts`);
+        assert.equal(o.receiveShadow, true, `${what} takes shadows`);
+      }
     }));
     assert.ok(meshes > pv.panels + 4, 'every kind drew something');
   });
 }
+
+// the fixture's tub as an octagon on a deck with screens, a stove and walks, and a festoon whose
+// posts two of the screen's posts stand on (made-up numbers, in the item's frame)
+function withTub(rot = 0) {
+  const m = structuredClone(model), tub = m.future.items.find(it => it.id === 'tub');
+  Object.assign(tub, {
+    rot, size: [1.8, 2.4], shape: 'octagon', deck: { size: [3.6, 3.6], offset: [-0.45, -0.05] }, screens: ['n', 'e'], stove: 'n',
+    walks: [[-6, 0.2, -2.2, 1.2], [-3, 0.95, -2.2, 1.9]], walk_leds: [0]
+  });
+  m.future.items.push({
+    id: 'festoon', kind: 'festoon', name: 'Garland', pos: tub.pos, rot, path: [[-6, 2.7, 2], [-3, 2.7, 0.5], [1.2, 2.75, -1.8]],
+    posts: [[1.305, -1.805, 2.8], [1.305, 0.595, 2.8], [-6, 2, 2.8]], facts: []
+  });
+  const { ctx } = makeCtx({ ...options, style: 'real' }, m);
+  const L = buildLayer(BUILDERS[LAYERS.indexOf('future')], 'future', ctx);
+  L.group.updateMatrixWorld(true);
+  return { m, ctx, L, tub, at: (dx, dz) => { const a = rot * Math.PI / 180; return [tub.pos[0] + dx * Math.cos(a) - dz * Math.sin(a), tub.pos[1] + dx * Math.sin(a) + dz * Math.cos(a)]; } };
+}
+const meshesOf = (L, id) => { const out = []; L.group.traverse(o => { if (o.isMesh && o.userData.feature === id) out.push(o); }); return out; };
+
+test('future layer: a tub with a deck takes taps on the deck, a walk and the stove; the chimney tops at 3.3 m', () => {
+  const { L, at } = withTub();
+  for (const [what, [dx, dz]] of [['deck', [-1.7, 0]], ['walk', [-4, 0.7]], ['stove', [0, -2.8]]]) {
+    assert.equal(L.hit(downAt(...at(dx, dz))).feature, 'tub', what);
+  }
+  let top = 0;
+  meshesOf(L, 'tub').forEach(o => { top = Math.max(top, new THREE.Box3().setFromObject(o).max.y); });
+  assert.ok(Math.abs(top - 3.3) < 1e-6, `chimney top ${top}`);
+});
+
+test('future layer: the screens are one InstancedMesh of boards per run, inside it, clear of the stove panel', () => {
+  const { L, tub, at } = withTub();
+  const runs = [];
+  L.group.traverse(o => { if (o.isInstancedMesh && o.userData.part === 'boards') runs.push(o); });
+  assert.equal(runs.length, 2);
+  const [lo, hi] = [-0.45 - 1.8 + 0.045, -0.45 + 1.8 - 0.045], m4 = new THREE.Matrix4(), p = new THREE.Vector3();
+  const north = runs.find(r => { r.getMatrixAt(0, m4); return Math.abs(p.setFromMatrixPosition(m4).z - (-0.05 - 1.8 + 0.045)) < 1e-6 && Math.abs(p.x - lo) < 1e-6; });
+  assert.ok(north, 'the north run starts at its first post');
+  const total = Math.floor((hi - lo) / 0.06 + 1e-9) + 1, gap = Math.floor((0.75 + 1.8 - 0.045 + 0.45) / 0.06) - Math.ceil((-0.75 + 1.8 - 0.045 + 0.45) / 0.06) + 1;
+  assert.equal(north.count, total - gap, 'the boards beside the stove panel');
+  runs.forEach(r => {
+    for (const i of [0, r.count - 1]) {
+      r.getMatrixAt(i, m4);
+      p.setFromMatrixPosition(m4);
+      const [x, z] = at(p.x, p.z);
+      assert.ok(x > tub.pos[0] - 2.25 - 1e-6 && x < tub.pos[0] + 1.35 + 1e-6 && z > tub.pos[1] - 1.85 - 1e-6 && z < tub.pos[1] + 1.75 + 1e-6, 'inside the deck');
+    }
+  });
+});
+
+test('future layer: a festoon post under a screen post is drawn once, as tall as the festoon wants', () => {
+  const { L, at } = withTub();
+  const seen = new Map();
+  L.group.traverse(o => {
+    if (o.userData.part !== 'post') return;
+    const w = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld), key = `${w.x.toFixed(2)},${w.z.toFixed(2)}`;
+    seen.set(key, [...(seen.get(key) || []), o.geometry.parameters.height]);
+  });
+  seen.forEach((hs, key) => assert.equal(hs.length, 1, `${key} drawn once`));
+  const shared = at(1.305, -1.805).map(v => v.toFixed(2)).join(',');
+  assert.deepEqual(seen.get(shared), [2.8]);
+  assert.deepEqual(seen.get(at(-6, 2).map(v => v.toFixed(2)).join(',')), [2.8], 'a festoon post of its own');
+});
+
+test('future layer: the festoon\'s bulbs and the walk\'s LED strip glow at night, not by day; a tap on its post gives it', () => {
+  const { L, ctx, at } = withTub();
+  const bulbs = [];
+  L.group.traverse(o => { if (o.userData.part === 'bulbs') bulbs.push(o); });
+  assert.equal(bulbs.length, 1);
+  const leds = partsOf(L, 'fixture');
+  assert.equal(leds.length, 2, 'both long edges of the lit walk');
+  assert.equal(bulbs[0].visible, false);
+  assert.equal(bulbs[0].material.emissiveIntensity, 0);
+  ctx.state.night = 1;
+  while (L.update(0.05, 0.5));
+  assert.equal(bulbs[0].visible, true);
+  assert.ok(bulbs[0].material.emissiveIntensity > 1);
+  assert.ok(partsOf(L, 'halo').length >= 10 && partsOf(L, 'pool').length === 2);
+  [...partsOf(L, 'halo'), ...partsOf(L, 'pool'), ...leds, bulbs[0]].forEach(o => assert.equal(o.castShadow, false));
+  ctx.state.night = 0;
+  while (L.update(0.05, 0.5));
+  assert.equal(bulbs[0].visible, false);
+  assert.equal(L.hit(downAt(...at(-6, 2))).feature, 'festoon');
+});
+
+test('future layer: a deck turned by rot 90 stands where the validator\'s corners put it', () => {
+  const { L, tub, at } = withTub(90);
+  let deck;
+  L.group.traverse(o => { if (o.userData.part === 'deck') deck = o; });
+  const box = new THREE.Box3().setFromObject(deck), corners = [[-2.25, -1.85], [1.35, -1.85], [1.35, 1.75], [-2.25, 1.75]].map(([x, z]) => at(x, z));
+  const xs = corners.map(c => c[0]), zs = corners.map(c => c[1]);
+  assert.ok(Math.abs(box.min.x - Math.min(...xs)) < 1e-6 && Math.abs(box.max.x - Math.max(...xs)) < 1e-6);
+  assert.ok(Math.abs(box.min.z - Math.min(...zs)) < 1e-6 && Math.abs(box.max.z - Math.max(...zs)) < 1e-6);
+  assert.ok(tub.rot === 90);
+});
+
+test('pergola: a warm pool lies on the terrace under each module while the LED is on, none by day, and nothing glows above', () => {
+  const { byId } = buildAll({ ...options, style: 'real' });
+  const L = byId.pergola, led = { id: 'led', pos: [0, 0, 0], icon: 'light', role: 'pergola-light' };
+  const pools = partsOf(L, 'pool'), p = model.site.pergola, n = p.modules || 1;
+  assert.equal(pools.length, n);
+  assert.ok(pools.every(o => o.castShadow === false && o.receiveShadow === false));
+  assert.equal(pools[0].material.opacity, 0);
+  L.markers([{ ...led, state: 'on' }]);
+  while (L.update(0.05, 0.5));
+  assert.ok(pools[0].material.opacity > 0.2);
+  pools.forEach((o, i) => {
+    assert.ok(o.position.y < 0.5, 'on the terrace');
+    assert.ok(o.position.x > p.rect[0] && o.position.x < p.rect[2] && o.position.z > p.rect[1] && o.position.z < p.rect[3], `under module ${i}`);
+  });
+  let sprites = 0;
+  L.group.traverse(o => { if (o.isSprite) sprites++; });
+  assert.equal(sprites, 0, 'no halo above the strip');
+  L.markers([{ ...led, state: 'off' }]);
+  while (L.update(0.05, 0.5));
+  assert.ok(pools[0].material.opacity < 0.002, 'faded out');
+});
 
 // the fixture with wingN a gable, ridge along x at z 13, and the pv on its +z face
 function onGable(slope, item) {

@@ -18,7 +18,13 @@ is optional; when present, validation checks its profile and that its path ends 
 the car parked straight inside its room. With site.gates, the gate the car's path
 crosses is the drive gate, and the path has to start far enough out for the car to
 clear it while it opens. The future items are optional too: things the house does not
-have yet, each placed on the plan, a pv item on a roof with its panels fitting.
+have yet, each placed on the plan, a pv item on a roof with its panels fitting. An item may carry
+its own "as_of" date, which dates its sheet. A tub may be "shape": "octagon" and carry a "deck"
+{"size": [w, d], "offset": [dx, dz]} holding it, "screens" (edges from n e s w, n being -z at rot 0),
+a "stove" edge, "walks" ([dx0, dz0, dx1, dz1] rectangles at the deck's reach) and "walk_leds"
+(indexes of walks lit by an LED strip), all in the item's own frame from pos, turned with its rot.
+A "festoon" item has a "path" of [dx, y, dz] points (y above the ground) and optional "posts"
+[dx, dz, h], also in the item's frame, and draws a wire of bulbs that glow at dusk.
 
 Roofs: geometry.roofs.<id>.kind is "shed" (the default), "hip", "gable" or "flat". A shed
 roof has an outline [[x, z], ...] and falls east or west along x from high_x, or north (-z) or
@@ -156,7 +162,12 @@ SLIDE_OFFSET = (
 )
 CAR_CLEARANCE = 0.3  # between the car and a gate leaf's sweep
 ROOF_KINDS = ("shed", "hip", "gable", "flat")
-FUTURE_KINDS = ("pv", "charger", "battery", "greenhouse", "tub")
+FUTURE_KINDS = ("pv", "charger", "battery", "greenhouse", "tub", "festoon")
+TUB_FIELDS = ("shape", "deck", "screens", "stove", "walks", "walk_leds")
+TUB_SHAPES = ("round", "octagon")
+EDGES = ("n", "e", "s", "w")  # a deck's edges as at rot 0 (n is -z); they turn with the item
+FESTOON_TOP = 6  # a festoon's highest point or post, m above the ground
+TUB_SIZE = (2, 2)  # a tub's size without one given, as the engine's
 # furniture: what the real style draws an item as; without a kind it is a plain block
 FURNITURE_KINDS = (
     "bed",
@@ -241,7 +252,7 @@ SURFACES = (
     "handle", "steel", "blackGlass", "screen", "rug", "sheer", "sofa", "anthracite", "white",
     "sanitary", "mirror", "stones", "darkOak", "mediumOak", "shell", "pot", "leaf", "bloom",
     "canvas", "artA", "artB", "artC", "artD", "brushGround", "brushA", "brushB", "brushC",
-    "brushD", "snow", "farSnow", "spruce", "baubleRed", "baubleGold", "baubleSilver", "rattan",
+    "brushD", "snow", "farSnow", "spruce", "baubleRed", "baubleGold", "baubleSilver", "rattan", "water",
 )  # fmt: skip
 CLADDING_PATTERNS = ("plain", "boards")
 BOARD_ANGLES = (0, 45, 90)
@@ -1647,13 +1658,7 @@ def _validate_future(model, roofs, bad):
     fut = model["future"]
     if not isinstance(fut, dict):
         return bad("future: not a JSON object")
-    as_of = fut.get("as_of")
-    try:
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", as_of):
-            raise ValueError
-        date.fromisoformat(as_of)
-    except (TypeError, ValueError):
-        bad(f"future: as_of {as_of!r} is not a date YYYY-MM-DD")
+    _check_date(fut.get("as_of"), "future: as_of", bad)
     items = fut.get("items")
     if not isinstance(items, list):
         return bad("future: items is not a list")
@@ -1691,8 +1696,20 @@ def _validate_future(model, roofs, bad):
             bad(f"{where}: pos is outside the lot")
         if it.get("rot", 0) not in QUARTER_TURNS:
             bad(f"{where}: rot {it.get('rot')!r} is not one of 0, 90, 180, 270")
+        if "as_of" in it:
+            _check_date(it["as_of"], f"{where}: as_of", bad)
         sized = "size" in it and _point(it["size"]) and min(it["size"]) > 0
-        if ("size" in it or kind == "pv") and not sized:
+        if kind == "festoon":
+            _validate_festoon(it, where, placed, lot, bad)
+        elif kind == "tub":
+            if "path" in it or "posts" in it:
+                bad(f"{where}: path and posts are only for a festoon")
+            _validate_tub(it, where, placed, sized, lot, bad)
+        elif any(k in it for k in (*TUB_FIELDS, "path", "posts")):
+            bad(
+                f"{where}: {', '.join(k for k in (*TUB_FIELDS, 'path', 'posts') if k in it)} not allowed on kind {kind}"
+            )
+        if ("size" in it or kind == "pv") and not sized and kind != "festoon":
             bad(f"{where}: size must be [w, d], both positive")
         facts = it.get("facts", [])
         if not (isinstance(facts, list) and len(facts) <= FUTURE_FACTS):
@@ -1738,6 +1755,132 @@ def _validate_future(model, roofs, bad):
                 f"{where}: {panels} panels do not fit in {fit[0]:g} x {fit[1]:g} m "
                 f"(at most {panel_fit(*fit)})"
             )
+
+
+def _check_date(value, what, bad):
+    try:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise ValueError
+        date.fromisoformat(value)
+    except (TypeError, ValueError):
+        bad(f"{what} {value!r} is not a date YYYY-MM-DD")
+
+
+def _turn(it, dx, dz):
+    """A point of a future item's own frame (dx, dz from pos) on the plan: the engine turns the
+    item by -rot about y, so (dx, dz) lands at pos + (dx cos - dz sin, dx sin + dz cos)."""
+    r = math.radians(it.get("rot", 0))
+    c, s = round(math.cos(r), 12), round(math.sin(r), 12)
+    return [it["pos"][0] + dx * c - dz * s, it["pos"][1] + dx * s + dz * c]
+
+
+def _rect(v):
+    """A [dx0, dz0, dx1, dz1] with x0 < x1 and z0 < z1."""
+    return (
+        isinstance(v, list)
+        and len(v) == 4
+        and all(_num(n) for n in v)
+        and v[0] < v[2]
+        and v[1] < v[3]
+    )
+
+
+def _rect_in_lot(it, r, lot):
+    corners = [_turn(it, x, z) for x in (r[0], r[2]) for z in (r[1], r[3])]
+    return all(_inside(c, lot) for c in corners)
+
+
+def _validate_tub(it, where, placed, sized, lot, bad):
+    """A tub's optional octagon shape and deck with screens, stove and walks, all in the item's frame."""
+    shape = it.get("shape", "round")
+    if shape not in TUB_SHAPES:
+        bad(f"{where}: shape {shape!r} is not one of {', '.join(TUB_SHAPES)}")
+    if shape != "octagon" and any(k in it for k in TUB_FIELDS[1:]):
+        bad(f"{where}: deck, screens, stove, walks and walk_leds need shape octagon")
+    if "deck" in it:
+        deck = it["deck"]
+        d = deck.get("size") if isinstance(deck, dict) else None
+        o = deck.get("offset") if isinstance(deck, dict) else None
+        if not (_point(d) and min(d) > 0 and _point(o)):
+            bad(
+                f"{where}: deck must be {{size: [w, d], offset: [dx, dz]}} with both sizes positive"
+            )
+        else:
+            tw, td = it["size"] if sized else TUB_SIZE
+            if not (
+                o[0] - d[0] / 2 <= -tw / 2 + 1e-9
+                and o[0] + d[0] / 2 >= tw / 2 - 1e-9
+                and o[1] - d[1] / 2 <= -td / 2 + 1e-9
+                and o[1] + d[1] / 2 >= td / 2 - 1e-9
+            ):
+                bad(f"{where}: the deck does not hold the tub")
+            elif (
+                placed
+                and lot
+                and not _rect_in_lot(
+                    it, [o[0] - d[0] / 2, o[1] - d[1] / 2, o[0] + d[0] / 2, o[1] + d[1] / 2], lot
+                )
+            ):
+                bad(f"{where}: the deck is outside the lot")
+    for key in ("screens", "stove", "walks", "walk_leds"):
+        if key in it and "deck" not in it and key != "walk_leds":
+            bad(f"{where}: {key} needs a deck")
+    screens = it.get("screens")
+    if "screens" in it and not (
+        isinstance(screens, list)
+        and all(e in EDGES for e in screens)
+        and len(set(screens)) == len(screens)
+    ):
+        bad(f"{where}: screens must be distinct edges from {', '.join(EDGES)}")
+    if "stove" in it and it["stove"] not in EDGES:
+        bad(f"{where}: stove must be one edge from {', '.join(EDGES)}")
+    walks = it.get("walks")
+    n_walks = 0
+    if "walks" in it:
+        if not (isinstance(walks, list) and all(_rect(w) for w in walks)):
+            bad(f"{where}: walks must be [dx0, dz0, dx1, dz1] rectangles with x0 < x1 and z0 < z1")
+        else:
+            n_walks = len(walks)
+            if placed and lot and not all(_rect_in_lot(it, w, lot) for w in walks):
+                bad(f"{where}: a walk is outside the lot")
+    if "walk_leds" in it:
+        leds = it["walk_leds"]
+        if not (
+            isinstance(leds, list)
+            and all(
+                isinstance(i, int) and not isinstance(i, bool) and 0 <= i < n_walks for i in leds
+            )
+            and len(set(leds)) == len(leds)
+        ):
+            bad(f"{where}: walk_leds must be distinct indexes into walks")
+
+
+def _validate_festoon(it, where, placed, lot, bad):
+    """A festoon: a wire of bulbs through path points [dx, y, dz] (y above ground) from pos, on
+    optional posts [dx, dz, h]."""
+    for k in (*TUB_FIELDS, "size"):
+        if k in it:
+            bad(f"{where}: {k} does not belong to a festoon")
+    path = it.get("path")
+    if not (isinstance(path, list) and len(path) >= 2 and all(_p3(p, 1) for p in path)):
+        return bad(
+            f"{where}: path must be two or more [dx, y, dz] points with 0 < y <= {FESTOON_TOP}"
+        )
+    if placed and lot and not all(_inside(_turn(it, p[0], p[2]), lot) for p in path):
+        bad(f"{where}: a path point is outside the lot")
+    if "posts" in it:
+        posts = it["posts"]
+        if not (isinstance(posts, list) and all(_p3(p, 2) for p in posts)):
+            bad(f"{where}: posts must be [dx, dz, h] with 0 < h <= {FESTOON_TOP}")
+        elif placed and lot and not all(_inside(_turn(it, p[0], p[1]), lot) for p in posts):
+            bad(f"{where}: a post is outside the lot")
+
+
+def _p3(p, up):
+    """[a, b, c] numbers with the one at index up in (0, FESTOON_TOP]."""
+    return (
+        isinstance(p, list) and len(p) == 3 and all(_num(n) for n in p) and 0 < p[up] <= FESTOON_TOP
+    )
 
 
 def _validate_gates(gates, bad):

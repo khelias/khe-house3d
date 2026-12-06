@@ -180,7 +180,7 @@ test('real style: lit materials and shadow flags', () => {
     const L = byId[id];
     seen[id] = new Set();
     [L.group, L.lift].filter(Boolean).forEach(root => root.traverse(o => {
-      if (!o.isMesh) return;
+      if (!o.isMesh || o.userData.part === 'pool') return; // a glow part is additive and casts nothing
       [o.material].flat().forEach(mt => {
         assert.equal(mt.type, 'MeshStandardMaterial', `${id}: a ${o.geometry.type}`);
         const name = names.get(mt.color.getHexString());

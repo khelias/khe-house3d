@@ -6,8 +6,6 @@ const COLORS = {
   glass: '#5fd8ff', floor: '#0e1a3c', warm: '#6b4a1c', hover: '#24407f', sel: '#2b5aa0', amber: '#ffc56e',
   teal: '#47d9c4', hedge: '#123b45', furniture: '#7f9bff', gridMajor: '#2a4685', gridMinor: '#172a55',
   ink: '#e4ecff', alert: '#ff8b7b',
-  // the future layer's tint in every style: a clear violet, apart from every other colour here
-  future: '#b37bff'
 };
 
 // A lit style's default surfaces, which a model's look (geometry.look) overrides by name: a
@@ -53,7 +51,7 @@ const REAL = {
   pot: '#d4cec4', leaf: '#4b7343', bloom: '#d98aa0', canvas: '#efe9de', artA: '#c4744e', artB: '#8da488', artC: '#d8b05c', artD: '#3e5a6f',
   brushGround: '#c9ced3', brushA: '#5d7086', brushB: '#8e9caa', brushC: '#e2e5e8', brushD: '#3d4b5b',
   snow: '#f1f4f7', farSnow: '#8f9db0', spruce: '#2b4a2f', baubleRed: '#a8232c', baubleGold: '#d0a038', baubleSilver: '#c4c8cd',
-  rattan: '#b89568'
+  rattan: '#b89568', water: '#4a8a8c'
 };
 // the cladding's boards (a look's cladding pattern 'boards'): about 12 cm wide, at 45 degrees
 // rising to the right, 0 horizontal or 90 upright, only their grooves drawn, on a 2 m tile of the
@@ -139,6 +137,7 @@ export function createKit(THREE, style = 'simple', look) {
     blackGlass: { roughness: 0.12 },
     screen: { roughness: 0.12 },
     steel: { roughness: 0.38, metalness: 0.65 },
+    water: { roughness: 0.06 },
     sanitary: { roughness: 0.18 },
     mirror: { roughness: 0.08, metalness: 0.2 },
     baubleRed: { roughness: 0.25, metalness: 0.35 },

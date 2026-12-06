@@ -151,9 +151,7 @@
    "m1": "LineBasicMaterial #6fe3ff 0.75 transparent=true depthWrite=true side=0",
    "m2": "MeshBasicMaterial #1b2c5e 0.3 transparent=true depthWrite=false side=2",
    "m3": "LineBasicMaterial #5d86d8 0.6 transparent=true depthWrite=true side=0",
-   "m4": "LineBasicMaterial #ffc56e 0 transparent=true depthWrite=true side=0",
-   "m5": "SpriteMaterial #ffc56e 0 transparent=true depthWrite=false side=0",
-   "m6": "SpriteMaterial #ffc56e 0 transparent=true depthWrite=false side=0"
+   "m4": "LineBasicMaterial #ffc56e 0 transparent=true depthWrite=true side=0"
   },
   "objects": [
    "Group 0",
@@ -244,7 +242,6 @@
    "Mesh 0 m2",
    "LineSegments 0 m3",
    "LineSegments 0 m4",
-   "Sprite 0 m5",
    "Mesh 0 m2",
    "LineSegments 0 m3",
    "Mesh 0 m2",
@@ -315,8 +312,7 @@
    "LineSegments 0 m3",
    "Mesh 0 m2",
    "LineSegments 0 m3",
-   "LineSegments 0 m4",
-   "Sprite 0 m6"
+   "LineSegments 0 m4"
   ]
  },
  "building": {
@@ -584,8 +580,8 @@
  },
  "future": {
   "materials": {
-   "m0": "MeshBasicMaterial #b37bff 0.08 transparent=true depthWrite=false side=2",
-   "m1": "LineBasicMaterial #b37bff 0.55 transparent=true depthWrite=true side=0"
+   "m0": "MeshBasicMaterial #5d86d8 0.08 transparent=true depthWrite=false side=2",
+   "m1": "LineBasicMaterial #5d86d8 0.55 transparent=true depthWrite=true side=0"
   },
   "objects": [
    "Group 0",
@@ -616,6 +612,46 @@
    "Mesh 5 m0",
    "LineSegments 0 m1",
    "Group 0",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
+   "Mesh 5 m0",
+   "LineSegments 0 m1",
    "Mesh 5 m0",
    "LineSegments 0 m1",
    "Mesh 5 m0",

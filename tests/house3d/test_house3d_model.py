@@ -650,6 +650,101 @@ class Mutations(unittest.TestCase):
                 self.assertTrue(any(problem in p for p in problems), f"{problem!r} not in {problems}")
 
 
+TUB_FULL = {
+    "shape": "octagon", "deck": {"size": [3.6, 3.2], "offset": [-0.4, 0]}, "screens": ["n", "e"], "stove": "n",
+    "walks": [[-6, 0, -2, 1], [-3, 0.5, -2, 1.7]], "walk_leds": [0],
+}
+FESTOON = {
+    "id": "festoon", "kind": "festoon", "name": "Garland", "pos": [20, 14], "rot": 0, "as_of": "2026-01-01",
+    "path": [[0, 2.7, 0], [3, 2.7, 1], [3, 2.8, -2]], "posts": [[0, 0, 2.8], [3, -2, 2.8]], "facts": [],
+}
+
+
+class FutureTub(unittest.TestCase):
+    def problems(self, tub=None, festoon=None, rot=None, pos=None, drop=()):
+        L = layers()
+        it = _future(L, "tub")
+        it.update(copy.deepcopy(TUB_FULL) if tub is None else tub)
+        for k in drop:
+            it.pop(k, None)
+        if rot is not None:
+            it["rot"] = rot
+        if pos is not None:
+            it["pos"] = pos
+        if festoon is not None:
+            _future(L).append({**copy.deepcopy(FESTOON), **festoon})
+        return hm.validate(L)
+
+    def test_an_octagon_tub_with_its_deck_and_a_festoon_pass(self):
+        self.assertEqual(self.problems(festoon={}), [])
+
+    def test_each_wrong_tub_field_is_refused(self):
+        for name, tub, problem in [
+            ("shape", {"shape": "square"}, "shape 'square' is not one of"),
+            ("deck size", {"deck": {"size": [0, 3], "offset": [0, 0]}}, "deck must be"),
+            ("deck not holding the tub", {"deck": {"size": [1.5, 1.5], "offset": [0, 0]}}, "the deck does not hold the tub"),
+            ("edge", {"screens": ["x"]}, "screens must be distinct edges"),
+            ("repeated edge", {"screens": ["n", "n"]}, "screens must be distinct edges"),
+            ("stove edge", {"stove": "up"}, "stove must be one edge"),
+            ("walk reversed", {"walks": [[-2, 0, -6, 1]]}, "walks must be"),
+            ("walk off the lot", {"walks": [[-40, 0, -6, 1]]}, "a walk is outside the lot"),
+            ("repeated led", {"walk_leds": [0, 0]}, "walk_leds must be distinct indexes"),
+            ("led past the walks", {"walk_leds": [2]}, "walk_leds must be distinct indexes"),
+            ("as_of", {"as_of": "6.12.2026"}, "as_of '6.12.2026' is not a date"),
+        ]:
+            with self.subTest(name):
+                self.assertTrue(any(problem in p for p in self.problems(tub=dict(TUB_FULL, **tub))), name)
+
+    def test_a_deck_outside_the_lot_is_refused(self):
+        tub = dict(TUB_FULL, walks=[[-0.5, 0, 1, 1]], walk_leds=[0])
+        self.assertIn("future item tub: the deck is outside the lot", self.problems(tub=tub, pos=[1, 14]))
+
+    def test_the_deck_fields_need_an_octagon(self):
+        self.assertIn("future item tub: deck, screens, stove, walks and walk_leds need shape octagon", self.problems(tub=dict(TUB_FULL, shape="round")))
+
+    def test_screens_stove_and_walks_need_a_deck(self):
+        for key in ("screens", "stove", "walks"):
+            with self.subTest(key):
+                self.assertIn(f"future item tub: {key} needs a deck", self.problems(drop=("deck",)))
+
+    def test_tub_fields_on_another_kind_are_refused(self):
+        L = layers()
+        _future(L, "greenhouse")["shape"] = "octagon"
+        self.assertIn("future item greenhouse: shape not allowed on kind greenhouse", hm.validate(L))
+
+    def test_the_deck_turns_with_the_item_as_the_engine_turns_it(self):
+        # at rot 90 (dx, dz) lands at (-dz, dx): this deck reaches 4.6 m east of pos only unturned
+        tub = dict(TUB_FULL, deck={"size": [3, 3], "offset": [0.2, 0]}, walks=[[-1, -1, 21, 1]])
+        self.assertEqual(self.problems(tub=tub, pos=[18, 14], rot=0), [])
+        self.assertTrue(any("a walk is outside the lot" in p for p in self.problems(tub=tub, pos=[18, 14], rot=90)))
+        # unturned, its x reach is 21 m east of 18; turned it is 21 m south of 14, inside; so move the
+        # tub to where only the turned one leaves the lot
+        self.assertTrue(any("a walk is outside the lot" in p for p in self.problems(tub=tub, pos=[10, 20], rot=90)))
+        self.assertEqual(self.problems(tub=tub, pos=[10, 20], rot=0), [])
+
+    def test_festoon_refusals(self):
+        for name, change, problem in [
+            ("one point", {"path": [[0, 2, 0]]}, "path must be two or more"),
+            ("y 0", {"path": [[0, 0, 0], [1, 2, 0]]}, "path must be two or more"),
+            ("y 7", {"path": [[0, 7, 0], [1, 2, 0]]}, "path must be two or more"),
+            ("point off the lot", {"path": [[0, 2, 0], [90, 2, 0]]}, "a path point is outside the lot"),
+            ("post h 0", {"posts": [[0, 0, 0]]}, "posts must be"),
+            ("post off the lot", {"posts": [[90, 0, 2]]}, "a post is outside the lot"),
+            ("size", {"size": [1, 1]}, "size does not belong to a festoon"),
+            ("tub field", {"deck": {"size": [1, 1], "offset": [0, 0]}}, "deck does not belong to a festoon"),
+        ]:
+            with self.subTest(name):
+                self.assertTrue(any(problem in p for p in self.problems(festoon=change)), name)
+
+    def test_path_on_another_kind_is_refused(self):
+        L = layers()
+        _future(L, "tub")["path"] = [[0, 1, 0], [1, 1, 0]]
+        self.assertTrue(any("path" in p for p in hm.validate(L)))
+
+    def test_walks_need_walk_leds_to_index_them(self):
+        self.assertIn("future item tub: walk_leds must be distinct indexes into walks", self.problems(drop=("walks", "stove", "screens"), tub={"walk_leds": [0]}))
+
+
 def twostorey():
     return hm.read_layers(TWOSTOREY)
 

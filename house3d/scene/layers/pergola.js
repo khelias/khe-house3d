@@ -1,6 +1,9 @@
 // The pergola: wall beam on the rect's north edge, posts on the south edge. The louvres keep a
 // fixed angle because the pergola reports no position. Its LED glows with the marker whose role
-// is 'pergola-light'; live is true while it glows, fading out included.
+// is 'pergola-light'; live is true while it glows, fading out included. The light falls down: a
+// lit style lays a warm pool on the terrace under each module, and nothing glows above the strip.
+const POOL_Y = 0.14; // over the terrace deck (0.12), as the lights layer's pools
+const POOL_SPILL = 1; // the pool reaches this far past a module's frame in each direction
 export default function build({ THREE, kit, C, model, look }) {
   const p = (model.site || {}).pergola;
   if (!p) return null;
@@ -14,7 +17,7 @@ export default function build({ THREE, kit, C, model, look }) {
   const frameM = trimM || basic({ color: C.wall, opacity: 0.35 });
   const frameE = lineMat({ color: C.line, opacity: 0.75 });
   const ledMat = lineMat({ color: C.amber, opacity: 0 });
-  const glowSprites = [];
+  const pools = [];
   const [x0, z0, x1, z1] = p.rect, Hp = p.height, n = p.modules || 1;
   const W = (x1 - x0) / n, D = z1 - z0;
   const slatM = trimM || basic({ color: C.wall, opacity: 0.3, side: THREE.DoubleSide });
@@ -25,7 +28,13 @@ export default function build({ THREE, kit, C, model, look }) {
   box(group, frameM, frameE, [x0 - 0.08, z0, x1 + 0.08, z0 + 0.12], [Hp - 0.22, Hp]);
   posts.forEach(x => box(group, frameM, frameE, [x - 0.08, z0, x + 0.08, z1], [Hp - 0.22, Hp]));
   const slats = Math.floor((D - 0.35) / 0.2) + 1;
-  const glowTex = kit.canvasTexture(128, [[0, 'rgba(255,214,150,1)'], [0.25, 'rgba(255,190,110,0.5)'], [1, 'rgba(255,170,80,0)']]);
+  // one additive pool for every module, over the terrace (the lights layer's pool look), a
+  // transparent glow part that never takes a bake
+  const poolM = lit ? basic({
+    map: kit.canvasTexture(128, [[0, 'rgba(255,205,135,1)'], [0.45, 'rgba(255,190,110,0.4)'], [1, 'rgba(255,180,90,0)']]),
+    opacity: 0, blending: THREE.AdditiveBlending
+  }) : null;
+  const poolGeo = lit ? kit.keep(new THREE.PlaneGeometry(W + POOL_SPILL, D + POOL_SPILL)) : null;
   for (let u = 0; u < n; u++) {
     for (let i = 0; i < slats; i++) {
       const geo = new THREE.BoxGeometry(W - 0.18, 0.025, 0.19);
@@ -39,11 +48,16 @@ export default function build({ THREE, kit, C, model, look }) {
     const lx0 = x0 + u * W + 0.12, lx1 = x0 + (u + 1) * W - 0.12, y = Hp - 0.23, a = z0 + 0.18, b = z1 - 0.2;
     const pts = [[lx0, a], [lx1, a], [lx1, a], [lx1, b], [lx1, b], [lx0, b], [lx0, b], [lx0, a]].map(([x, z]) => new THREE.Vector3(x, y, z));
     group.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), ledMat));
-    const sp = new THREE.Sprite(kit.keep(new THREE.SpriteMaterial({ map: glowTex, color: C.amber, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })));
-    sp.position.set(x0 + (u + 0.5) * W, Hp - 0.25, (z0 + z1) / 2);
-    sp.scale.set(3.6, 3.6, 1);
-    group.add(sp);
-    glowSprites.push(sp);
+    if (lit) {
+      const pool = new THREE.Mesh(poolGeo, poolM);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(x0 + (u + 0.5) * W, POOL_Y, (z0 + z1) / 2);
+      pool.renderOrder = 2;
+      pool.userData.part = 'pool';
+      pool.castShadow = pool.receiveShadow = false;
+      group.add(pool);
+      pools.push(pool);
+    }
   }
 
   let light = 0;
@@ -58,12 +72,11 @@ export default function build({ THREE, kit, C, model, look }) {
       let moving = false;
       const led = light ? 0.35 + 0.65 * light : 0;
       if (!near(ledMat.opacity, led)) { ledMat.opacity += (led - ledMat.opacity) * k; moving = true; }
-      const glow = light ? 0.25 + 0.4 * light : 0;
-      glowSprites.forEach(sp => {
-        if (!near(sp.material.opacity, glow)) { sp.material.opacity += (glow - sp.material.opacity) * k; moving = true; }
-      });
+      const glow = light ? 0.25 + 0.45 * light : 0;
+      if (poolM && !near(poolM.opacity, glow)) { poolM.opacity += (glow - poolM.opacity) * k; moving = true; }
+      pools.forEach(p => { p.visible = poolM.opacity > 0.002; });
       return moving;
     },
-    get live() { return light > 0 || !near(ledMat.opacity, 0); }
+    get live() { return light > 0 || !near(ledMat.opacity, 0) || (!!poolM && !near(poolM.opacity, 0)); }
   };
 }

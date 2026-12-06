@@ -177,7 +177,7 @@ test('look: a look naming trim draws an opening\'s casing in it and its frame in
 test('look: the pergola\'s frame and slats in trim when the look names it, in frame without', () => {
   const colours = m => {
     const set = new Set();
-    real(m).byId.pergola.group.traverse(o => { if (o.isMesh) set.add(o.material.color.getHexString()); });
+    real(m).byId.pergola.group.traverse(o => { if (o.isMesh && o.userData.part !== 'pool') set.add(o.material.color.getHexString()); });
     return [...set];
   };
   assert.deepEqual(colours(model), [new THREE.Color(model.look.surfaces.frame).getHexString()]);

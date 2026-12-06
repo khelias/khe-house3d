@@ -51,6 +51,24 @@ class ApplyFuture(ApplyCase):
         self.assertTrue(lines[-1][1].rstrip().endswith("}"), "the last item keeps no trailing comma")
         self.assertEqual(hp.house3d_model.validate(hp.house3d_model.read_layers(self.model)), [])
 
+    def test_moving_a_tub_with_a_deck_and_a_festoon_keeps_their_fields(self):
+        text = self.model.read_text(encoding="utf-8")
+        tub = next(line for line in text.split("\n") if '"id": "tub"' in line)
+        fields = {"shape": "octagon", "deck": {"size": [3.6, 3.2], "offset": [-0.4, 0]}, "screens": ["n"], "stove": "n",
+                  "walks": [[-6, 0, -2, 1]], "walk_leds": [0], "as_of": "2026-01-01"}
+        festoon = {"id": "festoon", "kind": "festoon", "name": "G", "pos": [20, 14], "rot": 0,
+                   "path": [[0, 2.7, 0], [3, 2.7, 1]], "posts": [[0, 0, 2.8]], "facts": []}
+        rich = {**json.loads(tub.strip().rstrip(",")), **fields}
+        padded = tub[: len(tub) - len(tub.lstrip())]
+        self.model.write_text(
+            text.replace(tub, padded + json.dumps(festoon) + ",\n" + padded + json.dumps(rich)), encoding="utf-8")
+        self.apply({"future": {"tub": {"pos": [22.913, 12.317], "rot": 0}, "festoon": {"pos": [21, 14]}}})
+        items = {i["id"]: i for i in hp.house3d_model.read_layers(self.model)["private"]["future"]["items"]}
+        self.assertEqual({k: items["tub"][k] for k in fields}, fields)
+        self.assertEqual(items["tub"]["pos"], [22.913, 12.317])
+        self.assertEqual((items["festoon"]["path"], items["festoon"]["posts"], items["festoon"]["pos"]),
+                         (festoon["path"], festoon["posts"], [21, 14]))
+
     def test_moving_pv_off_its_roof_is_refused_before_writing(self):
         before = self.model.read_text(encoding="utf-8")
         with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as e:
