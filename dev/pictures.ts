@@ -3,12 +3,13 @@
 // ?fixture=fixture-demo|fixture-model|fixture-twostorey|fixture-storeys &theme=simple|real|photo
 // &sun=<altitude degrees, below 0 is night: the moon and the night sky, no real lights on WebGL2> &view=iso|annex (annex: fixture-model's low roofs beside the roof step at x = 31) &fade=0..1 (the top band's)  or  ?tile=<class>&pattern=on|off&theme=real
 import {
-  AmbientLight, BufferAttribute, BufferGeometry, Box3, Color, DirectionalLight, FloatType, HemisphereLight, Mesh, NoToneMapping,
+  AmbientLight, BufferAttribute, BufferGeometry, Box3, Color, FloatType, Mesh, NoToneMapping,
   OrthographicCamera, PerspectiveCamera, RenderTarget, Scene, Vector3,
 } from 'three';
 import { WebGPURenderer } from 'three/webgpu';
-import { loadModel, realLight } from '../src/core/index.js';
+import { loadModel } from '../src/core/index.js';
 import { compileScene, finishOf, type MaterialRole } from '../src/compiler/index.js';
+import { SKY_ALT, createRig } from '../src/runtime/index.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, newFade, themeStats, type Theme } from '../src/materials/index.js';
 import demo from '../tests/house3d/fixture-demo.md?raw';
 import model from '../tests/house3d/fixture-model.md?raw';
@@ -32,10 +33,8 @@ const TILE_ROLE: Record<string, MaterialRole> = {
 };
 const params = new URLSearchParams(location.search);
 
-// Fixed rig. Sun: 40 degrees up from azimuth 235 (south-west, as a late-afternoon frame reads best).
-const SUN = { altitude: 40, azimuth: 235 };
-/** The sky and ground of the hemisphere light, and the background. */
-const SKY = 0xcfe0f0, GROUND = 0x8a8478, BACKGROUND = 0xdfe8f0;
+/** The page background of the unlit Simple theme. */
+const BACKGROUND = 0xdfe8f0;
 /** The camera: azimuth and elevation from the model's centre, field of view in degrees. */
 const VIEW = { azimuth: 45, elevation: 32, fov: 40 };
 /** Ambient light of intensity I on a matt surface reads albedo * I / PI (three r155+ physical lights, no tone mapping), so I = PI makes it read its albedo; measured on a matt white tile it reads 0.98 of it (the diffuse term shares energy with the specular). */
@@ -107,42 +106,11 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
   });
   const mid = box.getCenter(new Vector3()), radius = box.getSize(new Vector3()).length() / 2;
 
-  const sky = params.get('sky') === 'dusk' ? 'dusk' : 'day', altitude = sky === 'dusk' ? 6 : SUN.altitude;
-  const sun = new DirectionalLight(sky === 'dusk' ? 0xffb98a : 0xfff2dd, sky === 'dusk' ? 1.2 : 2.4);
-  sun.position.copy(mid).addScaledVector(dir(altitude, SUN.azimuth), radius * 2);
-  sun.target.position.copy(mid);
-  const night = params.get('sun') !== null ? realLight(Number(params.get('sun'))) : null;
-  const lin = (c: readonly number[]): Color => new Color().setRGB(c[0]!, c[1]!, c[2]!);
-  if (night && theme instanceof LitTheme) theme.night.value = night.night;
-  if (night) {
-    // the viewer's mapping: realLight's key, scaled to this rig's units, from the moon's direction below the horizon
-    const d = night.key.dir ? new Vector3(...night.key.dir).normalize() : dir(Number(params.get('sun')), SUN.azimuth);
-    sun.color.copy(lin(night.key.color));
-    sun.intensity = night.key.intensity * 0.6;
-    sun.position.copy(mid).addScaledVector(d, radius * 2);
+  // the runtime's own light rig, so a picture shows what the viewer shows (the wireframe keeps the page's light background)
+  if (theme instanceof LitTheme) {
+    const rig = createRig(renderer, scene, { theme, mid, radius });
+    rig.apply(params.get('sun') !== null ? Number(params.get('sun')) : params.get('sky') === 'dusk' ? SKY_ALT.dusk : SKY_ALT.day);
   }
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: 0.1, far: radius * 4 });
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.05;
-  scene.add(sun, sun.target);
-  if (theme instanceof PhotoTheme) {
-    // Foto's own sky, environment and haze instead of the rig's hemisphere
-    const env = theme.environment(renderer, { sky, sun: dir(altitude, SUN.azimuth).toArray() });
-    scene.background = env.background;
-    scene.backgroundRotation.y = env.rotation;
-    scene.backgroundIntensity = env.backgroundIntensity;
-    scene.environment = env.environment;
-    scene.environmentRotation.y = env.rotation;
-    scene.environmentIntensity = env.environmentIntensity;
-    scene.add(theme.backdrop());
-  } else {
-    const hemi = night ? new HemisphereLight(lin(night.hemi.sky), lin(night.hemi.ground), night.hemi.intensity) : new HemisphereLight(SKY, GROUND, 1.1);
-    scene.add(hemi);
-    if (night) scene.background = lin(night.horizon).lerp(lin(night.zenith), 0.5);
-  }
-  renderer.shadowMap.enabled = true;
 
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h);

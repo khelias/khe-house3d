@@ -1,11 +1,12 @@
 // A laptop-only look at what v2's compiler and SimpleTheme make of a fixture: orbit it, fade each
 // lift band, switch the groups, read the counts. Not shipped; `npm run dev:build` bundles it.
-import { Box3, Color, DirectionalLight, HemisphereLight, type Object3D, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { Box3, Color, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WebGPURenderer } from 'three/webgpu';
 import { loadModel } from '../src/core/index.js';
 import { compileScene, GROUP_IDS, type CompiledScene } from '../src/compiler/index.js';
-import { PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type Theme } from '../src/materials/index.js';
+import { SKY_ALT, createRig, type Rig } from '../src/runtime/index.js';
+import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type Theme } from '../src/materials/index.js';
 import demo from '../tests/house3d/fixture-demo.md?raw';
 import model from '../tests/house3d/fixture-model.md?raw';
 import storeys from '../tests/house3d/fixture-storeys.md?raw';
@@ -37,22 +38,10 @@ resize();
 let assembled: AssembledScene | null = null;
 let compiled: CompiledScene | null = null;
 
-// the lit themes' rig: a sun at the sky's altitude and a hemisphere; Foto brings its own sky, environment and backdrop
-const SUN = { day: { altitude: 40, color: 0xfff2dd, power: 2.4 }, dusk: { altitude: 6, color: 0xffb98a, power: 1.2 } } as const;
-const AZIMUTH = 235;
-const rad = (d: number): number => (d * Math.PI) / 180;
-const sunDir = (alt: number): Vector3 => new Vector3(Math.cos(rad(alt)) * Math.sin(rad(AZIMUTH)), Math.sin(rad(alt)), Math.cos(rad(alt)) * Math.cos(rad(AZIMUTH)));
-const rig = { sun: new DirectionalLight(0xfff2dd, 2.4), sky: new HemisphereLight(0xcfe0f0, 0x8a8478, 1.1) };
-rig.sun.castShadow = true;
-rig.sun.shadow.mapSize.set(2048, 2048);
-rig.sun.shadow.bias = -0.0005;
-rig.sun.shadow.normalBias = 0.05;
-renderer.shadowMap.enabled = true;
+let rig: Rig | null = null;
 
 const themeSel = el<HTMLSelectElement>('theme'), skySel = el<HTMLSelectElement>('sky');
 let photo: Promise<PhotoTheme> | null = null;
-let env: { dispose(): void } | null = null;
-let backdrop: Object3D | null = null;
 let shows = 0;
 
 const themeOf = async (kind: string): Promise<Theme> => {
@@ -68,11 +57,8 @@ async function show(name: string): Promise<void> {
   if (mine !== shows) return;
   assembled?.dispose();
   if (assembled) scene.remove(assembled.root);
-  env?.dispose();
-  env = null;
-  if (backdrop) scene.remove(backdrop);
-  backdrop = null;
-  scene.remove(rig.sun, rig.sun.target, rig.sky);
+  rig?.dispose();
+  rig = null;
   scene.background = new Color(0x070d24);
   scene.environment = null;
   const text = FIXTURES[name] ?? demo;
@@ -118,27 +104,10 @@ async function show(name: string): Promise<void> {
   const r = Math.max(size.x, size.z, size.y) * 1.1 * Math.max(1, 1 / camera.aspect);
   controls.target.copy(mid);
   camera.position.set(mid.x + r * 0.9, mid.y + r * 0.75, mid.z + r * 0.9);
-  if (kind !== 'simple') {
-    const sun = SUN[sky], radius = size.length() / 2;
-    rig.sun.color.set(sun.color);
-    rig.sun.intensity = sun.power;
-    rig.sun.position.copy(mid).addScaledVector(sunDir(sun.altitude), radius * 2);
-    rig.sun.target.position.copy(mid);
-    Object.assign(rig.sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: 0.1, far: radius * 4 });
-    rig.sun.shadow.camera.updateProjectionMatrix();
-    scene.add(rig.sun, rig.sun.target);
-    if (theme instanceof PhotoTheme) {
-      const sky3 = theme.environment(renderer, { sky, sun: sunDir(sun.altitude).toArray() });
-      env = sky3;
-      scene.background = sky3.background;
-      scene.backgroundRotation.y = sky3.rotation;
-      scene.backgroundIntensity = sky3.backgroundIntensity;
-      scene.environment = sky3.environment;
-      scene.environmentRotation.y = sky3.rotation;
-      scene.environmentIntensity = sky3.environmentIntensity;
-      backdrop = theme.backdrop();
-      scene.add(backdrop);
-    } else scene.add(rig.sky);
+  if (theme instanceof LitTheme) {
+    const radius = size.length() / 2;
+    rig = createRig(renderer, scene, { theme, mid, radius });
+    rig.apply(SKY_ALT[sky]);
     camera.far = Math.max(camera.far, radius * 10);
     camera.updateProjectionMatrix();
     // the fading twins are built now, so a band's first fade does not stall a frame

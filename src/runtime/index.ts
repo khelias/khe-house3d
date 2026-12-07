@@ -6,3 +6,4 @@ export { createLightRig, pickAnchors, MAX_LIGHTS, type LightRig } from './lights
 export { pickRoom, roomAt, tapAction, type Tap, type LayerHit } from './picking.js';
 export { createOverlay, collide, hitRect, markerClass, inChip, OVERLAY_STYLE, type Overlay, type OverlayMarker, type OverlayChip } from './overlay.js';
 export { frameStep, homeCamera, homeDir, homeView, isTap, releaseVelocity, coast, syncCamera, TAP_PX } from './frame.js';
+export { createRig, sunVector, AZIMUTH, SKY_ALT, type Rig, type RigOptions } from './rig.js';
