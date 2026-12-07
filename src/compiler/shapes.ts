@@ -107,3 +107,10 @@ export function bars(len: number, h: number): BufferGeometry[] {
   for (let i = 0; i <= n; i++) out.push(new BoxGeometry(BAR, h - 0.05, BAR).translate((len * i) / n, (0.05 + h) / 2, 0));
   return out;
 }
+
+/** The geometry with every uv at the middle of the unit square: a glow part is full light all over. */
+export function centred(geo: BufferGeometry): BufferGeometry {
+  const n = geo.attributes.position!.count;
+  geo.setAttribute('uv', new BufferAttribute(new Float32Array(n * 2).fill(0.5), 2));
+  return geo;
+}

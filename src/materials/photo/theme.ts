@@ -5,7 +5,7 @@
 // missing leaves its surface as Päris draws it, so the asset-free theme is Päris plus the haze.
 import { BackSide, type BufferGeometry, Color, EquirectangularReflectionMapping, Fog, Mesh, RepeatWrapping, Scene, SphereGeometry, type Texture } from 'three';
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, PMREMGenerator, type Material, type Node, type NodeBuilder, type WebGPURenderer } from 'three/webgpu';
-import { asin, cameraFar, cameraPosition, clamp, float, max, mix, normalMap, positionGeometry, positionLocal, positionView, positionWorld, reference, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { asin, cameraFar, cameraPosition, clamp, float, max, mix, normalMap, positionGeometry, positionLocal, positionView, positionWorld, reference, smoothstep, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { CompileOptions, Finish } from '../../compiler/index.js';
@@ -72,8 +72,6 @@ export class PhotoTheme extends LitTheme {
   override readonly compile: CompileOptions;
   readonly quality: Quality;
   readonly haze = new Haze();
-  /** The lawn's night grade, 0 to 1 (M3 drives it). */
-  readonly night = uniform(0);
   private readonly tex: Readonly<Record<string, Texture>>;
   private shell: Mesh | null = null;
   private readonly models: Readonly<Record<string, PropModel>>;

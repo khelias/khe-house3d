@@ -20,7 +20,7 @@ const TONES: Record<Tone, { color: string; opacity: number; side: Side }> = {
 const LINE = { color: '#6fe3ff', opacity: 0.75 };
 
 const TONE_OF: Record<MaterialRole, Tone> = {
-  cladding: 'wall', frame: 'wall', base: 'wall', trim: 'wall', chimney: 'wall', interior: 'wall', door: 'wall', floor: 'wall', tile: 'wall', deck: 'wall', paving: 'wall', fence: 'wall', neighbour: 'wall', road: 'wall', timber: 'wall', sand: 'wall', slide: 'wall', nest: 'wall', pad: 'wall', mat: 'wall', net: 'wall', mesh: 'wall', stone: 'wall', cut: 'wall', skirting: 'wall', snow: 'wall', water: 'wall', splash: 'wall', car: 'wall', shade: 'wall',
+  cladding: 'wall', frame: 'wall', base: 'wall', trim: 'wall', chimney: 'wall', interior: 'wall', door: 'wall', floor: 'wall', tile: 'wall', deck: 'wall', paving: 'wall', fence: 'wall', neighbour: 'wall', road: 'wall', timber: 'wall', sand: 'wall', slide: 'wall', nest: 'wall', pad: 'wall', mat: 'wall', net: 'wall', mesh: 'wall', stone: 'wall', cut: 'wall', skirting: 'wall', snow: 'wall', water: 'wall', splash: 'wall', car: 'wall', shade: 'wall', glow: 'wall',
   roof: 'roof', neighbourRoof: 'roof',
   glass: 'glass', blackGlass: 'glass', screen: 'glass', sheer: 'glass', mirror: 'glass',
   lawn: 'green', outside: 'green', hedge: 'green', crown: 'green', trunk: 'green', bark: 'green', pot: 'green', leaf: 'green', bloom: 'green',

@@ -11,7 +11,7 @@ export type LayerId = (typeof LAYER_IDS)[number];
 /**
  * Surface roles: what a theme colours alike. They are v1's surface names (kit.js REAL), so a lit
  * theme can take a model's `look.surfaces` by name; `splash` is the kitchen wall's tile role,
- * drawn in linen's colour, and `shade` the floor's soft gradient along the walls (a theme draws it translucent). Winter's, the car's and the lights' surfaces are not here.
+ * drawn in linen's colour, and `shade` the floor's soft gradient along the walls (a theme draws it translucent). `glow` is an emissive night light (a bulb, an LED line, the tub's water, a pool of light on the ground: its uv at (0.5, 0.5) is full, a plane's own 0 to 1 fades to its edge, its `color` attribute dims it); decor, drawn by lit themes and brought up by the night. Winter's, the car's and the door glow's surfaces are not here.
  */
 export const ROLES = [
   'cladding', 'roof', 'frame', 'base', 'trim', 'chimney', 'unit', 'glass', 'interior', 'door', 'floor', 'tile', 'deck', 'paving',
@@ -23,6 +23,7 @@ export const ROLES = [
   'pot', 'leaf', 'bloom', 'canvas', 'artA', 'artB', 'artC', 'artD',
   'brushGround', 'brushA', 'brushB', 'brushC', 'brushD',
   'snow', 'water', 'tubWood', 'tubLiner', 'splash', 'rattan', 'car', 'shade',
+  'glow',
 ] as const;
 export type MaterialRole = (typeof ROLES)[number];
 

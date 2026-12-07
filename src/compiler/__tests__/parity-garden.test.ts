@@ -115,13 +115,14 @@ describe('future items no fixture has', () => {
   const model = modelOf('fixture-demo.md');
   (model as { future: unknown }).future = EXTRA;
   const parts = collectParts(model, 'future');
+  // v1's numbers leave the glows out (it hides them by day)
   test('match v1 in triangles, area and box', () => {
-    const got = geoStats(parts.map((p) => p.geometry));
+    const got = geoStats(parts.filter((p) => p.role !== 'glow').map((p) => p.geometry));
     expect(got.triangles).toBe(EXTRA_V1.triangles);
     expect(Math.abs(got.area - EXTRA_V1.area) / EXTRA_V1.area).toBeLessThan(AREA_REL);
     [got.bbox.min, got.bbox.max].forEach((p, k) => p.toArray().forEach((v, d) => expect(Math.abs(v - EXTRA_V1.bbox[k]![d]!)).toBeLessThan(BBOX_M)));
   });
-  test('every kind is built, with its bodies and nothing that glows', () => {
+  test('every kind is built, with its bodies and the glows apart', () => {
     const tags = new Set(parts.map((p) => p.tag));
     for (const t of ['shell', 'liner', 'deck', 'walk', 'boards', 'stove', 'pad', 'logs', 'roof', 'sill', 'wire', 'arm', 'post']) expect(tags, t).toContain(t);
     expect(parts.every((p) => p.group === 'future' && ROLES.includes(p.role))).toBe(true);

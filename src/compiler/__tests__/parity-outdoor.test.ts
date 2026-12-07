@@ -39,7 +39,7 @@ describe('outdoor parts', () => {
   });
 
   test('pergola: the frame is static, in the trim role, and casts', () => {
-    const parts = collectParts(modelOf('fixture-model.md'), 'pergola');
+    const parts = collectParts(modelOf('fixture-model.md'), 'pergola').filter((p) => p.role !== 'glow');
     expect(parts.length).toBeGreaterThan(0);
     for (const p of parts) {
       expect(p.group).toBe('static');

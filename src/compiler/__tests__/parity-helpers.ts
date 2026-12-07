@@ -46,7 +46,7 @@ export function geoStats(geos: readonly BufferGeometry[]): GeoStats {
 /** The layer's compiled parts equal v1's real-style layer, and so do they once merged. */
 export function expectLayerParity(fixture: Fixture, layer: LayerId, all: Part[] = collectParts(modelOf(fixture), layer)): void {
   // v1's real style is the one with decor, so the parts a decor-drawing theme draws
-  const parts = all.filter((p) => drawn(p, BY_ROLE));
+  const parts = all.filter((p) => drawn(p, BY_ROLE) && p.role !== 'glow');
   const want = v1[fixture]!.real.layers[layer];
   if (!want) {
     expect(parts, `${fixture} ${layer}: v1 builds no such layer`).toEqual([]);

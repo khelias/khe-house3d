@@ -3,9 +3,9 @@
 // a band fades (the assembler flips it); glass, sheer and the floor's shade are permanently
 // transparent. A role is told apart from its class-mates by the vertex colour the assembler
 // writes, so the material reads `vertexColor` and the pattern multiplies it.
-import { Color, DoubleSide, type Side } from 'three';
+import { AdditiveBlending, Color, DoubleSide, type Side } from 'three';
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, LineBasicNodeMaterial, type Material, type Node } from 'three/webgpu';
-import { uv, vec4 } from 'three/tsl';
+import { float, smoothstep, uniform, uv, vec2, vec4 } from 'three/tsl';
 import type { CompileOptions, Finish, MaterialRole } from '../compiler/index.js';
 import { litClassOf } from './classes.js';
 import { OPACITY, roleColor, sheenOf } from './finishes.js';
@@ -33,6 +33,8 @@ export class LitTheme implements Theme {
   readonly compile: CompileOptions;
   private readonly caches = new WeakMap<Fade, Map<string, Material>>();
   protected readonly made = new Set<Material>();
+  /** The night's grade, 0 by day to 1 at night: the glows and pools of light come up with it (the viewer drives it). */
+  readonly night = uniform(0);
 
   constructor(private readonly opts: LitOptions = {}) {
     this.compile = { classOf: litClassOf, decor: true, edges: false, ...(opts.replace && { replace: opts.replace }) };
@@ -74,9 +76,24 @@ export class LitTheme implements Theme {
     return m;
   }
 
+  /**
+   * An emissive night light, drawn additively so a dimmer vertex colour is a fainter light: opaque in the middle of its uv
+   * and fading to nothing at the plane's edge (a bulb or an LED has its uv at the middle, so is full). Unlit, transparent,
+   * it shows only as the night grade rises.
+   */
+  private glow(fade: Fade): Material {
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    m.vertexColors = true;
+    m.userData.alwaysTransparent = true;
+    const edge = float(1).sub(smoothstep(0.25, 0.5, uv().sub(vec2(0.5, 0.5)).length()));
+    m.opacityNode = fade.mul(this.night).mul(edge);
+    return m;
+  }
+
   protected build(cls: string, fade: Fade, finish: Finish): Material {
     const base = cls.split(':')[0]!;
     if (base === 'shade') return this.shade(fade);
+    if (base === 'glow') return this.glow(fade);
     const { roughness, metalness } = sheenOf(cls, finish);
     const m = new MeshStandardNodeMaterial({ roughness, metalness, side: SIDE[base] ?? 0 });
     m.vertexColors = true;

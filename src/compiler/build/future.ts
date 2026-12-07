@@ -5,10 +5,9 @@
 // are not drawn here. Whether an item shows is the viewer's: every item v1 builds is built.
 import {
   BoxGeometry, BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Matrix4,
-  QuadraticBezierCurve3, Quaternion, Shape, TorusGeometry, TubeGeometry, Vector2, Vector3,
-} from 'three';
+  QuadraticBezierCurve3, Quaternion, Shape, TorusGeometry, TubeGeometry, Vector2, Vector3, SphereGeometry } from 'three';
 import { D2R, PANEL, panelGrid, turned, type FutureItem, type Rect2D, type Vec2 } from '../../core/index.js';
-import { flatShape, merge, seeded, shade } from '../shapes.js';
+import { centred, flatShape, merge, seeded, shade } from '../shapes.js';
 import type { MaterialRole, Part } from '../types.js';
 import { bandOf, sink, type BuildContext } from './context.js';
 import { bakeChain, matrixOf, matrixQ, slab } from './garden-geo.js';
@@ -22,7 +21,7 @@ const DECK = { top: 0.295, walk: 0.12, step: 0.3, nudge: 0.0005 };
 const SCREEN = { h: 2.0, post: 0.09, inset: 0.045, every: 1.2, board: [0.095, 0.02], pitch: 0.06, rail: [0.1, 0.06], panel: 1.5, joint: 0.1 } as const;
 const STOVE = { size: [0.4, 0.68, 0.665], out: 0.6, pad: [0.6, 1.15, 0.03], pipe: 0.075, top: 3.3, cap: 0.1, flue: 0.12, pipes: [[0.12, 0.45], [-0.12, 0.6]], pipeR: 0.025 } as const;
 const BENCH = [1.2, 0.4, 0.42, 0.3] as const;
-export const FEST = { sag: 0.025, sag0: 0.08, every: 0.5, wire: 0.01, post: 0.09, arm: 0.5, bar: 0.04 };
+export const FEST = { sag: 0.025, sag0: 0.08, every: 0.5, bulb: 0.5, wire: 0.01, post: 0.09, arm: 0.5, bar: 0.04 };
 const STORE = { post: 0.07, front: 1.75, back: 1.95, inset: 0.05, sill: 0.15, sillT: 0.05, roofT: 0.04, over: [0.25, 0.1] } as const;
 const LOGS = { r: 0.065, top: 1.45 };
 const CHARGER = { post: 1.2, w: 0.3, h: 0.45, d: 0.15 };
@@ -197,6 +196,8 @@ export function buildFuture(ctx: BuildContext): Part[] {
     const waterGeo = flatShape(inner), wp = waterGeo.attributes.position!, wuv = waterGeo.attributes.uv!;
     for (let i = 0; i < wuv.count; i++) wuv.setXY(i, wp.getX(i), wp.getZ(i));
     e('water', waterGeo, at3(0, rimY - OCT.water, 0), { edges: true, cast: false, tag: 'water' });
+    // the blue night glow of the water, a hair over it
+    e('glow', centred(flatShape(inner)), at3(0, rimY - OCT.water + 0.003, 0), { decor: true, cast: false, tag: 'glow' });
     if (!deck) return;
     if (!isPair(deck.size) || !isPair(deck.offset)) return;
     const [dw, dd] = deck.size, rectD: Rect2D = [ox - dw / 2, oz - dd / 2, ox + dw / 2, oz + dd / 2];
@@ -323,6 +324,12 @@ export function buildFuture(ctx: BuildContext): Part[] {
       const c = a.clone().add(b).multiplyScalar(0.5);
       c.y -= 2 * sag; // a quadratic Bezier's middle is the control point's half way down
       e('handle', new TubeGeometry(new QuadraticBezierCurve3(a, c, b), 16, FEST.wire, 4), null, { edges: true, cast: false, tag: 'wire' });
+      // a warm bulb every FEST.bulb metres along the wire, merged into one glow part
+      const wire = new QuadraticBezierCurve3(a, c, b), n = Math.max(1, Math.round(span / FEST.bulb));
+      for (let k = i === 0 ? 0 : 1; k <= n; k++) {
+        const p = wire.getPointAt(k / n);
+        e('glow', centred(new SphereGeometry(0.035, 6, 4)), at3(p.x, p.y - 0.035, p.z), { decor: true, cast: false, tag: 'bulb' });
+      }
     }
     // a path point within ARM of a post hangs from a short arm from the post's top
     (it.posts ?? []).forEach(([px, pz, h]) => {

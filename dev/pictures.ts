@@ -113,7 +113,7 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
   sun.target.position.copy(mid);
   const night = params.get('sun') !== null ? realLight(Number(params.get('sun'))) : null;
   const lin = (c: readonly number[]): Color => new Color().setRGB(c[0]!, c[1]!, c[2]!);
-  if (night && theme instanceof PhotoTheme) theme.night.value = night.night;
+  if (night && theme instanceof LitTheme) theme.night.value = night.night;
   if (night) {
     // the viewer's mapping: realLight's key, scaled to this rig's units, from the moon's direction below the horizon
     const d = night.key.dir ? new Vector3(...night.key.dir).normalize() : dir(Number(params.get('sun')), SUN.azimuth);

@@ -23,7 +23,7 @@ export const REAL_COLORS: Record<MaterialRole, string> = {
   bloom: '#d98aa0', canvas: '#efe9de', artA: '#c4744e', artB: '#8da488', artC: '#d8b05c',
   artD: '#3e5a6f', brushGround: '#c9ced3', brushA: '#5d7086', brushB: '#8e9caa', brushC: '#e2e5e8',
   brushD: '#3d4b5b', snow: '#f1f4f7', water: '#4a8a8c', tubWood: '#2f251f', tubLiner: '#23272c',
-  splash: '#ecebe6', rattan: '#b89568', car: '#2f3336', shade: '#000000',
+  splash: '#ecebe6', rattan: '#b89568', car: '#2f3336', shade: '#000000', glow: '#ffc27a',
 };
 
 export interface Sheen {

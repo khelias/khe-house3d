@@ -161,7 +161,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     const L = realLight(alt);
     night = L.night;
     lights.setNight(night);
-    if (theme instanceof PhotoTheme) theme.night.value = night;
+    if (theme instanceof LitTheme) theme.night.value = night;
     if (!lit) return;
     const dir = L.key.dir ? new Vector3(...L.key.dir).normalize() : sunVector(alt);
     sunLight.color.copy(linear(L.key.color));

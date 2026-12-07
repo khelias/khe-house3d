@@ -5,7 +5,7 @@
 // a new role fails to compile until it has a class. Step 1 of the M2b plan has the arithmetic.
 import type { Finish, MaterialRole } from '../compiler/index.js';
 
-export const LIT_CLASSES = ['matt', 'cladding', 'roof', 'deck', 'staves', 'pavers', 'planks', 'tiles', 'splash', 'mesh', 'lawn', 'road', 'glass', 'sheer', 'water', 'shade', 'kitchenTop', 'sofa', 'polish', 'steel', 'liner', 'sanitary', 'mirror'] as const;
+export const LIT_CLASSES = ['matt', 'cladding', 'roof', 'deck', 'staves', 'pavers', 'planks', 'tiles', 'splash', 'mesh', 'lawn', 'road', 'glass', 'sheer', 'water', 'shade', 'kitchenTop', 'sofa', 'polish', 'steel', 'liner', 'sanitary', 'mirror', 'glow'] as const;
 export type LitClass = (typeof LIT_CLASSES)[number];
 
 export const LIT_CLASS_OF: Record<MaterialRole, LitClass> = {
@@ -32,6 +32,7 @@ export const LIT_CLASS_OF: Record<MaterialRole, LitClass> = {
   tubLiner: 'liner',
   sanitary: 'sanitary',
   mirror: 'mirror',
+  glow: 'glow',
 };
 
 const MEMBERS = new Map<string, MaterialRole[]>();
