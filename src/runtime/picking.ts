@@ -1,0 +1,46 @@
+// Tapping a room: a ray against the shown floors, `faceIndex * 3` into the batch's ranges. The
+// compiler's batches are non-indexed, so a face's first vertex is its index times three.
+import { Mesh, Raycaster, type Intersection, type Object3D } from 'three';
+import type { Range } from '../compiler/index.js';
+
+const shown = (o: Object3D): boolean => {
+  for (let p: Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
+};
+
+/** The room (an index into model.rooms) whose range holds vertex `vertex` of a batch, or null. */
+export function roomAt(ranges: readonly Range[], vertex: number): number | null {
+  const r = ranges.find((q) => q.kind === 'room' && vertex >= q.start && vertex < q.start + q.count);
+  return r ? r.id : null;
+}
+
+/** The nearest shown room floor under the ray, as the room's index in model.rooms. */
+export function pickRoom(root: Object3D, ray: Raycaster): number | null {
+  const floors: Mesh[] = [];
+  root.traverse((o) => {
+    const ranges = o.userData.ranges as Range[] | undefined;
+    if (o instanceof Mesh && ranges?.some((r) => r.kind === 'room') && shown(o)) floors.push(o as Mesh);
+  });
+  const hits: Intersection[] = ray.intersectObjects(floors, false);
+  for (const h of hits) {
+    if (h.faceIndex == null) continue;
+    const id = roomAt((h.object.userData.ranges as Range[]), h.faceIndex * 3);
+    if (id !== null) return id;
+  }
+  return null;
+}
+
+export interface LayerHit { car?: true; feature?: string; room?: number }
+export type Tap = { marker: string } | { car: true } | { feature: string } | { room: string | number } | { none: true };
+
+/**
+ * What a tap does (v1 tapAction): a marker or chip under it ('m:<id>' or 'c:<room>' from the overlay, which wins), else the
+ * scene hit: the car, a feature, a room floor; empty space is none. Car and feature hits come from layers M3a does not have yet.
+ */
+export function tapAction(overlayHit: string | null, layerHit: LayerHit | null): Tap {
+  if (overlayHit) return overlayHit[0] === 'm' ? { marker: overlayHit.slice(2) } : { room: overlayHit.slice(2) };
+  if (layerHit?.car) return { car: true };
+  if (layerHit?.feature) return { feature: layerHit.feature };
+  if (layerHit?.room !== undefined) return { room: layerHit.room };
+  return { none: true };
+}

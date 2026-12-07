@@ -89,6 +89,28 @@ describe('themeStats and assembleScene with SimpleTheme', () => {
     scene.dispose();
   });
 
+  test('a band casts shadows only while fully on, and only the batches that cast', () => {
+    const scene = assembleScene(batchParts(parts(), 2, new SimpleTheme().compile, PLAIN_FINISH), new SimpleTheme());
+    const meshes = (band: number): Mesh[] => {
+      const out: Mesh[] = [];
+      scene.root.children.find((c) => c.name === `band ${band}`)!.traverse((o) => { if (o instanceof Mesh) out.push(o as Mesh); });
+      return out;
+    };
+    const casting = (band: number): number => meshes(band).filter((m) => m.castShadow).length;
+    const full = casting(0), can = meshes(0).filter((m) => m.userData.cast === true).length;
+    expect(full).toBe(can);
+    expect(full).toBeGreaterThan(0);
+    scene.setBandFade(0, 0.5);
+    expect(casting(0)).toBe(0);
+    expect(casting(1)).toBeGreaterThan(0);
+    scene.setBandFade(0, 0.995);
+    expect(casting(0)).toBe(full);
+    scene.setBandFade(0, 0);
+    scene.setBandFade(0, 1);
+    expect(casting(0)).toBe(full);
+    scene.dispose();
+  });
+
   test('setGroup hides only that group', () => {
     const compiled = batchParts(parts(), 2, new SimpleTheme().compile, PLAIN_FINISH);
     const scene = assembleScene(compiled, new SimpleTheme());

@@ -1,13 +1,13 @@
 // The picture tests' page (tests/pictures): one fixed frame of a fixture in a theme, drawn once
 // in a fixed rig, or one flat tile of a patterned class measured unlit. Not shipped.
 // ?fixture=fixture-demo|fixture-model|fixture-twostorey|fixture-storeys &theme=simple|real|photo
-// &view=iso|annex (annex: fixture-model's low roofs beside the roof step at x = 31) &fade=0..1 (the top band's)  or  ?tile=<class>&pattern=on|off&theme=real
+// &sun=<altitude degrees, below 0 is night: the moon and the night sky, no real lights on WebGL2> &view=iso|annex (annex: fixture-model's low roofs beside the roof step at x = 31) &fade=0..1 (the top band's)  or  ?tile=<class>&pattern=on|off&theme=real
 import {
   AmbientLight, BufferAttribute, BufferGeometry, Box3, Color, DirectionalLight, FloatType, HemisphereLight, Mesh, NoToneMapping,
   OrthographicCamera, PerspectiveCamera, RenderTarget, Scene, Vector3,
 } from 'three';
 import { WebGPURenderer } from 'three/webgpu';
-import { loadModel } from '../src/core/index.js';
+import { loadModel, realLight } from '../src/core/index.js';
 import { compileScene, finishOf, type MaterialRole } from '../src/compiler/index.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, newFade, themeStats, type Theme } from '../src/materials/index.js';
 import demo from '../tests/house3d/fixture-demo.md?raw';
@@ -111,6 +111,16 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
   const sun = new DirectionalLight(sky === 'dusk' ? 0xffb98a : 0xfff2dd, sky === 'dusk' ? 1.2 : 2.4);
   sun.position.copy(mid).addScaledVector(dir(altitude, SUN.azimuth), radius * 2);
   sun.target.position.copy(mid);
+  const night = params.get('sun') !== null ? realLight(Number(params.get('sun'))) : null;
+  const lin = (c: readonly number[]): Color => new Color().setRGB(c[0]!, c[1]!, c[2]!);
+  if (night && theme instanceof PhotoTheme) theme.night.value = night.night;
+  if (night) {
+    // the viewer's mapping: realLight's key, scaled to this rig's units, from the moon's direction below the horizon
+    const d = night.key.dir ? new Vector3(...night.key.dir).normalize() : dir(Number(params.get('sun')), SUN.azimuth);
+    sun.color.copy(lin(night.key.color));
+    sun.intensity = night.key.intensity * 0.6;
+    sun.position.copy(mid).addScaledVector(d, radius * 2);
+  }
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: 0.1, far: radius * 4 });
@@ -127,7 +137,11 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
     scene.environmentRotation.y = env.rotation;
     scene.environmentIntensity = env.environmentIntensity;
     scene.add(theme.backdrop());
-  } else scene.add(new HemisphereLight(SKY, GROUND, 1.1));
+  } else {
+    const hemi = night ? new HemisphereLight(lin(night.hemi.sky), lin(night.hemi.ground), night.hemi.intensity) : new HemisphereLight(SKY, GROUND, 1.1);
+    scene.add(hemi);
+    if (night) scene.background = lin(night.horizon).lerp(lin(night.zenith), 0.5);
+  }
   renderer.shadowMap.enabled = true;
 
   const w = innerWidth, h = innerHeight;

@@ -33,7 +33,7 @@
   "scripts": {
     "prepublishOnly": "npm run check",
     "gen:validator": "node scripts/gen-schema-validator.mjs",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p dev/tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/runtime/tsconfig.json && tsc --noEmit -p dev/tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
     "build": "vite build",

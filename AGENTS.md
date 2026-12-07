@@ -41,8 +41,11 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   Foto, day or dusk (orbit, fade each band, switch groups, read the counts);
   copy Foto's assets in with `node scripts/pictures-assets.mjs DIR`, then serve
   DIR with `python3 -m http.server`. It is not part of the library or CI. The same
-  bundle holds `dev/pictures.html` (the picture tests' page) and `dev/flip.html`
-  (frame times around a band's opaque-to-fading flip on a real GPU).
+  bundle holds `dev/pictures.html` (the picture tests' page), `dev/flip.html`
+  (frame times around a band's opaque-to-fading flip on a real GPU) and
+  `dev/runtime.html`, the runtime viewer (theme, storey, sun and night, the
+  layers with Tulevik, markers, the governor's level and frame time; query
+  `?theme=real&fixture=fixture-demo&sun=-8&level=0`).
 - `npm run test:pictures` builds the dev bundle and runs the Playwright picture
   tests: Simple, Päris and Foto on the made-up houses through WebGL2 on
   SwiftShader, one baseline set in `tests/pictures/__snapshots__` for laptop and
@@ -176,8 +179,14 @@ src/materials/     the themes on three's node materials (`three/webgpu`,
                    per band; tsl/ the procedural patterns as node functions
                    (no textures), photo/ Foto's KTX2 materials, baked haze and
                    glTF props
-dev/               the laptop-only dev pages over the compiler and the themes
-                   (compiled, pictures for the picture tests, flip)
+src/runtime/       v2's runtime shell on top of the themes: `createViewer` (renderer,
+                   orbit camera and home view, render on demand), the storey
+                   fades, layer switches, real night lights from the compiler's
+                   anchors, room picking, the marker overlay and the adaptive
+                   quality governor; its own tsconfig has the DOM lib, and core,
+                   compiler and materials never import it
+dev/               the laptop-only dev pages over the compiler, the themes and the
+                   runtime (compiled, runtime, pictures for the picture tests, flip)
 tests/pictures/    Playwright picture tests of the themes on the made-up
                    houses (baselines in __snapshots__)
 schema/            house3d.schema.json, the model format as JSON Schema 2020-12
@@ -228,6 +237,11 @@ docs/decisions/    this repo's decisions
    `src/materials/` import the compiler, never the other way round
    ([ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-architecture.md)
    points 3 and 5).
+7. **`src/runtime/` sits on top**: it imports the compiler and the themes
+   through their indexes and three's addons, and nothing in `src/core/`,
+   `src/compiler/` or `src/materials/` imports it (ESLint enforces it; the
+   runtime has its own `tsconfig.json` with the DOM lib and stays out of the
+   library build until M4).
 
 ## CI and automated writers
 

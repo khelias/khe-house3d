@@ -41,7 +41,10 @@ consumers have moved (estate ADR-053):
    geometry by lift band, material class and shadow flags (the theme names
    each role's class, and the roles of one class are told apart by a vertex
    colour on top of the builders' shade); a material and theme library of
-   node materials, one cached material per class and band; and a runtime with the renderer, camera, markers and quality governor.
+   node materials, one cached material per class and band; and a runtime (`src/runtime/`) with the renderer, camera, markers, night lights and quality governor.
+   The runtime imports the compiler and the themes through their indexes and
+   three's addons; the domain layer, the compiler and the themes never import it
+   (ESLint enforces it).
 4. **WebGPU first, WebGL2 as the fallback,** through three.js's
    `WebGPURenderer` and its node materials, which compile to both. Real
    night lights use clustered lighting where WebGPU runs; WebGL2 keeps baked
@@ -60,7 +63,14 @@ consumers have moved (estate ADR-053):
    those are the exceptions, and the budget on permanently transparent
    draws (at most 25) is asserted for the lit themes only.
 7. **An adaptive quality governor** scales pixel ratio and effects from the
-   measured frame time instead of guessing a tier from the device.
+   measured frame time instead of guessing a tier from the device. Its input is
+   a rolling median of about 30 frames against a 45 fps budget: it drops a level
+   after a second over budget and rises one only after several seconds clearly
+   under it, with a cooldown and a hold on a level it fell back from. The levels
+   run from the device's pixel ratio down to 1 in half steps, then the shadow map
+   size, Foto's detail normal maps (a level flag the viewer does not apply yet),
+   and the real lights' intensity to zero (glow only); no level removes a light, which would recompile. The device guess only
+   sets the starting level.
 8. **Performance budgets fail CI** on the reference house: at most 100 draw
    calls, 150,000 triangles and 40 materials, and budgets of the same kind
    for shadow draws, transparent draws, grass, build time and recompiles.

@@ -133,6 +133,28 @@ export interface CompileStats {
   buildMs: number;
 }
 
+/**
+ * Where a night light stands: the runtime builds its real lights from these (at most 8, Foto and Paris on WebGPU) and
+ * reads no geometry code. Positions are world metres; the glow geometry the same items carry in v1 is not yet compiled.
+ */
+export interface LightAnchor {
+  /** The item's id (a future item's, or `pergola`). */
+  id: string;
+  kind: 'tub' | 'festoon' | 'pergola';
+  light: 'point' | 'spot';
+  group: GroupId;
+  position: readonly [number, number, number];
+  /** A spot's aim. */
+  target?: readonly [number, number, number];
+  color: string;
+  /** v1's power: the light's intensity at full night. */
+  intensity: number;
+  /** v1's reach, metres. */
+  distance: number;
+  angle?: number;
+  penumbra?: number;
+}
+
 export interface CompiledScene {
   batches: Batch[];
   edges: EdgeBatch[];
@@ -142,6 +164,8 @@ export interface CompiledScene {
   finish: Finish;
   /** Replaced things, one per item, for the kinds the options list. */
   slots: Slot[];
+  /** Where the night lights stand, in the order the runtime keeps them when it has to drop some. */
+  anchors: LightAnchor[];
   /** The groups that hold at least one batch. */
   groups: GroupId[];
   stats: CompileStats;

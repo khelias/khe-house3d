@@ -15,7 +15,7 @@ export default defineConfig({
   plugins: [
     dts({
       include: ['src'],
-      exclude: ['src/**/__tests__/**'],
+      exclude: ['src/**/__tests__/**', 'src/runtime/**'],
       entryRoot: 'src',
       tsconfigPath: 'tsconfig.json',
     }),

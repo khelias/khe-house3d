@@ -2,6 +2,7 @@
 // theme-agnostic; a theme (src/materials) dresses the roles.
 import type { HouseModel } from '../core/index.js';
 import { levelOf, modelFrame, pitOf, storeyOfItem, storeysOf } from '../core/index.js';
+import { lightAnchors } from './anchors.js';
 import { batchParts } from './batch.js';
 import type { BuildContext } from './build/context.js';
 import { finishOf } from './finish.js';
@@ -10,6 +11,7 @@ import type { CompileOptions, CompiledScene, LayerId, Part, Slot } from './types
 
 export * from './types.js';
 export { batchParts, drawn, EDGE_THRESHOLD_DEG } from './batch.js';
+export { lightAnchors } from './anchors.js';
 export { sceneStats } from './stats.js';
 export { finishOf, type Finish } from './finish.js';
 export type { BuildContext, LayerBuilder } from './build/context.js';
@@ -34,5 +36,5 @@ export function collectParts(model: HouseModel, only?: LayerId, slots: Slot[] = 
 export function compileScene(model: HouseModel, options: CompileOptions): CompiledScene {
   const started = performance.now();
   const bands = storeysOf(model).list.length, slots: Slot[] = [];
-  return batchParts(collectParts(model, undefined, slots), bands, options, finishOf(model), slots, started);
+  return batchParts(collectParts(model, undefined, slots), bands, options, finishOf(model), slots, started, lightAnchors(model));
 }

@@ -1,0 +1,76 @@
+// The runtime viewer on a page: theme, storey, sun and night, the layers (Tulevik is `future`), markers,
+// the governor's level and frame time. Laptop-only; `npm run dev:build` bundles it.
+// ?fixture=fixture-demo &theme=simple|real|photo &sun=<degrees> &level=<k|roof> &forcewebgl=1
+import { createViewer, type Viewer } from '../src/runtime/index.js';
+import demo from '../tests/house3d/fixture-demo.md?raw';
+import model from '../tests/house3d/fixture-model.md?raw';
+import storeys from '../tests/house3d/fixture-storeys.md?raw';
+import twostorey from '../tests/house3d/fixture-twostorey.md?raw';
+
+const FIXTURES: Record<string, string> = { 'fixture-demo': demo, 'fixture-model': model, 'fixture-twostorey': twostorey, 'fixture-storeys': storeys };
+const el = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const query = new URLSearchParams(location.search);
+
+const fixtureSel = el<HTMLSelectElement>('fixture'), themeSel = el<HTMLSelectElement>('theme'), levelSel = el<HTMLSelectElement>('level');
+const sunIn = el<HTMLInputElement>('sun'), markers = el<HTMLInputElement>('markers');
+fixtureSel.append(...Object.keys(FIXTURES).map((n) => new Option(n, n)));
+themeSel.append(...[['simple', 'Simple'], ['real', 'Päris'], ['photo', 'Foto']].map(([v, l]) => new Option(l, v)));
+fixtureSel.value = query.get('fixture') ?? 'fixture-demo';
+themeSel.value = query.get('theme') ?? 'real';
+sunIn.value = query.get('sun') ?? '40';
+
+let viewer: Viewer | null = null, token = 0, stats = 0;
+
+async function show(): Promise<void> {
+  const mine = ++token;
+  el('status').textContent = 'loading ...';
+  window.clearInterval(stats);
+  viewer?.dispose();
+  viewer = null;
+  const level = query.get('level');
+  const v = await createViewer(el('view'), FIXTURES[fixtureSel.value] ?? demo, {
+    theme: themeSel.value as 'simple' | 'real' | 'photo', assets: 'house3d/assets/', sun: Number(sunIn.value), forceWebGL: query.get('forcewebgl') === '1',
+    level: level === null || level === 'roof' ? null : Number(level),
+  });
+  if (mine !== token) { v.dispose(); return; }
+  viewer = v;
+  el('status').textContent = v.backend;
+  levelSel.replaceChildren(new Option('roof on', 'roof'), ...Array.from({ length: v.compiled.bands }, (_, k) => new Option(`storey ${k}`, String(k))));
+  levelSel.value = v.levels.level === null ? 'roof' : String(v.levels.level);
+  const layers = el('layers');
+  layers.replaceChildren(...v.layers().map(({ id, on }) => {
+    const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: on });
+    box.addEventListener('change', () => v.setLayer(id, box.checked));
+    const label = document.createElement('label');
+    label.append(box, id === 'future' ? 'future (Tulevik)' : id);
+    return label;
+  }));
+  stats = window.setInterval(() => {
+    const q = v.quality(), s = v.assembled.stats();
+    el('stats').textContent = `${s.drawCalls} draws, ${s.shadowDraws} shadow, ${s.triangles} tris, ${s.materials} materials, ${v.lights.lights.length} real lights\n` +
+      `quality: ${q.level ? `level ${q.level.index}, pixel ratio ${q.level.pixelRatio}, shadow map ${q.level.shadowMap}, lights ${q.level.lights ? 'on' : 'off'}` : 'fixed'}; median frame ${q.frameMs.toFixed(1)} ms`;
+  }, 500);
+  setMarkers();
+}
+
+function setMarkers(): void {
+  if (!viewer) return;
+  viewer.setMarkers(markers.checked ? [
+    { id: 'lamp', label: 'Lamp', state: 'on', pos: [28, 1.6, 12] },
+    { id: 'door', label: 'Door', state: 'alert', pos: [30, 1.4, 5] },
+    { id: 'sensor', label: 'Sensor', state: 'idle', pos: [26, 1.2, 18] },
+  ] : []);
+}
+
+fixtureSel.addEventListener('change', () => void show());
+themeSel.addEventListener('change', () => void show());
+levelSel.addEventListener('change', () => viewer?.setLevel(levelSel.value === 'roof' ? null : Number(levelSel.value)));
+sunIn.addEventListener('input', () => {
+  el('sunv').textContent = `${sunIn.value}°`;
+  viewer?.setSun(Number(sunIn.value));
+});
+markers.addEventListener('change', setMarkers);
+el('home').addEventListener('click', () => viewer?.reset());
+el('sunv').textContent = `${sunIn.value}°`;
+void show();
+Object.assign(window, { runtime: { get viewer() { return viewer; } } });

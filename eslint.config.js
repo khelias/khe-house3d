@@ -22,7 +22,7 @@ export default defineConfig([
         {
           patterns: [
             { group: ['three', 'three/*'], message: 'src/core/ is framework-free: no three.js (ADR-002).' },
-            { group: ['**/compiler', '**/compiler/**', '**/materials', '**/materials/**'], message: 'src/core/ depends on neither the compiler nor a theme (ADR-002).' },
+            { group: ['**/compiler', '**/compiler/**', '**/materials', '**/materials/**', '**/runtime', '**/runtime/**'], message: 'src/core/ depends on neither the compiler, a theme nor the runtime (ADR-002).' },
           ],
         },
       ],
@@ -39,6 +39,7 @@ export default defineConfig([
           patterns: [
             { group: ['three/webgpu', 'three/tsl', 'three/addons/*', '!three/addons/utils'], message: 'src/compiler/ imports three core and BufferGeometryUtils only (ADR-002).' },
             { group: ['**/materials', '**/materials/*'], message: 'src/compiler/ knows no theme (ADR-002).' },
+            { group: ['**/runtime', '**/runtime/*'], message: 'src/compiler/ knows no runtime (ADR-002).' },
           ],
         },
       ],
@@ -51,7 +52,23 @@ export default defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [{ group: ['**/compiler/*', '**/compiler/*/**', '!**/compiler/index.js', '!**/compiler/types.js'], message: 'A theme imports the compiler index (or its types), not builder internals.' }] },
+        {
+          patterns: [
+            { group: ['**/compiler/*', '**/compiler/*/**', '!**/compiler/index.js', '!**/compiler/types.js'], message: 'A theme imports the compiler index (or its types), not builder internals.' },
+            { group: ['**/runtime', '**/runtime/*'], message: 'A theme knows no runtime (ADR-002).' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The runtime sits on top: it reads the compiler and the themes through their indexes, and three's addons.
+    files: ['src/runtime/**/*.ts'],
+    ignores: ['src/runtime/**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['**/compiler/*', '**/compiler/*/**', '!**/compiler/index.js', '!**/compiler/types.js', '**/materials/*', '**/materials/*/**', '!**/materials/index.js'], message: 'The runtime imports the compiler and the themes through their indexes (ADR-002).' }] },
       ],
     },
   },

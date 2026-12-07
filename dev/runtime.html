@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>house3d v2: runtime viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #070d24; color: #cfe9ff; font: 13px/1.4 system-ui, sans-serif; }
+  #view { position: fixed; inset: 0; --h3d-fill: #0b1536e6; --h3d-ink: #eef4ff; --h3d-amber: #ffbe5a; --h3d-alert: #ff5a4c; --h3d-line: #7fb3ff; --h3d-muted: #8fb8e8; --h3d-ui: system-ui, sans-serif; --h3d-mono: ui-monospace, monospace; }
+  #panel { position: fixed; top: 8px; left: 8px; max-width: calc(100vw - 16px); background: #0b1536cc; border: 1px solid #1e3a78; border-radius: 6px; padding: 8px 10px; backdrop-filter: blur(4px); z-index: 5; }
+  #panel label { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; white-space: nowrap; }
+  #panel .row { margin: 4px 0; }
+  #stats { font: 12px ui-monospace, monospace; color: #8fb8e8; white-space: pre-wrap; }
+  select, input[type=range] { vertical-align: middle; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="panel">
+  <div class="row"><select id="fixture"></select> <select id="theme"></select> <select id="level"></select> <span id="status"></span></div>
+  <div class="row"><label>sun <input id="sun" type="range" min="-12" max="60" step="1" value="40"> <span id="sunv"></span></label> <label><input id="markers" type="checkbox"> markers</label> <button id="home">home</button></div>
+  <div class="row" id="layers"></div>
+  <div id="stats"></div>
+</div>
+<script type="module" src="./runtime.ts"></script>
+</body>
+</html>

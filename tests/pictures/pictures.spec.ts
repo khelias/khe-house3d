@@ -37,6 +37,17 @@ const shots: { name: string; fixture: string; viewport: { width: number; height:
   { name: 'demo-desktop-fade-off', fixture: 'fixture-demo', viewport: DESKTOP, fade: 0 },
 ];
 
+// Night (the sun 8 degrees under the horizon): the moon, the night sky and hemisphere. Through WebGL2 there are no real
+// lights, so the glows are the night look (their geometry is not compiled yet): the picture holds the dark scene.
+for (const theme of THEMES) {
+  test(`${theme} picture demo-desktop-night`, async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    const errors = await open(page, `theme=${theme}&fixture=fixture-demo&view=iso&sun=-8`);
+    await expect(page).toHaveScreenshot(`${theme}-demo-desktop-night.png`);
+    expect(errors, 'console errors').toEqual([]);
+  });
+}
+
 for (const theme of THEMES) {
   test.describe(theme, () => {
     for (const s of shots) {
@@ -62,6 +73,12 @@ test.describe('photo', () => {
       expect(errors, 'console errors').toEqual([]);
     });
   }
+  test('picture demo-desktop-night', async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    const errors = await open(page, `theme=photo&fixture=fixture-demo&view=iso&sky=dusk&sun=-8${FLAT}`);
+    await expect(page).toHaveScreenshot('photo-demo-desktop-night.png');
+    expect(errors, 'console errors').toEqual([]);
+  });
   test('picture model-annex-day', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     const errors = await open(page, `theme=photo&fixture=fixture-model&view=annex&sky=day${FLAT}`);
@@ -74,6 +91,16 @@ test.describe('photo', () => {
     expect(s.theme.materials).toBeLessThanOrEqual(40);
     expect(s.theme.drawCalls).toBeLessThanOrEqual(100);
   });
+});
+
+// The runtime viewer's dev page (and so the governor's readout) only has to load and draw.
+test('runtime page loads', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&sun=-8');
+  await page.waitForFunction(() => /quality:/.test(document.getElementById('stats')?.textContent ?? ''), null, { timeout: 60_000 });
+  expect(errors, 'console errors').toEqual([]);
 });
 
 test.describe('theme stats in the browser', () => {

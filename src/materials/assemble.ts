@@ -11,6 +11,8 @@ import { newFade, type Fade, type PropModel, type PropPart, type Theme } from '.
 export const RISE = 4.5;
 /** Below this fade a band is not drawn at all (house3d.js applyFade). */
 const GONE = 0.01;
+/** Above this fade a band is fully on and casts its shadows again. */
+const FULL = 0.99;
 
 export interface ThemeStats {
   /** Fill batches plus edge batches the theme draws. */
@@ -128,7 +130,7 @@ export function themeStats(compiled: CompiledScene, theme: Theme): ThemeStats {
 
 export interface AssembledScene {
   root: Group;
-  /** Fades lift band `band` (0 gone, 1 shown) and rises it; a band the scene has not is ignored. */
+  /** Fades lift band `band` (0 gone, 1 shown) and rises it; it casts shadows only while fully on. A band the scene has not is ignored. */
   setBandFade(band: number, fade: number): void;
   setGroup(id: GroupId, on: boolean): void;
   /** The shared fade uniform of a band (the one its materials read). */
@@ -201,7 +203,7 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     const mesh = new Mesh(geometry, m);
     mesh.castShadow = b.cast;
     mesh.receiveShadow = b.receive;
-    mesh.userData = { group: b.group, band: b.band, class: b.class, roles: b.roles, ranges: b.ranges };
+    mesh.userData = { group: b.group, band: b.band, class: b.class, roles: b.roles, ranges: b.ranges, cast: b.cast };
     bandRoot(b.band).add(mesh);
   }
   for (const d of propDraws(compiled, theme)) {
@@ -212,7 +214,7 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     const mesh = new Mesh(geometry, m);
     mesh.castShadow = d.cast;
     mesh.receiveShadow = d.receive;
-    mesh.userData = { group: d.group, band: d.band, prop: d.cls ?? d.part, kinds: [...new Set(d.items.map((i) => i.slot.kind))] };
+    mesh.userData = { group: d.group, band: d.band, prop: d.cls ?? d.part, kinds: [...new Set(d.items.map((i) => i.slot.kind))], cast: d.cast };
     bandRoot(d.band).add(mesh);
   }
   for (const e of compiled.edges) {
@@ -232,6 +234,11 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
       fadeOf(band).value = f;
       g.position.y = (1 - f) * RISE;
       g.visible = f > GONE;
+      // the shadow pass ignores opacity: a band casts only while it is fully on (house3d.js)
+      const casts = f > FULL;
+      g.traverse((o) => {
+        if (o instanceof Mesh && o.userData.cast !== undefined) o.castShadow = casts && (o.userData.cast as boolean);
+      });
       if (theme.opaqueAtRest) for (const m of materials.get(band) ?? []) if (!m.userData.alwaysTransparent) m.transparent = f > 0 && f < 1;
     },
     fade: fadeOf,

@@ -6,7 +6,7 @@ import { BufferAttribute, BufferGeometry, EdgesGeometry, Float32BufferAttribute 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Finish } from './finish.js';
 import { sceneStats } from './stats.js';
-import { ROLES, batchKey, type Batch, type CompileOptions, type CompiledScene, type EdgeBatch, type GroupId, type MaterialRole, type Part, type Range, type Slot } from './types.js';
+import { ROLES, batchKey, type Batch, type CompileOptions, type CompiledScene, type EdgeBatch, type GroupId, type LightAnchor, type MaterialRole, type Part, type Range, type Slot } from './types.js';
 
 /** Where v1's `EdgesGeometry` threshold sits: faces turning less than this draw no line. */
 export const EDGE_THRESHOLD_DEG = 15;
@@ -49,7 +49,7 @@ export const drawn = (p: Pick<Part, 'decor' | 'plain' | 'replaces'>, o: Pick<Com
   (o.decor || !p.decor) && (!o.decor || !p.plain) && !(p.replaces !== undefined && o.replace?.includes(p.replaces));
 
 export function batchParts(
-  all: readonly Part[], bands: number, options: CompileOptions, finish: Finish, slots: readonly Slot[] = [], started = performance.now(),
+  all: readonly Part[], bands: number, options: CompileOptions, finish: Finish, slots: readonly Slot[] = [], started = performance.now(), anchors: readonly LightAnchor[] = [],
 ): CompiledScene {
   const parts = all.filter((p) => drawn(p, options));
   const byKey = new Map<string, Part[]>(), classes = new Map<MaterialRole, string>();
@@ -99,5 +99,5 @@ export function batchParts(
   for (const p of all) p.geometry.dispose();
   const kept = slots.filter((s) => options.replace?.includes(s.kind));
   const groups = [...new Set([...batches.map((b) => b.group), ...edges.map((e) => e.group), ...kept.map((s) => s.group)])];
-  return { batches, edges, bands, finish, slots: kept, groups, stats: sceneStats(batches, edges, performance.now() - started) };
+  return { batches, edges, bands, finish, slots: kept, anchors: [...anchors], groups, stats: sceneStats(batches, edges, performance.now() - started) };
 }
