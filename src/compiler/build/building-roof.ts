@@ -5,7 +5,7 @@
 import { BoxGeometry, BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Quaternion, Shape, Vector2, Vector3 } from 'three';
 import { isShed, type FaceSet, type PlaneEq, type Roof, type Vec2 } from '../../core/index.js';
 import type { MaterialRole } from '../types.js';
-import { slice } from './building-geo.js';
+import { flipWinding, slice } from './building-geo.js';
 import type { Emit, Roles, WallSpec } from './building-wall.js';
 import type { BuildContext } from './context.js';
 
@@ -39,7 +39,9 @@ export function buildRoofs(ctx: BuildContext, add: Emit, band: number, lifted: R
         if (alongX) uv.setXY(i, s * z, s * x * scale);
         else uv.setXY(i, s * x, s * z * scale);
       }
-      geo.computeVertexNormals();
+      // the plan's (x, z) went to the extrusion's (x, y) and its depth to up, a reflection: wound as it
+      // came, the top would face down and be culled, and the underside would be the roof's top
+      flipWinding(geo).computeVertexNormals();
       const [caps, sides] = geo.groups as [{ start: number; count: number }, { start: number; count: number }];
       if (lip) {
         const half = caps.count / 2;

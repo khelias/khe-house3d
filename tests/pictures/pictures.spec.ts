@@ -25,10 +25,12 @@ async function open(page: Page, query: string): Promise<string[]> {
   return errors;
 }
 
-const shots: { name: string; fixture: string; viewport: { width: number; height: number }; fade?: number }[] = [
+const shots: { name: string; fixture: string; viewport: { width: number; height: number }; fade?: number; view?: string }[] = [
   { name: 'demo-phone', fixture: 'fixture-demo', viewport: PHONE },
   { name: 'demo-desktop', fixture: 'fixture-demo', viewport: DESKTOP },
   { name: 'model-desktop', fixture: 'fixture-model', viewport: DESKTOP },
+  // the low roofs beside the roof step: the wall caps once z-fought with a shed roof's drawn surface here
+  { name: 'model-annex', fixture: 'fixture-model', viewport: DESKTOP, view: 'annex' },
   { name: 'twostorey-desktop', fixture: 'fixture-twostorey', viewport: DESKTOP },
   { name: 'storeys-desktop', fixture: 'fixture-storeys', viewport: DESKTOP },
   { name: 'demo-desktop-fade-half', fixture: 'fixture-demo', viewport: DESKTOP, fade: 0.5 },
@@ -40,7 +42,7 @@ for (const theme of THEMES) {
     for (const s of shots) {
       test(`picture ${s.name}`, async ({ page }) => {
         await page.setViewportSize(s.viewport);
-        const errors = await open(page, `theme=${theme}&fixture=${s.fixture}&view=iso${s.fade === undefined ? '' : `&fade=${s.fade}`}`);
+        const errors = await open(page, `theme=${theme}&fixture=${s.fixture}&view=${s.view ?? 'iso'}${s.fade === undefined ? '' : `&fade=${s.fade}`}`);
         await expect(page).toHaveScreenshot(`${theme}-${s.name}.png`);
         expect(errors, 'console errors').toEqual([]);
       });
@@ -60,6 +62,12 @@ test.describe('photo', () => {
       expect(errors, 'console errors').toEqual([]);
     });
   }
+  test('picture model-annex-day', async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    const errors = await open(page, `theme=photo&fixture=fixture-model&view=annex&sky=day${FLAT}`);
+    await expect(page).toHaveScreenshot('photo-model-annex-day.png');
+    expect(errors, 'console errors').toEqual([]);
+  });
   test('stats demo', async ({ page }) => {
     await open(page, `theme=photo&fixture=fixture-demo&view=iso${FLAT}`);
     const s = (await page.evaluate(() => (window as Win).__stats))!;

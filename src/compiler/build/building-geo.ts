@@ -12,6 +12,21 @@ export function slice(geo: BufferGeometry, start: number, count: number): Buffer
   return out;
 }
 
+/** A non-indexed geometry with every triangle wound the other way (vertices 1 and 2 swapped), its groups kept. */
+export function flipWinding(geo: BufferGeometry): BufferGeometry {
+  for (const a of Object.values(geo.attributes) as BufferAttribute[]) {
+    const n = a.itemSize, arr = a.array as Float32Array;
+    for (let t = 0; t < a.count; t += 3) {
+      for (let k = 0; k < n; k++) {
+        const i = (t + 1) * n + k, j = (t + 2) * n + k, tmp = arr[i] as number;
+        arr[i] = arr[j] as number;
+        arr[j] = tmp;
+      }
+    }
+  }
+  return geo;
+}
+
 /** Each group of a geometry as a geometry (an indexed one is made non-indexed first). */
 export function byGroup(geo: BufferGeometry): { materialIndex: number; geometry: BufferGeometry }[] {
   const flat = geo.index ? geo.toNonIndexed() : geo;

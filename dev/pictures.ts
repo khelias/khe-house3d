@@ -1,7 +1,7 @@
 // The picture tests' page (tests/pictures): one fixed frame of a fixture in a theme, drawn once
 // in a fixed rig, or one flat tile of a patterned class measured unlit. Not shipped.
 // ?fixture=fixture-demo|fixture-model|fixture-twostorey|fixture-storeys &theme=simple|real|photo
-// &view=iso &fade=0..1 (the top band's)  or  ?tile=<class>&pattern=on|off&theme=real
+// &view=iso|annex (annex: fixture-model's low roofs beside the roof step at x = 31) &fade=0..1 (the top band's)  or  ?tile=<class>&pattern=on|off&theme=real
 import {
   AmbientLight, BufferAttribute, BufferGeometry, Box3, Color, DirectionalLight, FloatType, HemisphereLight, Mesh, NoToneMapping,
   OrthographicCamera, PerspectiveCamera, RenderTarget, Scene, Vector3,
@@ -89,7 +89,8 @@ async function tile(renderer: WebGPURenderer, cls: string): Promise<void> {
 async function frame(renderer: WebGPURenderer): Promise<void> {
   const name = params.get('fixture') ?? 'fixture-demo', text = FIXTURES[name];
   if (!text) throw new Error(`unknown fixture ${name}`);
-  if ((params.get('view') ?? 'iso') !== 'iso') throw new Error(`unknown view ${params.get('view')}`);
+  const view = params.get('view') ?? 'iso';
+  if (view !== 'iso' && view !== 'annex') throw new Error(`unknown view ${view}`);
   const theme = await themeOf(params.get('theme') ?? 'simple', true, renderer);
   const compiled = compileScene(loadModel(text), theme.compile);
   const assembled = assembleScene(compiled, theme);
@@ -133,8 +134,13 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
   renderer.setSize(w, h);
   const camera = new PerspectiveCamera(VIEW.fov, w / h, 0.5, radius * 10);
   const half = Math.min(rad(VIEW.fov) / 2, Math.atan(Math.tan(rad(VIEW.fov) / 2) * (w / h)));
-  camera.position.copy(mid).addScaledVector(dir(VIEW.elevation, VIEW.azimuth), (radius / Math.sin(half)) * 1.05);
-  camera.lookAt(mid);
+  if (view === 'annex') {
+    camera.position.set(27, 8.5, 26.5);
+    camera.lookAt(28, 4.1, 19.5);
+  } else {
+    camera.position.copy(mid).addScaledVector(dir(VIEW.elevation, VIEW.azimuth), (radius / Math.sin(half)) * 1.05);
+    camera.lookAt(mid);
+  }
   camera.updateMatrixWorld();
 
   renderer.render(scene, camera);
