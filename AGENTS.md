@@ -48,7 +48,8 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   CI, a tile per patterned class checked against its pattern-off mean, and the
   theme budgets re-asserted in the browser. `npm run pictures:build &&
   npx playwright test --update-snapshots` rewrites the baselines (fixtures only, never a real
-  house). It is not in `check.sh`.
+  house). It is not in `check.sh`; CI runs it as the `pictures` job (15 minutes,
+  uploads `test-results/` when it fails).
 - `node scripts/house3d-v1-uvs.mjs --json > src/compiler/__tests__/v1-uvs.json`
   rewrites the UV densities per patterned role that the compiler's UV test reads.
 - `node scripts/house3d-haze.mjs SCRATCH` (laptop, network) downloads Foto's
@@ -229,8 +230,10 @@ docs/decisions/    this repo's decisions
 
 ## CI and automated writers
 
-`.github/workflows/ci.yml` runs `check.sh` on a GitHub-hosted runner; its v2
-part runs once the workflow runs `npm ci` and sets `V2_CHECK=1`. Nothing
+`.github/workflows/ci.yml` runs `check.sh` on a GitHub-hosted runner (job
+`check`); its v2 part runs once the workflow runs `npm ci` and sets `V2_CHECK=1`.
+The `pictures` job runs `npm run test:pictures` on its own, so the 5-minute
+`check` job stays fast. Nothing
 deploys from this repo.
 
 Renovate ([estate
