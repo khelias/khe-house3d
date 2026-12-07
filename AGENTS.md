@@ -37,9 +37,10 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   compiler's parity tests read: regenerate it when v1's geometry or the
   deferred lists change.
 - `npm run dev:build -- --outDir DIR --emptyOutDir` bundles `dev/compiled.html`,
-  a laptop-only page that compiles a fixture and shows it in SimpleTheme (orbit,
-  fade each band, switch groups, read the counts); serve DIR with
-  `python3 -m http.server`. It is not part of the library or CI. The same
+  a laptop-only page that compiles a fixture and shows it in Simple, Päris or
+  Foto, day or dusk (orbit, fade each band, switch groups, read the counts);
+  copy Foto's assets in with `node scripts/pictures-assets.mjs DIR`, then serve
+  DIR with `python3 -m http.server`. It is not part of the library or CI. The same
   bundle holds `dev/pictures.html` (the picture tests' page) and `dev/flip.html`
   (frame times around a band's opaque-to-fading flip on a real GPU).
 - `npm run test:pictures` builds the dev bundle and runs the Playwright picture
