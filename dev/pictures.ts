@@ -92,7 +92,11 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
   const view = params.get('view') ?? 'iso';
   if (view !== 'iso' && view !== 'annex') throw new Error(`unknown view ${view}`);
   const theme = await themeOf(params.get('theme') ?? 'simple', true, renderer);
-  const house = loadModel(text);
+  const raw = loadModel(text);
+  const outside = params.get('outside');
+  const house = outside && /^#?[0-9a-f]{6}$/i.test(outside)
+    ? { ...raw, look: { ...raw.look, surfaces: { ...raw.look?.surfaces, outside: outside.startsWith('#') ? outside : `#${outside}` } } }
+    : raw;
   const compiled = compileScene(house, theme.compile);
   const assembled = assembleScene(compiled, theme);
   const scene = new Scene();

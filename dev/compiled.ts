@@ -59,7 +59,9 @@ async function show(name: string): Promise<void> {
   if (assembled) scene.remove(assembled.root);
   rig?.dispose();
   rig = null;
+  scene.fog = null;
   scene.background = new Color(0x070d24);
+  scene.backgroundIntensity = 1;
   scene.environment = null;
   const text = FIXTURES[name] ?? demo;
   const house = loadModel(text);

@@ -77,7 +77,10 @@ export function createRig(renderer: WebGPURenderer, scene: Scene, { theme, mid, 
   if (lit) {
     scene.add(sun, sun.target, hemi, fill);
     scene.fog = fog;
-    if (skyTex) scene.background = skyTex;
+    if (skyTex) {
+      scene.background = skyTex;
+      scene.backgroundIntensity = 1;
+    }
     renderer.shadowMap.enabled = true;
     if (toneMapping) renderer.toneMapping = NeutralToneMapping;
   } else scene.background = new Color(0x070d24);
@@ -85,10 +88,12 @@ export function createRig(renderer: WebGPURenderer, scene: Scene, { theme, mid, 
   // Paris's sky: a gradient sphere (horizon to zenith, to the ground below) rendered into the environment when it changes
   const sky = { zenith: uniform(new Color()), horizon: uniform(new Color()), ground: uniform(new Color()) };
   const skyScene = new Scene();
+  const skyGeo = new SphereGeometry(1, 32, 16);
+  const skyMat = new MeshBasicNodeMaterial({ side: BackSide });
   {
-    const m = new MeshBasicNodeMaterial({ side: BackSide }), y = positionGeometry.normalize().y;
-    m.colorNode = select(y.greaterThan(0), mix(sky.horizon, sky.zenith, y.max(0).pow(0.6)), mix(sky.horizon, sky.ground, y.negate().mul(4).min(1)));
-    skyScene.add(new Mesh(new SphereGeometry(1, 32, 16), m));
+    const y = positionGeometry.normalize().y;
+    skyMat.colorNode = select(y.greaterThan(0), mix(sky.horizon, sky.zenith, y.max(0).pow(0.6)), mix(sky.horizon, sky.ground, y.negate().mul(4).min(1)));
+    skyScene.add(new Mesh(skyGeo, skyMat));
   }
   const px = new Color();
   function paintSky(horizon: Color, zenith: Color): void {
@@ -167,6 +172,15 @@ export function createRig(renderer: WebGPURenderer, scene: Scene, { theme, mid, 
       sun.shadow.map = null;
     },
     dispose() {
+      if (lit) scene.remove(sun, sun.target, hemi, fill);
+      if (backdrop) scene.remove(backdrop);
+      if (fog && scene.fog === fog) scene.fog = null;
+      if (skyTex && scene.background === skyTex) scene.background = null;
+      scene.backgroundIntensity = 1;
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      skyGeo.dispose();
+      skyMat.dispose();
       skyTex?.dispose();
       photoEnv?.dispose();
       envTarget?.dispose();
