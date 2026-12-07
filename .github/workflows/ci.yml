@@ -43,3 +43,37 @@ jobs:
 
       - name: Check
         run: V2_CHECK=1 RUFF=ruff bash scripts/check.sh
+
+  pictures:
+    name: Picture tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '26'
+          package-manager-cache: true
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      # Chromium renders through WebGL2 on SwiftShader (no GPU on the runner).
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Picture tests
+        run: npm run test:pictures
+
+      - name: Upload the pictures that differ
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: picture-diffs
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
