@@ -54,6 +54,12 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   npx playwright test --update-snapshots` rewrites the baselines (fixtures only, never a real
   house). It is not in `check.sh`; CI runs it as the `pictures` job (15 minutes,
   uploads `test-results/` when it fails).
+- `npm run pictures:build && MEASURE_OUT=DIR/measure.json npx playwright test
+  -c tests/measure/playwright.measure.config.ts` runs the laptop-only headed
+  real-GPU measurement suite (`tests/measure/`, not in CI or `check.sh`): 8 real
+  lights default vs `ClusteredLighting` on WebGPU/WebGL2, Tulevik warm-up first
+  frame, governor under 4x/6x CPU throttling, and Foto detail normal-map GPU
+  time.
 - `node scripts/house3d-v1-uvs.mjs --json > src/compiler/__tests__/v1-uvs.json`
   rewrites the UV densities per patterned role that the compiler's UV test reads.
 - `node scripts/house3d-haze.mjs SCRATCH` (laptop, network) downloads Foto's
@@ -165,12 +171,15 @@ src/core/          v2's framework-free domain layer in TypeScript: the model's
 src/compiler/      v2's scene compiler: a model becomes parts (a semantic role,
                    world-space geometry, a lift band, a group and flags; no
                    colour, material or style), one builder per v1 layer in
-                   build/, then batches per (group, band, material class,
-                   shadow flags) as a theme's options ask (its class of each
-                   role, decor, edges, replaced props as slots) and edge
-                   batches; imports three's core classes only;
-                   __tests__/ holds the parity suite against v1-stats.json,
-                   the budgets and a scan that keeps style out of the builders
+                   build/ (including lights, fixtures and doorglow), then
+                   batches per (group, band, material class, shadow flags) with
+                   a `room` attribute on every batch (-1 for none) and a `drive`
+                   attribute plus `drivers`/`doors` tables for glows, as a
+                   theme's options ask (its class of each role, decor, edges,
+                   replaced props as slots), and edge batches; imports three's
+                   core classes only; __tests__/ holds the parity suite against
+                   v1-stats.json, the budgets and a scan that keeps style out of
+                   the builders
 src/materials/     the themes on three's node materials (`three/webgpu`,
                    `three/tsl`): SimpleTheme (wireframe), RealTheme (Päris) and
                    PhotoTheme (Foto) over LitTheme, classes.ts (the role-to-class
@@ -180,15 +189,20 @@ src/materials/     the themes on three's node materials (`three/webgpu`,
                    (no textures), photo/ Foto's KTX2 materials, baked haze and
                    glTF props
 src/runtime/       v2's runtime shell on top of the themes: `createViewer` (renderer,
-                   orbit camera and home view, render on demand), the storey
-                   fades, layer switches, real night lights from the compiler's
-                   anchors, room picking, the marker overlay and the adaptive
-                   quality governor; its own tsconfig has the DOM lib, and core,
+                   orbit camera and home view, render on demand), the shared
+                   light rig (fog, sky gradient, sun/moon), storey fades, layer
+                   switches, real night lights from the compiler's anchors, room
+                   picking/hover/tinting (`setSelection`), glow drivers and door
+                   alert ghost, the marker overlay and the adaptive quality
+                   governor (driving pixel ratio, shadows, Foto detail normals
+                   and lights); its own tsconfig has the DOM lib, and core,
                    compiler and materials never import it
 dev/               the laptop-only dev pages over the compiler, the themes and the
                    runtime (compiled, runtime, pictures for the picture tests, flip)
 tests/pictures/    Playwright picture tests of the themes on the made-up
                    houses (baselines in __snapshots__)
+tests/measure/     laptop-only headed real-GPU measurement suite (not in CI or
+                   check.sh)
 schema/            house3d.schema.json, the model format as JSON Schema 2020-12
                    (open objects, `additionalProperties: false` only where
                    house3d_model.py rejects unknown keys)

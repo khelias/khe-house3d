@@ -75,5 +75,7 @@ describe.each(['fixture-demo.md', 'fixture-model.md'] as const)('per-kind lights
       expect(mine).toHaveLength(2);
       expect(mine.every((p) => p.role === 'glow' && p.decor && p.tag === 'doorglow')).toBe(true);
     }
+    const simple = compileScene(model, { ...BY_ROLE, decor: false });
+    expect(simple.doors).toEqual([]);
   });
 });

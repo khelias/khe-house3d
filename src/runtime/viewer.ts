@@ -360,13 +360,15 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       invalidate();
     },
     setLevel(k, instant) {
+      const prev = levels.level;
       levels.setLevel(k, instant ?? reduceMotion);
-      if (levels.level === null) roomTints.setHover(null);
+      if (levels.level !== prev) roomTints.setHover(null);
       invalidate();
     },
     setMode(mode, instant) {
+      const prev = levels.level;
       levels.setMode(mode, instant ?? reduceMotion);
-      if (levels.level === null) roomTints.setHover(null);
+      if (levels.level !== prev) roomTints.setHover(null);
       invalidate();
     },
     setSun(alt) { applySun(alt); invalidate(); },

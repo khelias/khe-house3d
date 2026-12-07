@@ -107,7 +107,7 @@ export function createRig(renderer: WebGPURenderer, scene: Scene, { theme, mid, 
     skyTex.needsUpdate = true;
   }
   let pmrem: PMREMGenerator | null = null, envTarget: RenderTarget | null = null, envKey = '';
-  let photoEnv: { dispose(): void } | null = null, backdrop: Object3D | null = null;
+  let photoEnv: ReturnType<PhotoTheme['environment']> | null = null, backdrop: Object3D | null = null;
 
   return {
     sun,
@@ -175,8 +175,12 @@ export function createRig(renderer: WebGPURenderer, scene: Scene, { theme, mid, 
       if (lit) scene.remove(sun, sun.target, hemi, fill);
       if (backdrop) scene.remove(backdrop);
       if (fog && scene.fog === fog) scene.fog = null;
-      if (skyTex && scene.background === skyTex) scene.background = null;
+      if ((skyTex && scene.background === skyTex) || (photoEnv && scene.background === photoEnv.background)) scene.background = null;
+      if ((envTarget && scene.environment === envTarget.texture) || (photoEnv && scene.environment === photoEnv.environment)) scene.environment = null;
+      scene.backgroundRotation.y = 0;
+      scene.environmentRotation.y = 0;
       scene.backgroundIntensity = 1;
+      scene.environmentIntensity = 1;
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
       skyGeo.dispose();

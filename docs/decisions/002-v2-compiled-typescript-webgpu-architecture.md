@@ -1,6 +1,6 @@
 # ADR-002: The engine is rebuilt as a compiled TypeScript library over a batched scene and node materials
 
-- **Status:** Accepted (2026-12-06)
+- **Status:** Accepted (2026-12-07)
 - **Related:** [ADR-001](001-own-3d-engine.md), [estate ADR-053](https://github.com/khelias/khe-architecture/blob/main/decisions/053-the-3d-house-engine-is-published-as-an-npm-package.md)
 
 ## Context
@@ -47,8 +47,10 @@ consumers have moved (estate ADR-053):
    (ESLint enforces it).
 4. **WebGPU first, WebGL2 as the fallback,** through three.js's
    `WebGPURenderer` and its node materials, which compile to both. Real
-   night lights use clustered lighting where WebGPU runs; WebGL2 keeps baked
-   and emissive glows.
+   night lights target clustered lighting where WebGPU runs (keeping default
+   lighting until the laptop real-GPU measurement in `tests/measure/` confirms
+   `ClusteredLighting` is no slower and error-free); WebGL2 keeps baked and
+   emissive glows.
 5. **The styles are themes over the same compiled scene.** Geometry builders
    emit semantic roles and never branch on whether a style is lit; the
    simple wireframe is a theme of its own, and Foto builds its materials
@@ -68,7 +70,8 @@ consumers have moved (estate ADR-053):
    after a second over budget and rises one only after several seconds clearly
    under it, with a cooldown and a hold on a level it fell back from. The levels
    run from the device's pixel ratio down to 1 in half steps, then the shadow map
-   size, Foto's detail normal maps (a level flag the viewer does not apply yet),
+   size, Foto's detail normal maps (driven by theme uniforms without material
+   rebuilds; kept pending laptop GPU measurement of the 5 % saving threshold),
    and the real lights' intensity to zero (glow only); no level removes a light, which would recompile. The device guess only
    sets the starting level.
 8. **Performance budgets fail CI** on the reference house: at most 100 draw

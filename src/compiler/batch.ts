@@ -114,5 +114,6 @@ export function batchParts(
   for (const p of all) p.geometry.dispose();
   const kept = slots.filter((s) => options.replace?.includes(s.kind));
   const groups = [...new Set([...batches.map((b) => b.group), ...edges.map((e) => e.group), ...kept.map((s) => s.group)])];
-  return { batches, edges, bands, rooms: maxRoom + 1, finish, slots: kept, anchors: [...anchors], drivers, doors: [...doors], groups, stats: sceneStats(batches, edges, performance.now() - started) };
+  const keptDoors = doors.filter((d) => driverIndex.has(d.ref));
+  return { batches, edges, bands, rooms: maxRoom + 1, finish, slots: kept, anchors: [...anchors], drivers, doors: keptDoors, groups, stats: sceneStats(batches, edges, performance.now() - started) };
 }

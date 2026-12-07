@@ -159,8 +159,8 @@ test.describe.serial('real-window GPU measurements', () => {
       const page = await context.newPage();
       const cdp = await context.newCDPSession(page);
       try {
-        await cdp.send('Emulation.setCPUThrottlingRate', { rate });
         const errors = await openRuntime(page, 'theme=photo&fixture=fixture-demo&sun=40&panel=0');
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate });
         const data = await page.evaluate(async () => {
           const v = (window as MeasureWin).runtime!.viewer!;
           const t0 = performance.now();
