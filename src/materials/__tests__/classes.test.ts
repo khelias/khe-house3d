@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { compileScene, ROLES, type CompileOptions } from '../../compiler/index.js';
 import { loadModel } from '../../core/index.js';
@@ -25,17 +25,11 @@ describe('the lit class table', () => {
 describe.each(FIXTURES)('classes x bands on %s', (fixture) => {
   const c = compileScene(modelOf(fixture), LIT);
   test('stays within the material budget', () => expect(c.stats.classBands).toBeLessThanOrEqual(40));
-  test('prints the arithmetic', () => {
-    const perBand: Record<string, string[]> = {};
-    for (const b of c.batches) (perBand[b.band] ??= []).push(b.class);
-    writeFileSync(`/private/tmp/claude-501/s/541381973110/scratchpad/counts-${fixture}.txt`, `bands=${c.bands} classesXbands=${c.stats.classBands} fills=${c.stats.fillBatches} shadow=${c.stats.shadowBatches} tris=${c.stats.triangles}`);
-  });
 });
 
 describe.skipIf(!existsSync(REAL))('classes x bands on the real house', () => {
-  test('prints the arithmetic, under the draw-call budget', () => {
+  test('is under the draw-call and material budgets', () => {
     const c = compileScene(loadModel(readFileSync(REAL, 'utf-8')), LIT);
-    writeFileSync('/private/tmp/claude-501/s/541381973110/scratchpad/real-counts.txt', JSON.stringify(c.stats));
     expect(c.stats.fillBatches + c.stats.edgeBatches).toBeLessThanOrEqual(100);
     expect(c.stats.classBands).toBeLessThanOrEqual(40);
   });

@@ -12,11 +12,17 @@ describe('compiled scene budgets (ADR-002 point 8, fixture-demo)', () => {
   test('draw calls (fills + edges) <= 100', () => expect(demo.stats.fillBatches + demo.stats.edgeBatches).toBeLessThanOrEqual(100));
   test('shadow draws <= 60', () => expect(demo.stats.shadowBatches).toBeLessThanOrEqual(60));
   test('triangles <= 150000', () => expect(demo.stats.triangles).toBeLessThanOrEqual(150_000));
-  test('build <= 80 ms (best of 5 warm runs, since the suite runs in parallel)', () => {
+  // CPU time, not wall time: the suite runs in parallel, and a runner with two cores makes wall time swing past the budget
+  test('build <= 80 ms of CPU (best of 5 warm runs)', () => {
     const model = modelOf('fixture-demo.md');
     compileScene(model, WIREFRAME);
-    const best = Math.min(...Array.from({ length: 5 }, () => compileScene(model, WIREFRAME).stats.buildMs));
-    expect(best).toBeLessThanOrEqual(80);
+    const cpu = (): number => {
+      const before = process.cpuUsage();
+      compileScene(model, WIREFRAME);
+      const used = process.cpuUsage(before);
+      return (used.user + used.system) / 1000;
+    };
+    expect(Math.min(...Array.from({ length: 5 }, cpu))).toBeLessThanOrEqual(80);
   });
   test('prints the counts', () => {
     console.info('fixture-demo', JSON.stringify(demo.stats));
