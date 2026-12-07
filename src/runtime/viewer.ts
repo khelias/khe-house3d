@@ -6,6 +6,7 @@
 // setLayer, reset, resize, dispose); the API is fixed at M4.
 import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { WebGPURenderer } from 'three/webgpu';
 import { compileScene, GROUND_BAND, GROUP_IDS, type CompiledScene, type GroupId } from '../compiler/index.js';
 import { homeBox, loadModel, modelFrame, storeysOf, type HouseModel } from '../core/index.js';
@@ -14,7 +15,7 @@ import { frameStep, homeCamera, isTap, syncCamera } from './frame.js';
 import { GlowDrivers } from './glows.js';
 import { Governor, startLevel, type Level, type QualityHint } from './governor.js';
 import { Levels } from './levels.js';
-import { createLightRig, type LightRig } from './lights.js';
+import { MAX_LIGHTS, createLightRig, type LightRig } from './lights.js';
 import { OVERLAY_STYLE, createOverlay, type Overlay, type OverlayChip, type OverlayDeps, type OverlayElement, type OverlayMarker } from './overlay.js';
 import { pickRoom, tapAction, type Tap } from './picking.js';
 import { SKY_ALT, createRig } from './rig.js';
@@ -42,6 +43,12 @@ export interface ViewerOptions {
   warmUp?: boolean;
   /** Turns the adaptive pixel ratio off: the device's ratio, capped at 2. */
   governor?: boolean;
+  /** Enables GPU timestamp queries on the renderer (for measurement). */
+  trackTimestamp?: boolean;
+  /** Uses Three.js ClusteredLighting on the renderer (for measurement). */
+  clustered?: boolean;
+  /** Dev-only measurement hook: pads real lights up to this count at the anchors' positions. */
+  padLights?: number;
   onFirstFrame?: () => void;
   onIdle?: () => void;
   onTap?: (tap: Tap) => void;
@@ -106,7 +113,12 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const governor = adaptive ? new Governor({ deviceRatio, startIndex: startLevel(deviceRatio, hint).index }) : null;
   let level: Level | null = governor ? governor.level : null;
 
-  const renderer = new WebGPURenderer({ antialias: true, forceWebGL: options.forceWebGL === true || !('gpu' in navigator) });
+  const renderer = new WebGPURenderer({
+    antialias: true,
+    forceWebGL: options.forceWebGL === true || !('gpu' in navigator),
+    trackTimestamp: options.trackTimestamp === true,
+  });
+  if (options.clustered) renderer.lighting = new ClusteredLighting();
   await renderer.init();
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
   const webgl2 = (renderer.backend as { isWebGLBackend?: boolean }).isWebGLBackend === true;
@@ -136,8 +148,24 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const rig = createRig(renderer, scene, { theme, mid, radius, lotBox: frame.lotBox, shadowMap: level ? level.shadowMap : 2048 });
 
   // real lights: Foto and Paris on WebGPU at the high tier only; elsewhere the glows are the night look
-  const realLights = lit && !webgl2 && options.quality !== 'low';
-  const lights = createLightRig(compiled.anchors, { real: realLights });
+  const padLights = options.padLights !== undefined && options.padLights > 0 ? Math.floor(options.padLights) : undefined;
+  const realLights = lit && options.quality !== 'low' && (!webgl2 || padLights !== undefined);
+  let anchors = compiled.anchors;
+  if (padLights && anchors.length > 0 && anchors.length < padLights) {
+    const padded = [...anchors];
+    for (let i = padded.length; i < padLights; i++) {
+      const base = anchors[i % anchors.length]!;
+      const ring = Math.floor(i / anchors.length);
+      const a = (i * Math.PI * 2) / padLights;
+      padded.push({
+        ...base,
+        group: 'static',
+        position: [base.position[0] + Math.cos(a) * (1.2 + ring), base.position[1], base.position[2] + Math.sin(a) * (1.2 + ring)],
+      });
+    }
+    anchors = padded;
+  }
+  const lights = createLightRig(anchors, { real: realLights, max: padLights ?? MAX_LIGHTS });
   scene.add(lights.root);
 
   const levels = new Levels(assembled, compiled.bands, options.level ?? null);

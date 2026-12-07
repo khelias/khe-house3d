@@ -2,6 +2,7 @@
 // the governor's level and frame time. Laptop-only; `npm run dev:build` bundles it.
 // For the picture tests: &markers=1 (the sample markers on) &governor=0 (a fixed pixel ratio) &panel=0 (no panel); window.__ready is set at the first idle.
 // ?fixture=fixture-demo &theme=simple|real|photo &sun=<degrees> &level=<k|roof> &forcewebgl=1 &nowarm=1 (skip the warm-up compile) &off=future (Tulevik starts off)
+import { TimestampQuery } from 'three/webgpu';
 import { createViewer, type Viewer } from '../src/runtime/index.js';
 import demo from '../tests/house3d/fixture-demo.md?raw';
 import model from '../tests/house3d/fixture-model.md?raw';
@@ -31,13 +32,26 @@ async function show(): Promise<void> {
   viewer?.dispose();
   viewer = null;
   const level = query.get('level');
+  const padLights = query.get('lights') ? Number(query.get('lights')) : undefined;
   let mounted = false;
   const v = await createViewer(el('view'), FIXTURES[fixtureSel.value] ?? demo, {
-    theme: themeSel.value as 'simple' | 'real' | 'photo', assets: 'house3d/assets/', sun: Number(sunIn.value), forceWebGL: query.get('forcewebgl') === '1', warmUp: query.get('nowarm') !== '1', governor: query.get('governor') !== '0', reduceMotion: query.get('instant') === '1', onIdle: () => { if (mounted) (window as unknown as { __ready?: boolean }).__ready = true; }, off: query.get('off') === 'future' ? ['future'] : [],
+    theme: themeSel.value as 'simple' | 'real' | 'photo',
+    assets: 'house3d/assets/',
+    sun: Number(sunIn.value),
+    forceWebGL: query.get('forcewebgl') === '1',
+    warmUp: query.get('nowarm') !== '1',
+    governor: query.get('governor') !== '0',
+    reduceMotion: query.get('instant') === '1',
+    trackTimestamp: query.get('timestamps') === '1',
+    clustered: query.get('clustered') === '1',
+    ...(padLights !== undefined && { padLights }),
+    onIdle: () => { if (mounted) (window as unknown as { __ready?: boolean }).__ready = true; },
+    off: query.get('off') === 'future' ? ['future'] : [],
     level: level === null || level === 'roof' ? null : Number(level),
   });
   if (mine !== token) { v.dispose(); return; }
   viewer = v;
+  if (query.get('detail') === '0') v.theme.setDetail?.(false);
   el('status').textContent = v.backend;
   levelSel.replaceChildren(new Option('roof on', 'roof'), ...Array.from({ length: v.compiled.bands }, (_, k) => new Option(`storey ${k}`, String(k))));
   levelSel.value = v.levels.level === null ? 'roof' : String(v.levels.level);
@@ -94,4 +108,48 @@ markers.addEventListener('change', setMarkers);
 el('home').addEventListener('click', () => viewer?.reset());
 el('sunv').textContent = `${sunIn.value}°`;
 void show();
-Object.assign(window, { runtime: { get viewer() { return viewer; } } });
+const median = (xs: readonly number[]): number | null => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+};
+
+async function measureFrames(count: number, warm = 10): Promise<{ medianRafMs: number | null; medianGpuMs: number | null; rafMs: number[]; gpuMs: number[] }> {
+  const v = viewer;
+  if (!v) throw new Error('viewer not ready');
+  const stepRaf = (): Promise<number> => {
+    v.invalidate();
+    return new Promise<number>((res) => requestAnimationFrame(res));
+  };
+  for (let i = 0; i < warm; i++) await stepRaf();
+  const rafMs: number[] = [];
+  let prev = await stepRaf();
+  for (let i = 0; i < count; i++) {
+    const at = await stepRaf();
+    rafMs.push(at - prev);
+    prev = at;
+  }
+  const gpuMs: number[] = [];
+  for (let i = 0; i < count; i++) {
+    await stepRaf();
+    const gpu = await v.renderer.resolveTimestampsAsync(TimestampQuery.RENDER).catch(() => undefined);
+    if (typeof gpu === 'number' && Number.isFinite(gpu) && gpu > 0) gpuMs.push(gpu);
+  }
+  return { medianRafMs: median(rafMs), medianGpuMs: median(gpuMs), rafMs, gpuMs };
+}
+
+async function measureNextFrame(action?: () => void): Promise<{ frameMs: number; gpuMs: number | null }> {
+  const v = viewer;
+  if (!v) throw new Error('viewer not ready');
+  await new Promise<number>((res) => requestAnimationFrame(res));
+  const t0 = performance.now();
+  action?.();
+  v.invalidate();
+  await new Promise<number>((res) => requestAnimationFrame(res));
+  const frameMs = performance.now() - t0;
+  const gpu = await v.renderer.resolveTimestampsAsync(TimestampQuery.RENDER).catch(() => undefined);
+  return { frameMs, gpuMs: typeof gpu === 'number' && Number.isFinite(gpu) ? gpu : null };
+}
+
+Object.assign(window, { runtime: { get viewer() { return viewer; }, measureFrames, measureNextFrame } });
