@@ -11,7 +11,7 @@ export const REAL_COLORS: Record<MaterialRole, string> = {
   cladding: '#e6e4df', roof: '#6e7377', frame: '#f0f0ed', base: '#8e8c87', trim: '#ebebe7',
   chimney: '#a9a7a1', unit: '#e4e4e0', glass: '#9fb8c4', interior: '#e4e3df', door: '#f2f1ed',
   floor: '#cdbfa8', tile: '#9a9690', deck: '#8a8178', paving: '#c4c0b8', lawn: '#7b9860',
-  outside: '#d8d6cc', hedge: '#44633d', crown: '#5d7c4b', trunk: '#5b4636', bark: '#e3ddd2',
+  outside: '#b7b6ad', hedge: '#44633d', crown: '#5d7c4b', trunk: '#5b4636', bark: '#e3ddd2',
   fence: '#5a5d60', neighbour: '#cfcac0', neighbourRoof: '#6f6b66', road: '#6b6b68', timber: '#8a6a4c',
   sand: '#d6c6a0', slide: '#9ed8c2', nest: '#3d4a5c', pad: '#3f8a4b', mat: '#202325',
   net: '#151719', mesh: '#2c2f31', stone: '#56595b', cut: '#2a2d30', skirting: '#c9a67c',
