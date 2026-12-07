@@ -41,6 +41,10 @@ export interface Theme {
   /** Two prop parts sharing a key share a material; required with `prop` for parts without a role. */
   propMaterialKey?(kind: string, part: string, band: number, finish: Finish): string;
   propMaterial?(kind: string, part: string, band: number, fade: Fade, finish: Finish): Material;
+  /** Maximum rooms supported by the theme's room-tint uniform array; assembleScene throws when a model has more. */
+  readonly roomCap?: number;
+  /** Updates one room's tint and night glow (warm, hover, selection, glow), 0 to 1. */
+  setRoomState?(index: number, warm: number, hover: number, selection: number, glow: number): void;
   /** Frees every material it made, for every scene. */
   dispose(): void;
 }

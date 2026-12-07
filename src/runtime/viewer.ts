@@ -7,7 +7,7 @@
 import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WebGPURenderer } from 'three/webgpu';
-import { compileScene, GROUP_IDS, type CompiledScene, type GroupId } from '../compiler/index.js';
+import { compileScene, GROUND_BAND, GROUP_IDS, type CompiledScene, type GroupId } from '../compiler/index.js';
 import { homeBox, loadModel, modelFrame, type HouseModel } from '../core/index.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type Theme } from '../materials/index.js';
 import { frameStep, homeCamera, isTap, syncCamera } from './frame.js';
@@ -17,6 +17,7 @@ import { createLightRig, type LightRig } from './lights.js';
 import { OVERLAY_STYLE, createOverlay, type Overlay, type OverlayChip, type OverlayDeps, type OverlayElement, type OverlayMarker } from './overlay.js';
 import { pickRoom, tapAction, type Tap } from './picking.js';
 import { SKY_ALT, createRig } from './rig.js';
+import { RoomTints } from './rooms.js';
 
 export type ThemeName = 'simple' | 'real' | 'photo';
 
@@ -70,6 +71,8 @@ export interface Viewer {
   setSun(altitude: number): void;
   setMarkers(list: readonly OverlayMarker[]): void;
   setRoomChips(list: readonly OverlayChip[] | null): void;
+  /** Selects a room floor or marker by id, or clears the selection with null (v1 setSelection). */
+  setSelection(id: string | null): void;
   /** What a tap at CSS pixel (x, y) of the view would do. */
   pick(x: number, y: number): Tap;
   reset(): void;
@@ -151,10 +154,13 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const rooms = model.rooms ?? [];
   const roomById = Object.fromEntries(rooms.map((r) => [r.id, r]));
   const storeys = compiled.bands;
+  const roomTints = new RoomTints(rooms, theme);
+  let selection: string | null = null;
+  const shownBand = (): number | undefined => (levels.level === null ? undefined : levels.level <= 0 ? GROUND_BAND : levels.level - 1);
   const overlayDeps: OverlayDeps = {
     camera, width: () => el.clientWidth, height: () => el.clientHeight, rooms, roomById, narrowBelow: 420, icon: () => '',
     options: { onMarker: options.onMarker, onRoom: options.onRoom }, reduceMotion,
-    roofFade: () => levels.fade(compiled.bands - 1), mode: () => levels.mode, selection: () => null, focus: () => null, markersOn: () => true,
+    roofFade: () => levels.fade(compiled.bands - 1), mode: () => levels.mode, selection: () => selection, focus: () => null, markersOn: () => true,
     invalidate: () => invalidate(), shown: () => levels.level ?? storeys - 1,
   } as OverlayDeps;
   // the overlay's host sits over the canvas and takes no pointer, so a drag that starts on a marker orbits
@@ -180,6 +186,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     let moving = false;
     if (syncCamera(controls, camera)) moving = true;
     if (levels.update(k)) moving = true;
+    if (roomTints.update(k, night)) moving = true;
     if (overlay.frame(dt)) moving = true;
     if (governor && dt > 0) {
       const next = governor.update(dt * 1000);
@@ -253,10 +260,30 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     const r = canvas.getBoundingClientRect();
     ndc.set((x / (r.width || 1)) * 2 - 1, -(y / (r.height || 1)) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const room = levels.level === null ? null : pickRoom(assembled.root, ray);
+    const room = levels.level === null ? null : pickRoom(assembled.root, ray, shownBand());
     return tapAction(overlay.at({ clientX: x + r.left, clientY: y + r.top }), room === null ? null : { room });
   }
   const onDown = (ev: PointerEvent): void => { down = local(ev); };
+  const onMove = (ev: PointerEvent): void => {
+    if (ev.pointerType && ev.pointerType !== 'mouse') return;
+    const mk = down ? null : overlay.at(ev);
+    overlay.hover(mk);
+    let room: number | null = null;
+    if (!mk && levels.level !== null) {
+      const [x, y] = local(ev);
+      const r = canvas.getBoundingClientRect();
+      ndc.set((x / (r.width || 1)) * 2 - 1, -(y / (r.height || 1)) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      room = pickRoom(assembled.root, ray, shownBand());
+    }
+    if (roomTints.setHover(room)) invalidate();
+    canvas.style.cursor = mk || room !== null ? 'pointer' : '';
+  };
+  const onLeave = (): void => {
+    overlay.hover(null);
+    if (roomTints.setHover(null)) invalidate();
+    canvas.style.cursor = '';
+  };
   const onUp = (ev: PointerEvent): void => {
     const d = down, up = local(ev);
     down = null;
@@ -270,6 +297,8 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     }
   };
   canvas.addEventListener('pointerdown', onDown);
+  canvas.addEventListener('pointermove', onMove);
+  canvas.addEventListener('pointerleave', onLeave);
   canvas.addEventListener('pointerup', onUp);
 
   // the first draw compiles the pipelines the future group and the fades would otherwise build on first use
@@ -296,11 +325,29 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       lights.setGroup(id, on);
       invalidate();
     },
-    setLevel(k, instant) { levels.setLevel(k, instant ?? reduceMotion); invalidate(); },
-    setMode(mode, instant) { levels.setMode(mode, instant ?? reduceMotion); invalidate(); },
+    setLevel(k, instant) {
+      levels.setLevel(k, instant ?? reduceMotion);
+      if (levels.level === null) roomTints.setHover(null);
+      invalidate();
+    },
+    setMode(mode, instant) {
+      levels.setMode(mode, instant ?? reduceMotion);
+      if (levels.level === null) roomTints.setHover(null);
+      invalidate();
+    },
     setSun(alt) { applySun(alt); invalidate(); },
-    setMarkers(list) { overlay.setMarkers(list); invalidate(); },
+    setMarkers(list) {
+      overlay.setMarkers(list);
+      roomTints.setMarkers(list);
+      invalidate();
+    },
     setRoomChips(list) { overlay.setRoomChips(list); invalidate(); },
+    setSelection(id) {
+      selection = id;
+      roomTints.setSelection(id);
+      overlay.rerender();
+      invalidate();
+    },
     pick,
     reset() { userMoved = false; goHome(); },
     invalidate,
@@ -312,6 +359,8 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       ro.disconnect();
       controls.dispose();
       canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerleave', onLeave);
       canvas.removeEventListener('pointerup', onUp);
       overlay.dispose();
       lights.dispose();

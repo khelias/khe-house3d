@@ -3,14 +3,27 @@
 // a band fades (the assembler flips it); glass, sheer and the floor's shade are permanently
 // transparent. A role is told apart from its class-mates by the vertex colour the assembler
 // writes, so the material reads `vertexColor` and the pattern multiplies it.
-import { AdditiveBlending, Color, DoubleSide, type Side } from 'three';
+import { AdditiveBlending, Color, DoubleSide, Vector4, type Side } from 'three';
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, LineBasicNodeMaterial, type Material, type Node } from 'three/webgpu';
-import { attribute, float, mix, smoothstep, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, float, mix, select, smoothstep, uniform, uniformArray, uv, vec2, vec3, vec4, vertexColor } from 'three/tsl';
 import type { CompileOptions, Finish, MaterialRole } from '../compiler/index.js';
 import { litClassOf } from './classes.js';
 import { OPACITY, roleColor, sheenOf } from './finishes.js';
 import { patternFor, type Pattern } from './tsl/index.js';
 import type { Fade, Theme } from './theme.js';
+
+/** Default cap on rooms in the theme's room-tint uniform array (vec4 per room: warm, hover, selection, glow). */
+export const MAX_ROOMS = 64;
+
+// v1 building.js / kit.js room tint and night glow constants for lit styles
+const LIT_WARM = new Color('#ffc56e');
+const LIT_HOVER = new Color('#6fe3ff');
+const LIT_SEL = new Color('#2b5aa0');
+const ROOM_GLOW = new Color('#ffb45a');
+const FLOOR_GLOW = 0.55;
+const GLASS_GLOW = 1.4;
+const LIT_GLASS = 0.8;
+const FLOOR_CLASSES = new Set(['planks', 'tiles', 'pavers']);
 
 /** The cladding and roof depend on the model's pattern; every other class has one look. */
 export function finishKey(cls: string, finish: Finish): string {
@@ -26,18 +39,31 @@ export interface LitOptions {
   replace?: readonly string[];
   /** A pattern for a class that the theme dresses itself (Foto's photographs); else the procedural one. */
   pattern?: (cls: string, finish: Finish) => Pattern | null;
+  /** Fixed capacity of the per-room tint/glow uniform array; defaults to MAX_ROOMS. */
+  roomCap?: number;
 }
 
 export class LitTheme implements Theme {
   readonly opaqueAtRest = true;
   readonly compile: CompileOptions;
+  readonly roomCap: number;
+  readonly roomStates: Vector4[];
+  protected readonly rooms: ReturnType<typeof uniformArray>;
   private readonly caches = new WeakMap<Fade, Map<string, Material>>();
   protected readonly made = new Set<Material>();
   /** The night's grade, 0 by day to 1 at night: the glows and pools of light come up with it (the viewer drives it). */
   readonly night = uniform(0);
 
   constructor(private readonly opts: LitOptions = {}) {
+    this.roomCap = opts.roomCap ?? MAX_ROOMS;
+    this.roomStates = Array.from({ length: this.roomCap }, () => new Vector4(0, 0, 0, 0));
+    this.rooms = uniformArray(this.roomStates, 'vec4');
     this.compile = { classOf: litClassOf, decor: true, edges: false, ...(opts.replace && { replace: opts.replace }) };
+  }
+
+  setRoomState(index: number, warm: number, hover: number, selection: number, glow: number): void {
+    const slot = this.roomStates[index];
+    if (slot) slot.set(warm, hover, selection, glow);
   }
 
   protected cacheOf(fade: Fade): Map<string, Material> {
@@ -61,18 +87,44 @@ export class LitTheme implements Theme {
     let m = cache.get(key);
     if (!m) {
       m = this.build(cls, fade, finish);
-      if (m instanceof MeshStandardNodeMaterial) this.applyFinal(cls, m);
+      if (m instanceof MeshStandardNodeMaterial) this.applyFinal(cls, m, fade);
       cache.set(key, m);
       this.made.add(m);
     }
     return m;
   }
 
-  /** Multiplies the final colour by the per-vertex night factor after any theme pattern or Foto photograph. */
-  protected applyFinal(_cls: string, m: MeshStandardNodeMaterial): void {
+  /** Applies room tints/glows and the per-vertex night factor after any theme pattern or Foto photograph. */
+  protected applyFinal(cls: string, m: MeshStandardNodeMaterial, fade: Fade): void {
+    const litBase = cls.split('+')[0]!.split(':')[0]!;
     const factor = mix(float(1), attribute('night', 'float'), this.night);
     const base = m.colorNode ? (m.colorNode as Node<'vec4'>).rgb : vec3(1);
+    if (FLOOR_CLASSES.has(litBase)) {
+      let col: Node<'vec3'> = base;
+      if (m.vertexColors) {
+        col = col.mul(vertexColor().rgb);
+        m.vertexColors = false;
+      }
+      const r = attribute('room', 'float');
+      const mask = select(r.greaterThanEqual(-0.5), float(1), float(0));
+      const st = this.rooms.element(r.round().max(0).min(this.roomCap - 1).toInt()) as unknown as Node<'vec4'>;
+      col = mix(col, vec3(LIT_WARM.r, LIT_WARM.g, LIT_WARM.b), st.x.mul(mask).mul(0.5));
+      col = mix(col, vec3(LIT_HOVER.r, LIT_HOVER.g, LIT_HOVER.b), st.y.mul(mask).mul(0.3));
+      col = mix(col, vec3(LIT_SEL.r, LIT_SEL.g, LIT_SEL.b), st.z.mul(mask).mul(0.25));
+      m.colorNode = vec4(col.mul(factor), 1);
+      m.emissiveNode = vec3(ROOM_GLOW.r, ROOM_GLOW.g, ROOM_GLOW.b).mul(st.w.mul(mask).mul(FLOOR_GLOW));
+      return;
+    }
     m.colorNode = vec4(base.mul(factor), 1);
+    if (litBase === 'glass') {
+      const r = attribute('room', 'float');
+      const mask = select(r.greaterThanEqual(-0.5), float(1), float(0));
+      const st = this.rooms.element(r.round().max(0).min(this.roomCap - 1).toInt()) as unknown as Node<'vec4'>;
+      const glow = st.w.mul(mask);
+      m.emissiveNode = vec3(ROOM_GLOW.r, ROOM_GLOW.g, ROOM_GLOW.b).mul(glow.mul(GLASS_GLOW));
+      const dayOp = OPACITY.glass!;
+      m.opacityNode = fade.mul(float(dayOp).add(float(LIT_GLASS - dayOp).mul(glow.min(1))));
+    }
   }
 
   /** The floor's soft shade along the walls: black, translucent, darkest at the wall (the plane's v = 0). */

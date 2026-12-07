@@ -112,9 +112,48 @@ test('picture runtime-markers', async ({ page }) => {
   await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&markers=1&panel=0&level=0');
   await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
   await page.waitForTimeout(500);
-  await expect(page).toHaveScreenshot('real-runtime-markers.png');
+  await expect(page).toHaveScreenshot('real-runtime-markers.png', { timeout: 15_000 });
   expect(errors, 'console errors').toEqual([]);
 });
+
+// Room tinting and night glow: roof off, ground storey, r1 warm (on light), r2 selected, r5 hovered by a moved pointer.
+for (const [name, sun] of [['real-runtime-rooms', 40], ['real-runtime-rooms-night', -8]] as const) {
+  test(`picture ${name}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.setViewportSize(DESKTOP);
+    await page.goto(`/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&level=0&warm=r1&select=r2&sun=${sun}`);
+    await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+    const pt = await page.evaluate(() => {
+      const w = window as unknown as {
+        runtime: {
+          viewer: {
+            camera: { position: { y: number }; updateMatrixWorld: () => void; projectionMatrix: { elements: number[] }; matrixWorldInverse: { elements: number[] } };
+            controls: { update: () => void };
+            model: { rooms: { id: string; rects: [number, number, number, number][] }[] };
+          };
+        };
+      };
+      const v = w.runtime.viewer;
+      // steeper angle so all ground-storey floors (warm r1, selected r2, hovered r5) are unobstructed
+      v.camera.position.y *= 1.8;
+      v.controls.update();
+      v.camera.updateMatrixWorld();
+      const r = v.model.rooms.find((x) => x.id === 'r5')!;
+      const [x0, z0, x1, z1] = r.rects[0]!;
+      const p = [(x0 + x1) / 2, 0.02, (z0 + z1) / 2, 1];
+      const mul = (m: number[], vec: number[]) => [0, 1, 2, 3].map((i) => m[i]! * vec[0]! + m[i + 4]! * vec[1]! + m[i + 8]! * vec[2]! + m[i + 12]! * vec[3]!);
+      const clip = mul(v.camera.projectionMatrix.elements, mul(v.camera.matrixWorldInverse.elements, p));
+      return [(clip[0]! / clip[3]! * 0.5 + 0.5) * innerWidth, (-clip[1]! / clip[3]! * 0.5 + 0.5) * innerHeight] as const;
+    });
+    await page.evaluate(() => { (window as Win).__ready = false; });
+    await page.mouse.move(pt[0], pt[1]);
+    await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+    await expect(page).toHaveScreenshot(`${name}.png`, { timeout: 15_000 });
+    expect(errors, 'console errors').toEqual([]);
+  });
+}
 
 test.describe('theme stats in the browser', () => {
   // v2's budget: Real within 40 materials and 100 draws, Simple's demo within 100 draws

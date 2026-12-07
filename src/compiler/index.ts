@@ -36,5 +36,5 @@ export function collectParts(model: HouseModel, only?: LayerId, slots: Slot[] = 
 export function compileScene(model: HouseModel, options: CompileOptions): CompiledScene {
   const started = performance.now();
   const bands = storeysOf(model).list.length, slots: Slot[] = [];
-  return batchParts(collectParts(model, undefined, slots), bands, options, finishOf(model), slots, started, lightAnchors(model));
+  return batchParts(collectParts(model, undefined, slots), bands, options, finishOf(model), slots, started, lightAnchors(model), (model.rooms ?? []).length);
 }

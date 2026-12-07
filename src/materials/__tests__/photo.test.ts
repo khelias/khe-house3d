@@ -117,6 +117,28 @@ describe('PhotoTheme on fixture-demo', () => {
     expect(hasNightAttr).toBe(true);
     scene.dispose();
   });
+  test('wires room tint into a Foto floor class (planks+oak) without adding materials', () => {
+    const theme = new PhotoTheme({ textures });
+    const compiled = compile(demo, theme);
+    const scene = assembleScene(compiled, theme);
+    let floorMat: MeshStandardNodeMaterial | null = null;
+    scene.root.traverse((o) => {
+      if (o instanceof Mesh && o.userData.class === 'planks+oak') floorMat = o.material as MeshStandardNodeMaterial;
+    });
+    expect(floorMat).toBeInstanceOf(MeshStandardNodeMaterial);
+    let hasRoomAttr = false;
+    const walk = (n: unknown, seen = new Set<unknown>()): void => {
+      if (!n || typeof n !== 'object' || seen.has(n)) return;
+      seen.add(n);
+      if ((n as { _attributeName?: string })._attributeName === 'room') hasRoomAttr = true;
+      for (const v of Object.values(n)) walk(v, seen);
+    };
+    walk((floorMat as unknown as MeshStandardNodeMaterial).colorNode);
+    expect(hasRoomAttr).toBe(true);
+    expect((floorMat as unknown as MeshStandardNodeMaterial).emissiveNode).not.toBeNull();
+    expect(scene.stats().materials).toBeLessThanOrEqual(40);
+    scene.dispose();
+  });
 });
 
 describe('the class split', () => {

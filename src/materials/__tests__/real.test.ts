@@ -132,6 +132,29 @@ describe('role colours', () => {
     expect(hasNightAttrNode).toBe(true);
     scene.dispose();
   });
+  test('wires room tint and emissive glow into floor classes and rejects models exceeding roomCap', () => {
+    const theme = new RealTheme(), compiled = compile('fixture-demo.md', theme);
+    const scene = assembleScene(compiled, theme);
+    let floorMat: MeshStandardNodeMaterial | null = null;
+    scene.root.traverse((o) => {
+      if (o instanceof Mesh && o.userData.class === 'planks') floorMat = o.material as MeshStandardNodeMaterial;
+    });
+    expect(floorMat).toBeInstanceOf(MeshStandardNodeMaterial);
+    let hasRoomAttr = false;
+    const walk = (n: unknown, visited = new Set<unknown>()): void => {
+      if (!n || typeof n !== 'object' || visited.has(n)) return;
+      visited.add(n);
+      if ((n as { _attributeName?: string })._attributeName === 'room') hasRoomAttr = true;
+      for (const v of Object.values(n)) walk(v, visited);
+    };
+    walk((floorMat as unknown as MeshStandardNodeMaterial).colorNode);
+    expect(hasRoomAttr).toBe(true);
+    expect((floorMat as unknown as MeshStandardNodeMaterial).emissiveNode).not.toBeNull();
+    scene.dispose();
+
+    const tiny = new RealTheme({ roomCap: 2 });
+    expect(() => assembleScene(compiled, tiny)).toThrow(/roomCap/);
+  });
 });
 
 describe('src/materials loads no asset', () => {

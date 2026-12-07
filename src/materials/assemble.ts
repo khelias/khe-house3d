@@ -113,6 +113,7 @@ function bakeProps(d: PropDraw, colorOf: ((part: PropPart) => Color) | null): Bu
   if (col) {
     out.setAttribute('color', new BufferAttribute(col, 3));
     out.setAttribute('night', new BufferAttribute(new Float32Array(vertices).fill(1), 1));
+    out.setAttribute('room', new BufferAttribute(new Float32Array(vertices).fill(-1), 1));
   }
   out.setIndex(new BufferAttribute(index, 1));
   out.computeBoundingSphere();
@@ -176,6 +177,9 @@ const shown = (o: Object3D): boolean => {
 };
 
 export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledScene {
+  if (theme.roomCap !== undefined && compiled.rooms > theme.roomCap) {
+    throw new Error(`model has ${compiled.rooms} rooms, exceeding theme roomCap (${theme.roomCap})`);
+  }
   const root = new Group();
   const bandGroups = new Map<number, Group>();
   const fades = new Map<number, Fade>();

@@ -14,12 +14,12 @@ export function roomAt(ranges: readonly Range[], vertex: number): number | null 
   return r ? r.id : null;
 }
 
-/** The nearest shown room floor under the ray, as the room's index in model.rooms. */
-export function pickRoom(root: Object3D, ray: Raycaster): number | null {
+/** The nearest shown room floor under the ray (restricted to `band` when given), as the room's index in model.rooms. */
+export function pickRoom(root: Object3D, ray: Raycaster, band?: number): number | null {
   const floors: Mesh[] = [];
   root.traverse((o) => {
     const ranges = o.userData.ranges as Range[] | undefined;
-    if (o instanceof Mesh && ranges?.some((r) => r.kind === 'room') && shown(o)) floors.push(o as Mesh);
+    if (o instanceof Mesh && ranges?.some((r) => r.kind === 'room') && (band === undefined || o.userData.band === band) && shown(o)) floors.push(o as Mesh);
   });
   const hits: Intersection[] = ray.intersectObjects(floors, false);
   for (const h of hits) {

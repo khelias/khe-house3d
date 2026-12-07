@@ -81,7 +81,7 @@ export interface Batch {
   roles: MaterialRole[];
   cast: boolean;
   receive: boolean;
-  /** Non-indexed; position, normal, uv and `role` (the role's index in ROLES) always, `color` and `room` when a part has them. */
+  /** Non-indexed; position, normal, uv, room (-1 for none) and `role` (the role's index in ROLES) always, `color` when a part has it. */
   geometry: BufferGeometry;
   ranges: Range[];
   parts: number;
@@ -161,6 +161,8 @@ export interface CompiledScene {
   edges: EdgeBatch[];
   /** The lift bands (one per storey). */
   bands: number;
+  /** Number of rooms in the model (the `room` vertex attribute runs -1 to rooms - 1). */
+  rooms: number;
   /** The model's finish, for a theme's patterned materials. */
   finish: Finish;
   /** Replaced things, one per item, for the kinds the options list. */

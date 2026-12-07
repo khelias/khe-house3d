@@ -66,6 +66,7 @@ async function tile(renderer: WebGPURenderer, cls: string): Promise<void> {
   const c = theme.roleColor(role, finish);
   g.setAttribute('color', new BufferAttribute(new Float32Array(Array.from({ length: 6 }, () => [c.r, c.g, c.b]).flat()), 3));
   g.setAttribute('night', new BufferAttribute(new Float32Array(6).fill(1), 1));
+  g.setAttribute('room', new BufferAttribute(new Float32Array(6).fill(-1), 1));
   const scene = new Scene();
   scene.add(new Mesh(g, theme.material(cls, 0, newFade(), finish)), new AmbientLight(0xffffff, AMBIENT));
   const camera = new OrthographicCamera(-2, 2, 2, -2, 1, 10);

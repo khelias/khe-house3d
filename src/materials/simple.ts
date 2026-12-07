@@ -2,9 +2,11 @@
 // at rest with the depth buffer left alone, as v1's: a faint tint of the surface under the outlines.
 // A role belongs to a tone (wall, roof, glass, green, furnishing) and a (tone, band) pair is one
 // material; every edge batch is one line colour.
-import { Color, DoubleSide, FrontSide, type Side } from 'three';
-import { LineBasicNodeMaterial, MeshBasicNodeMaterial, type Material } from 'three/webgpu';
+import { Color, DoubleSide, FrontSide, Vector4, type Side } from 'three';
+import { LineBasicNodeMaterial, MeshBasicNodeMaterial, type Material, type Node } from 'three/webgpu';
+import { attribute, float, mix, select, uniformArray, vec3, vec4 } from 'three/tsl';
 import type { CompileOptions, MaterialRole } from '../compiler/index.js';
+import { MAX_ROOMS } from './lit.js';
 import type { Fade, Theme } from './theme.js';
 
 type Tone = 'wall' | 'roof' | 'glass' | 'green' | 'furnishing';
@@ -18,6 +20,10 @@ const TONES: Record<Tone, { color: string; opacity: number; side: Side }> = {
   furnishing: { color: '#1b2c5e', opacity: 0.2, side: FrontSide },
 };
 const LINE = { color: '#6fe3ff', opacity: 0.75 };
+// v1 building.js simple floor tints: warm #6b4a1c x 0.85, hover #24407f x 0.6, selection #2b5aa0 x 0.7
+const SIMPLE_WARM = new Color('#6b4a1c');
+const SIMPLE_HOVER = new Color('#24407f');
+const SIMPLE_SEL = new Color('#2b5aa0');
 
 const TONE_OF: Record<MaterialRole, Tone> = {
   cladding: 'wall', frame: 'wall', base: 'wall', trim: 'wall', chimney: 'wall', interior: 'wall', door: 'wall', floor: 'wall', tile: 'wall', deck: 'wall', paving: 'wall', fence: 'wall', neighbour: 'wall', road: 'wall', timber: 'wall', sand: 'wall', slide: 'wall', nest: 'wall', pad: 'wall', mat: 'wall', net: 'wall', mesh: 'wall', stone: 'wall', cut: 'wall', skirting: 'wall', snow: 'wall', water: 'wall', splash: 'wall', car: 'wall', shade: 'wall', glow: 'wall',
@@ -29,9 +35,24 @@ const TONE_OF: Record<MaterialRole, Tone> = {
 
 export class SimpleTheme implements Theme {
   readonly opaqueAtRest = false;
+  readonly roomCap: number;
+  readonly roomStates: Vector4[];
+  private readonly rooms: ReturnType<typeof uniformArray>;
   // Materials read their band's fade uniform, so one cache per fade: another scene gets its own.
   private readonly caches = new WeakMap<Fade, Map<string, Material>>();
   private readonly made = new Set<Material>();
+
+  constructor(options: { roomCap?: number } = {}) {
+    this.roomCap = options.roomCap ?? MAX_ROOMS;
+    this.roomStates = Array.from({ length: this.roomCap }, () => new Vector4(0, 0, 0, 0));
+    this.rooms = uniformArray(this.roomStates, 'vec4');
+  }
+
+  setRoomState(index: number, warm: number, hover: number, selection: number, glow: number): void {
+    const slot = this.roomStates[index];
+    if (slot) slot.set(warm, hover, selection, glow);
+  }
+
   private cacheOf(fade: Fade): Map<string, Material> {
     let c = this.caches.get(fade);
     if (!c) this.caches.set(fade, (c = new Map<string, Material>()));
@@ -52,7 +73,18 @@ export class SimpleTheme implements Theme {
     let m = cache.get(key);
     if (!m) {
       const t = TONES[cls as Tone];
-      const mat = new MeshBasicNodeMaterial({ color: new Color(t.color), transparent: true, depthWrite: false, side: t.side });
+      const base = new Color(t.color);
+      const mat = new MeshBasicNodeMaterial({ color: base, transparent: true, depthWrite: false, side: t.side });
+      if (cls === 'wall') {
+        const r = attribute('room', 'float');
+        const mask = select(r.greaterThanEqual(-0.5), float(1), float(0));
+        const st = this.rooms.element(r.round().max(0).min(this.roomCap - 1).toInt()) as unknown as Node<'vec4'>;
+        let col: Node<'vec3'> = vec3(base.r, base.g, base.b);
+        col = mix(col, vec3(SIMPLE_WARM.r, SIMPLE_WARM.g, SIMPLE_WARM.b), st.x.mul(mask).mul(0.85));
+        col = mix(col, vec3(SIMPLE_HOVER.r, SIMPLE_HOVER.g, SIMPLE_HOVER.b), st.y.mul(mask).mul(0.6));
+        col = mix(col, vec3(SIMPLE_SEL.r, SIMPLE_SEL.g, SIMPLE_SEL.b), st.z.mul(mask).mul(0.7));
+        mat.colorNode = vec4(col, 1);
+      }
       mat.opacityNode = fade.mul(t.opacity);
       cache.set(key, (m = mat));
       this.made.add(mat);

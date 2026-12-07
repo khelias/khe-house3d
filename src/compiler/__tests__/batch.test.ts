@@ -1,9 +1,11 @@
 import { BoxGeometry, BufferGeometry } from 'three';
 import { describe, expect, test } from 'vitest';
 import { batchParts } from '../batch.js';
+import { compileScene } from '../index.js';
 import { box } from '../shapes.js';
 import { ROLES, type Part } from '../types.js';
 import { BY_ROLE, PLAIN_FINISH, WIREFRAME } from './options.js';
+import { FIXTURES, modelOf } from './parity-helpers.js';
 
 const part = (over: Partial<Part> = {}, at = 0): Part => ({
   layer: 'building', role: 'cladding', geometry: box([at, 0, at + 1, 1], [0, 1]), band: -1, group: 'static',
@@ -135,5 +137,32 @@ describe('batchParts', () => {
       expect(c.groups).toEqual([]);
       expect(c.stats).toMatchObject({ fillBatches: 0, edgeBatches: 0, triangles: 0, classBands: 0 });
     }
+  });
+
+  test.each(FIXTURES)('every compiled batch on %s carries `room` in -1..rooms-1 matching floors and glass', (fixture) => {
+    const model = modelOf(fixture), roomCount = (model.rooms ?? []).length;
+    const compiled = compileScene(model, BY_ROLE);
+    expect(compiled.rooms).toBe(roomCount);
+    expect(compiled.batches.length).toBeGreaterThan(0);
+    let floorVertices = 0, glassWithRoom = 0;
+    for (const b of compiled.batches) {
+      const room = b.geometry.attributes.room;
+      expect(room, b.key).toBeDefined();
+      expect(room!.count).toBe(b.geometry.attributes.position!.count);
+      for (let i = 0; i < room!.count; i++) {
+        const v = room!.getX(i);
+        expect(Number.isInteger(v) && v >= -1 && v < roomCount, `${b.key}[${i}]=${v}`).toBe(true);
+      }
+      for (const r of b.ranges) {
+        if (r.kind !== 'room') continue;
+        floorVertices += r.count;
+        for (let i = r.start; i < r.start + r.count; i++) expect(room!.getX(i)).toBe(r.id);
+      }
+      if (b.roles.includes('glass')) {
+        for (let i = 0; i < room!.count; i++) if (room!.getX(i) >= 0) glassWithRoom++;
+      }
+    }
+    expect(floorVertices).toBeGreaterThan(0);
+    expect(glassWithRoom).toBeGreaterThan(0);
   });
 });

@@ -30,12 +30,12 @@ function fill(count: number, size: number, value: number): BufferAttribute {
 }
 
 /** One part's geometry with exactly the attributes the batch carries. */
-function shaped(part: Part, withColor: boolean, withRoom: boolean): BufferGeometry {
+function shaped(part: Part, withColor: boolean): BufferGeometry {
   const src = flat(part.geometry), count = src.attributes.position!.count;
   const g = new BufferGeometry();
   for (const name of ['position', 'normal', 'uv']) g.setAttribute(name, src.attributes[name]!);
   if (withColor) g.setAttribute('color', src.attributes.color ?? fill(count, 3, 1));
-  if (withRoom) g.setAttribute('room', fill(count, 1, part.room ?? -1));
+  g.setAttribute('room', fill(count, 1, part.room ?? -1));
   g.setAttribute('role', fill(count, 1, ROLE_INDEX.get(part.role)!));
   return g;
 }
@@ -49,7 +49,7 @@ export const drawn = (p: Pick<Part, 'decor' | 'plain' | 'replaces'>, o: Pick<Com
   (o.decor || !p.decor) && (!o.decor || !p.plain) && !(p.replaces !== undefined && o.replace?.includes(p.replaces));
 
 export function batchParts(
-  all: readonly Part[], bands: number, options: CompileOptions, finish: Finish, slots: readonly Slot[] = [], started = performance.now(), anchors: readonly LightAnchor[] = [],
+  all: readonly Part[], bands: number, options: CompileOptions, finish: Finish, slots: readonly Slot[] = [], started = performance.now(), anchors: readonly LightAnchor[] = [], rooms = 0,
 ): CompiledScene {
   const parts = all.filter((p) => drawn(p, options));
   const byKey = new Map<string, Part[]>(), classes = new Map<MaterialRole, string>();
@@ -58,7 +58,9 @@ export function batchParts(
     if (c === undefined) classes.set(role, (c = options.classOf(role, finish)));
     return c;
   };
+  let maxRoom = rooms - 1;
   for (const p of parts) {
+    if (p.room !== undefined && p.room > maxRoom) maxRoom = p.room;
     if (!p.geometry.attributes.position || vertices(p.geometry) === 0) continue;
     const k = batchKey(p, classOf(p.role)), list = byKey.get(k);
     if (list) list.push(p);
@@ -67,8 +69,8 @@ export function batchParts(
   const batches: Batch[] = [];
   for (const [key, list] of byKey) {
     const first = list[0]!, cls = classOf(first.role);
-    const withColor = list.some((p) => p.geometry.attributes.color), withRoom = list.some((p) => p.room !== undefined);
-    const geos = list.map((p) => shaped(p, !!withColor, withRoom));
+    const withColor = list.some((p) => p.geometry.attributes.color);
+    const geos = list.map((p) => shaped(p, !!withColor));
     const ranges: Range[] = [];
     let start = 0;
     list.forEach((p, i) => {
@@ -99,5 +101,5 @@ export function batchParts(
   for (const p of all) p.geometry.dispose();
   const kept = slots.filter((s) => options.replace?.includes(s.kind));
   const groups = [...new Set([...batches.map((b) => b.group), ...edges.map((e) => e.group), ...kept.map((s) => s.group)])];
-  return { batches, edges, bands, finish, slots: kept, anchors: [...anchors], groups, stats: sceneStats(batches, edges, performance.now() - started) };
+  return { batches, edges, bands, rooms: maxRoom + 1, finish, slots: kept, anchors: [...anchors], groups, stats: sceneStats(batches, edges, performance.now() - started) };
 }

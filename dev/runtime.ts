@@ -33,7 +33,7 @@ async function show(): Promise<void> {
   const level = query.get('level');
   let mounted = false;
   const v = await createViewer(el('view'), FIXTURES[fixtureSel.value] ?? demo, {
-    theme: themeSel.value as 'simple' | 'real' | 'photo', assets: 'house3d/assets/', sun: Number(sunIn.value), forceWebGL: query.get('forcewebgl') === '1', warmUp: query.get('nowarm') !== '1', governor: query.get('governor') !== '0', onIdle: () => { if (mounted) (window as unknown as { __ready?: boolean }).__ready = true; }, off: query.get('off') === 'future' ? ['future'] : [],
+    theme: themeSel.value as 'simple' | 'real' | 'photo', assets: 'house3d/assets/', sun: Number(sunIn.value), forceWebGL: query.get('forcewebgl') === '1', warmUp: query.get('nowarm') !== '1', governor: query.get('governor') !== '0', reduceMotion: query.get('instant') === '1', onIdle: () => { if (mounted) (window as unknown as { __ready?: boolean }).__ready = true; }, off: query.get('off') === 'future' ? ['future'] : [],
     level: level === null || level === 'roof' ? null : Number(level),
   });
   if (mine !== token) { v.dispose(); return; }
@@ -55,12 +55,21 @@ async function show(): Promise<void> {
       `quality: ${q.level ? `level ${q.level.index}, pixel ratio ${q.level.pixelRatio}, shadow map ${q.level.shadowMap}, lights ${q.level.lights ? 'on' : 'off'}` : 'fixed'}; median frame ${q.frameMs.toFixed(1)} ms`;
   }, 500);
   setMarkers();
+  const select = query.get('select');
+  if (select) v.setSelection(select);
   mounted = true;
   v.invalidate();
 }
 
 function setMarkers(): void {
   if (!viewer) return;
+  const warm = query.get('warm');
+  if (warm) {
+    const r = (viewer.model.rooms ?? []).find((x) => x.id === warm);
+    const rc = r?.rects[0];
+    viewer.setMarkers(rc ? [{ id: 'warm-light', room: warm, icon: 'light', state: 'on', level: 1, pos: [(rc[0] + rc[2]) / 2, 2.2, (rc[1] + rc[3]) / 2] as const }] : []);
+    return;
+  }
   // one marker in the middle of each of the first three house rooms
   const houseRooms = (viewer.model.rooms ?? []).filter((r) => r.floor !== 'paving').map((r) => ({ id: r.id, rect: r.rects[0]! }));
   const states = ['on', 'alert', 'idle'] as const;

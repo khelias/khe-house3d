@@ -92,6 +92,14 @@ export interface OverlayMarker {
   at?: Vec3 | undefined;
   /** The device's position, which a view fan keeps. */
   pos?: Vec3 | undefined;
+  /** Light brightness 0 to 1 (defaults to 1 while 'on'). */
+  level?: number | undefined;
+  /** False keeps an 'on' marker from warming its room's floor. */
+  warm?: boolean | undefined;
+  /** Night glow of the marker's room (> 0 counts in any state, e.g. recent motion). */
+  glow?: number | undefined;
+  /** Indoor fixture id in model.fixtures driven by this marker. */
+  fixture?: string | undefined;
 }
 
 export interface ChipPart {
