@@ -64,7 +64,9 @@ export function buildSurroundings(ctx: BuildContext): Part[] {
     const rect = b.height <= ROOF_MAX_H ? boundingRect(b.outline) : null;
     const gable = rect && rect.area >= ROOF_AREA[0] && rect.area <= ROOF_AREA[1] && area(b.outline) >= ROOF_FILL * rect.area ? rect : null;
     const rise = gable ? Math.min(gable.half[1] * ROOF_PITCH, b.height * ROOF_RISE) : 0;
-    add({ ...own, role: 'neighbour', geometry: shade(prism(b.outline, 0, b.height - rise), () => tone), edges: 'solid', tag: 'neighbour' });
+    // a gabled neighbour is the cut block and its roof where a theme draws decor, and v1's wireframe block at full height where it does not
+    if (gable) add({ ...own, role: 'neighbour', geometry: shade(prism(b.outline, 0, b.height), () => tone), edges: 'solid', plain: true, tag: 'neighbour' });
+    add({ ...own, role: 'neighbour', geometry: shade(prism(b.outline, 0, b.height - rise), () => tone), edges: 'solid', ...(gable && { decor: true }), tag: 'neighbour' });
     if (gable) {
       const { ends, roof } = gableRoof(gable, b.height - rise, b.height);
       add({ ...own, role: 'neighbour', geometry: shade(ends, () => tone), decor: true, tag: 'gable' });

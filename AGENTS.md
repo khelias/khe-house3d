@@ -39,7 +39,21 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
 - `npm run dev:build -- --outDir DIR --emptyOutDir` bundles `dev/compiled.html`,
   a laptop-only page that compiles a fixture and shows it in SimpleTheme (orbit,
   fade each band, switch groups, read the counts); serve DIR with
-  `python3 -m http.server`. It is not part of the library or CI.
+  `python3 -m http.server`. It is not part of the library or CI. The same
+  bundle holds `dev/pictures.html` (the picture tests' page) and `dev/flip.html`
+  (frame times around a band's opaque-to-fading flip on a real GPU).
+- `npm run test:pictures` builds the dev bundle and runs the Playwright picture
+  tests: Simple, Päris and Foto on the made-up houses through WebGL2 on
+  SwiftShader, one baseline set in `tests/pictures/__snapshots__` for laptop and
+  CI, a tile per patterned class checked against its pattern-off mean, and the
+  theme budgets re-asserted in the browser. `npm run pictures:build &&
+  npx playwright test --update-snapshots` rewrites the baselines (fixtures only, never a real
+  house). It is not in `check.sh`.
+- `node scripts/house3d-v1-uvs.mjs --json > src/compiler/__tests__/v1-uvs.json`
+  rewrites the UV densities per patterned role that the compiler's UV test reads.
+- `node scripts/house3d-haze.mjs SCRATCH` (laptop, network) downloads Foto's
+  three skies' sources into a fresh SCRATCH and writes the baked horizon haze,
+  `src/materials/photo/generated/haze.ts`.
 - `python3 -I scripts/house3d_model.py --check FILE` validates a model.
 - `python3 -I scripts/house3d_viewer.py MODEL OUTDIR [--bake DIR]` builds the
   standalone viewer from a model's shareable layers, with DIR's baked contact
@@ -146,14 +160,24 @@ src/core/          v2's framework-free domain layer in TypeScript: the model's
 src/compiler/      v2's scene compiler: a model becomes parts (a semantic role,
                    world-space geometry, a lift band, a group and flags; no
                    colour, material or style), one builder per v1 layer in
-                   build/, then batches per (group, band, role, shadow flags)
-                   and edge batches; imports three's core classes only;
+                   build/, then batches per (group, band, material class,
+                   shadow flags) as a theme's options ask (its class of each
+                   role, decor, edges, replaced props as slots) and edge
+                   batches; imports three's core classes only;
                    __tests__/ holds the parity suite against v1-stats.json,
                    the budgets and a scan that keeps style out of the builders
 src/materials/     the themes on three's node materials (`three/webgpu`,
-                   `three/tsl`): SimpleTheme and assembleScene, which turns a
-                   compiled scene into a Group with a shared fade per band
-dev/               the laptop-only dev page over the compiler and SimpleTheme
+                   `three/tsl`): SimpleTheme (wireframe), RealTheme (Päris) and
+                   PhotoTheme (Foto) over LitTheme, classes.ts (the role-to-class
+                   table), finishes.ts (palette and sheen) and assembleScene,
+                   which turns a compiled scene into a Group with a shared fade
+                   per band; tsl/ the procedural patterns as node functions
+                   (no textures), photo/ Foto's KTX2 materials, baked haze and
+                   glTF props
+dev/               the laptop-only dev pages over the compiler and the themes
+                   (compiled, pictures for the picture tests, flip)
+tests/pictures/    Playwright picture tests of the themes on the made-up
+                   houses (baselines in __snapshots__)
 schema/            house3d.schema.json, the model format as JSON Schema 2020-12
                    (open objects, `additionalProperties: false` only where
                    house3d_model.py rejects unknown keys)

@@ -7,10 +7,10 @@ export interface Finish {
   cladding: { pattern: 'plain' } | { pattern: 'boards'; angle_deg: 0 | 45 | 90; board?: number; groove?: number };
   roof: { pattern: 'plain' | 'seam' | 'tile' };
   trims: { openings: boolean; corners: boolean; base: boolean; fascia: boolean };
-  /** The base strip's height in metres and the role it is drawn in (`base` when the model names it, else `frame`). */
-  base: { height: number; role: 'base' | 'frame' };
-  /** The role of the casings (opening trims, corner boards, fascias, posts): `trim` when the model names it, else `frame`. */
-  trim: { role: 'trim' | 'frame' };
+  /** The base strip's height in metres; it is drawn in role `base`, which a theme dresses as `frame` unless the model names a `base` surface. */
+  base: { height: number };
+  /** The surfaces the model names in `look.surfaces`, by v1 surface name: colour and the finishes it gives. */
+  surfaces: Readonly<Record<string, { color: string; roughness?: number; metalness?: number }>>;
 }
 
 const BASE_H = 0.12, BASE_RANGE = [0.05, 1] as const, BOARD_RANGE = [0.08, 0.4] as const, GROOVE_RANGE = [0.02, 0.25] as const;
@@ -19,10 +19,12 @@ const within = (v: unknown, [lo, hi]: readonly [number, number]): v is number =>
 /** kit.js resolveLook()'s geometry part; a surface counts as named when the model gives it a colour. */
 export function finishOf(model: HouseModel): Finish {
   const own = model.look;
-  const named = (k: string): boolean => {
-    const v = own?.surfaces?.[k];
-    return typeof v === 'string' || (typeof v === 'object' && v !== null && typeof v.color === 'string');
-  };
+  const surfaces: Record<string, { color: string; roughness?: number; metalness?: number }> = {};
+  for (const [k, v] of Object.entries(own?.surfaces ?? {})) {
+    const o = typeof v === 'string' ? { color: v } : v;
+    if (!o || typeof o !== 'object' || typeof o.color !== 'string') continue;
+    surfaces[k] = { color: o.color, ...(typeof o.roughness === 'number' && { roughness: o.roughness }), ...(typeof o.metalness === 'number' && { metalness: o.metalness }) };
+  }
   const c = own?.cladding && typeof own.cladding === 'object' ? own.cladding : { pattern: 'plain' as const };
   const cladding: Finish['cladding'] =
     c.pattern === 'boards'
@@ -48,7 +50,7 @@ export function finishOf(model: HouseModel): Finish {
     cladding,
     roof,
     trims,
-    base: { height: high ? (h) : BASE_H, role: named('base') ? 'base' : 'frame' },
-    trim: { role: named('trim') ? 'trim' : 'frame' },
+    base: { height: high ? h : BASE_H },
+    surfaces,
   };
 }

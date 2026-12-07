@@ -465,10 +465,16 @@ export function furnitureParts(ctx: BuildContext, add: (p: PartInit) => Part): v
     const [y0, y1] = f.y;
     const storey = ctx.storeyOf(f), floor = ctx.storeys.list[storey]?.floor ?? 0, band0 = bandOf(ctx, storey);
     const surf = (name: string): string => (f.finish ? FINISHES[f.finish]?.[name] : undefined) ?? name;
+    // a theme that draws a plant's model takes this slot, fitted to the plant's box, and drops its shapes
+    const replaces = f.kind === 'plant' ? (f.bloom ? 'plant-bloom' : 'plant') : undefined;
+    if (replaces) {
+      const [px0, pz0, px1, pz1] = f.circle ? [f.circle[0] - f.circle[2], f.circle[1] - f.circle[2], f.circle[0] + f.circle[2], f.circle[1] + f.circle[2]] : (f.rect ?? [0, 0, 0, 0]);
+      if (f.circle || f.rect) ctx.slots.push({ kind: replaces, group: 'static', band: band0, cast: false, receive: true, at: [(px0 + px1) / 2, y0, (pz0 + pz1) / 2], turn: 0, fit: [px1 - px0, y1 - y0, pz1 - pz0] });
+    }
     const roleOf = (name: string): MaterialRole => name.split(':')[0] as MaterialRole;
     // a furniture part: the item's own box or cylinder is what the simple style outlines
     const emit = (name: string, geometry: BufferGeometry, whole: boolean, tag = 'furniture'): void => {
-      add({ role: roleOf(name), geometry, band: band0, cast: false, receive: true, edges: whole ? 'solid' : 'none', tag });
+      add({ role: roleOf(name), geometry, band: band0, cast: false, receive: true, edges: whole ? 'solid' : 'none', tag, ...(replaces && { replaces }) });
     };
     const rectBox = (name: string, rect: R4, a: number, b: number): void => {
       if (rect[2] - rect[0] < 0.005 || rect[3] - rect[1] < 0.005 || b - a < 0.002) return;

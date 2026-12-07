@@ -34,7 +34,7 @@ export const buildBuilding: LayerBuilder = (ctx: BuildContext) => {
   const rooms = model.rooms ?? [];
   const walls = model.walls ?? [];
   const top = st.list.length - 1;
-  const trimRole = finish.trim.role;
+  const trimRole = 'trim';
   const W = wallBuilder(ctx, add);
 
   // the carport roof: a fascia and soffit in the casings' role, the roof's on top only; with bands a

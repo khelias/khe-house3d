@@ -17,6 +17,14 @@ const POT = { r: 0.24, h: 0.42, plant: 0.32 };
 const LAMP_HEAD = 2.15; // the glowing head's underside
 const LAMP = { pole: 0.045, head: [0.26, 0.14] as const, cap: 0.03, foot: [0.1, 0.12] as const };
 
+// the box [w, h, d] a model is fitted into in place of each kind's shapes (v1 props.js FIT): the pot's a size up
+// with its leaves spreading past the rim; the mailbox and the lamp post keep their own size
+const FIT: Record<string, readonly [number, number, number]> = {
+  bin: [BIN.w, BIN.h, BIN.d],
+  garden_table: [2 * TABLE.r, TABLE.chair[1] + TABLE.back, 2 * (TABLE.gap + TABLE.chair[2] / 2)],
+  pot: [3.75 * POT.r, 1.25 * (POT.h + POT.plant), 3.75 * POT.r],
+};
+
 type P3 = readonly [number, number, number];
 type Draw = (put: (geo: BufferGeometry, role: MaterialRole, at: P3, scale?: P3) => void) => void;
 
@@ -76,8 +84,11 @@ export const buildProps: LayerBuilder = (ctx) => {
       if (list) list.push(geo);
       else byRole.set(role, [geo]);
     });
+    // v1's model name for the kind; a theme that draws the model itself takes the slot and drops the shapes
+    const kind = p.kind.replace('_', '-');
+    ctx.slots.push({ kind, group: 'static', band: -1, cast: true, receive: true, at: [at[0], floor, at[1]], turn, fit: FIT[p.kind] ?? null });
     byRole.forEach((geos, role) => {
-      add({ role, geometry: merge(geos).rotateY(turn).translate(at[0], floor, at[1]), cast: true, receive: true, tag: p.kind });
+      add({ role, geometry: merge(geos).rotateY(turn).translate(at[0], floor, at[1]), cast: true, receive: true, replaces: kind, tag: p.kind });
     });
   }
   return parts;

@@ -11,7 +11,7 @@ export const buildPergola: LayerBuilder = (ctx) => {
   if (!p) return parts;
   const [x0, z0, x1, z1] = p.rect, Hp = p.height ?? 0, n = p.modules || 1;
   const W = (x1 - x0) / n, D = z1 - z0;
-  const role = ctx.finish.trim.role;
+  const role = 'trim';
   const frame = (rect: [number, number, number, number], y: [number, number], tag: string): void => {
     add({ role, geometry: box(rect, y), cast: true, receive: false, edges: 'solid', tag });
   };

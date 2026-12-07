@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'vitest';
+import { drawn } from '../batch.js';
 import { collectParts } from '../index.js';
 import { ROLES, type GroupId, type LayerId, type Part } from '../types.js';
+import { WIREFRAME } from './options.js';
+import stats from './v1-stats.json';
 import { AREA_REL, BBOX_M, expectLayerParity, FIXTURES, geoStats, modelOf } from './parity-helpers.js';
+
+const v1stats = stats as unknown as Record<string, { simple: { layers: Record<string, { bbox: [number[], number[]] | null }> } }>;
 
 // v1's numbers for the synthetic future list below, which no fixture matches (float32 against double drift)
 type V1 = { triangles: number; area: number; bbox: [number[], number[]] };
@@ -58,7 +63,22 @@ describe('surroundings', () => {
       expect(bbox.max.y).toBeCloseTo(-0.01, 6);
     });
     expect(parts.filter((p) => p.tag === 'roof').every((p) => p.decor)).toBe(true);
-    expect(parts.filter((p) => p.tag === 'neighbour').every((p) => !p.decor && p.edges === 'solid')).toBe(true);
+    expect(parts.filter((p) => p.tag === 'neighbour').every((p) => p.edges === 'solid')).toBe(true);
+  });
+  test('a gabled neighbour is a full-height block for a theme without decor, and the cut block, ends and roof for one with', () => {
+    const gabled = parts.filter((p) => p.tag === 'neighbour' && (p.plain || p.decor));
+    expect(gabled.length).toBeGreaterThan(0);
+    expect(gabled.filter((p) => p.plain)).toHaveLength(gabled.filter((p) => p.decor).length);
+    expect(parts.some((p) => p.tag === 'gable' && p.decor)).toBe(true);
+  });
+  test('the wireframe style draws the surroundings as v1 does: full height, the same bounding box', () => {
+    const drawnParts = parts.filter((p) => drawn(p, WIREFRAME));
+    const want = v1stats['fixture-demo.md']!.simple.layers.surroundings!.bbox!;
+    const { bbox } = geoStats(drawnParts.map((p) => p.geometry));
+    expect(drawnParts.some((p) => p.tag === 'roof' || p.tag === 'gable')).toBe(false);
+    // the street lies 1 cm under the ground in both styles here (v1's wireframe draws it at 0): the lowest point is the one difference
+    [bbox.min, bbox.max].forEach((pt, k) => pt.toArray().forEach((v, d) => { if (!(k === 0 && d === 1)) expect(Math.abs(v - want[k]![d]!)).toBeLessThan(1e-4); }));
+    expect(bbox.max.y).toBeCloseTo(7.1, 4);
   });
 });
 

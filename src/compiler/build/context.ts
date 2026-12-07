@@ -2,7 +2,7 @@
 // and declarative flags; a theme decides what a role looks like.
 import type { HouseModel, ItemLike, PlanFrame, RoofFrame, Storeys, Vec2 } from '../../core/index.js';
 import type { Finish } from '../finish.js';
-import type { LayerId, Part } from '../types.js';
+import type { LayerId, Part, Slot } from '../types.js';
 
 export interface BuildContext {
   model: HouseModel;
@@ -13,6 +13,8 @@ export interface BuildContext {
   /** The outlines of the pit under the ground (core pitOf), which ground-level surfaces leave open. */
   pit: Vec2[][];
   finish: Finish;
+  /** Replaceable things (glTF props in a theme that draws them), one per item; the compiler keeps the kinds a theme replaces. */
+  slots: Slot[];
   /** A wall's, room's or chimney's storey: its level, else the ground's. */
   levelOf: (o: { level?: number }) => number;
   /** A piece of furniture's or a fixture's storey. */

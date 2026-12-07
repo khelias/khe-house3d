@@ -129,8 +129,8 @@ describe('building', () => {
   test('the fascia on a roof is in the casings role, the roof itself is not', () => {
     const parts = collectParts(modelOf('fixture-demo.md'), 'building').filter((p) => p.tag === 'roof');
     expect(parts.some((p) => p.role === 'roof')).toBe(true);
-    // the demo names a trim surface, so the fascia is `trim`
-    expect(finishOf(modelOf('fixture-demo.md')).trim.role).toBe('trim');
+    // the fascia is always drawn in `trim`; a theme resolves it to `frame` when the model names no trim surface
+    expect(finishOf(modelOf('fixture-demo.md')).surfaces.trim).toBeDefined();
     expect(parts.some((p) => p.role === 'trim')).toBe(true);
     expect(parts.some((p) => p.role === 'frame')).toBe(false);
   });

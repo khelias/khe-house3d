@@ -9,7 +9,7 @@ export function sceneStats(batches: readonly Batch[], edges: readonly EdgeBatch[
     edgeBatches: edges.length,
     shadowBatches: batches.filter((b) => b.cast).length,
     triangles,
-    roleBands: new Set(batches.map((b) => `${b.role}|${b.band}`)).size,
+    classBands: new Set(batches.map((b) => `${b.class}|${b.band}`)).size,
     buildMs,
   };
 }

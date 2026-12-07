@@ -41,8 +41,9 @@ function show(name: string): void {
   assembled?.dispose();
   if (assembled) scene.remove(assembled.root);
   const text = FIXTURES[name] ?? demo;
-  compiled = compileScene(loadModel(text));
-  assembled = assembleScene(compiled, new SimpleTheme());
+  const theme = new SimpleTheme();
+  compiled = compileScene(loadModel(text), theme.compile);
+  assembled = assembleScene(compiled, theme);
   scene.add(assembled.root);
 
   const groups = el('groups');

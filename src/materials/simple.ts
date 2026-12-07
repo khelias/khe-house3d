@@ -4,7 +4,7 @@
 // material; every edge batch is one line colour.
 import { Color, DoubleSide, FrontSide, type Side } from 'three';
 import { LineBasicNodeMaterial, MeshBasicNodeMaterial, type Material } from 'three/webgpu';
-import type { MaterialRole } from '../compiler/types.js';
+import type { CompileOptions, MaterialRole } from '../compiler/index.js';
 import type { Fade, Theme } from './theme.js';
 
 type Tone = 'wall' | 'roof' | 'glass' | 'green' | 'furnishing';
@@ -19,18 +19,13 @@ const TONES: Record<Tone, { color: string; opacity: number; side: Side }> = {
 };
 const LINE = { color: '#6fe3ff', opacity: 0.75 };
 
-const TONE_OF: Partial<Record<MaterialRole, Tone>> = {
+const TONE_OF: Record<MaterialRole, Tone> = {
+  cladding: 'wall', frame: 'wall', base: 'wall', trim: 'wall', chimney: 'wall', interior: 'wall', door: 'wall', floor: 'wall', tile: 'wall', deck: 'wall', paving: 'wall', fence: 'wall', neighbour: 'wall', road: 'wall', timber: 'wall', sand: 'wall', slide: 'wall', nest: 'wall', pad: 'wall', mat: 'wall', net: 'wall', mesh: 'wall', stone: 'wall', cut: 'wall', skirting: 'wall', snow: 'wall', water: 'wall', splash: 'wall', car: 'wall', shade: 'wall',
   roof: 'roof', neighbourRoof: 'roof',
-  glass: 'glass', sheer: 'glass', blackGlass: 'glass', screen: 'glass', mirror: 'glass',
-  lawn: 'green', outside: 'green', hedge: 'green', crown: 'green', leaf: 'green', trunk: 'green', bark: 'green', bloom: 'green', pot: 'green',
-  furniture: 'furnishing', linen: 'furnishing', fabric: 'furnishing', oak: 'furnishing', worktop: 'furnishing', cabinet: 'furnishing',
-  kitchen: 'furnishing', kitchenTop: 'furnishing', handle: 'furnishing', steel: 'furnishing', rug: 'furnishing', sofa: 'furnishing',
-  anthracite: 'furnishing', white: 'furnishing', sanitary: 'furnishing', stones: 'furnishing', darkOak: 'furnishing', mediumOak: 'furnishing',
-  shell: 'furnishing', canvas: 'furnishing', artA: 'furnishing', artB: 'furnishing', artC: 'furnishing', artD: 'furnishing',
-  brushGround: 'furnishing', brushA: 'furnishing', brushB: 'furnishing', brushC: 'furnishing', brushD: 'furnishing',
-  rattan: 'furnishing', unit: 'furnishing', tubLiner: 'furnishing', tubWood: 'furnishing',
+  glass: 'glass', blackGlass: 'glass', screen: 'glass', sheer: 'glass', mirror: 'glass',
+  lawn: 'green', outside: 'green', hedge: 'green', crown: 'green', trunk: 'green', bark: 'green', pot: 'green', leaf: 'green', bloom: 'green',
+  unit: 'furnishing', linen: 'furnishing', fabric: 'furnishing', oak: 'furnishing', worktop: 'furnishing', cabinet: 'furnishing', furniture: 'furnishing', kitchen: 'furnishing', kitchenTop: 'furnishing', handle: 'furnishing', steel: 'furnishing', rug: 'furnishing', sofa: 'furnishing', anthracite: 'furnishing', white: 'furnishing', sanitary: 'furnishing', stones: 'furnishing', darkOak: 'furnishing', mediumOak: 'furnishing', shell: 'furnishing', canvas: 'furnishing', artA: 'furnishing', artB: 'furnishing', artC: 'furnishing', artD: 'furnishing', brushGround: 'furnishing', brushA: 'furnishing', brushB: 'furnishing', brushC: 'furnishing', brushD: 'furnishing', tubWood: 'furnishing', tubLiner: 'furnishing', rattan: 'furnishing',
 };
-const toneOf = (role: MaterialRole): Tone => TONE_OF[role] ?? 'wall';
 
 export class SimpleTheme implements Theme {
   readonly opaqueAtRest = false;
@@ -43,20 +38,20 @@ export class SimpleTheme implements Theme {
     return c;
   }
 
-  draws(item: { decor: boolean }): boolean {
-    return !item.decor;
-  }
-  materialKey(role: MaterialRole, band: number): string {
-    return `${toneOf(role)}|${band}`;
+  /** Decor off, edges on; a class is a tone. */
+  readonly compile: CompileOptions = { classOf: (role) => TONE_OF[role], decor: false, edges: true };
+
+  materialKey(cls: string, band: number): string {
+    return `${cls}|${band}`;
   }
   edgeKey(band: number): string {
     return `edge|${band}`;
   }
-  material(role: MaterialRole, band: number, fade: Fade): Material {
-    const key = this.materialKey(role, band), cache = this.cacheOf(fade);
+  material(cls: string, band: number, fade: Fade): Material {
+    const key = this.materialKey(cls, band), cache = this.cacheOf(fade);
     let m = cache.get(key);
     if (!m) {
-      const t = TONES[toneOf(role)];
+      const t = TONES[cls as Tone];
       const mat = new MeshBasicNodeMaterial({ color: new Color(t.color), transparent: true, depthWrite: false, side: t.side });
       mat.opacityNode = fade.mul(t.opacity);
       cache.set(key, (m = mat));

@@ -15,7 +15,7 @@ const FASCIA_LIP = 0.05;
 export function buildRoofs(ctx: BuildContext, add: Emit, band: number, lifted: Roles, buildWall: (band: number, w: WallSpec, m: Roles) => void): void {
   const { model, roof, finish } = ctx;
   const fascia = finish.trims.fascia;
-  const bandRole: MaterialRole = fascia ? finish.trim.role : 'frame';
+  const bandRole: MaterialRole = fascia ? 'trim' : 'frame';
   const lipOf = (thick: number): number => (fascia ? Math.min(FASCIA_LIP, thick / 2) : 0);
   const put = (geometry: BufferGeometry, role: MaterialRole): void => {
     add({ role, geometry, band, cast: true, receive: true, edges: 'solid', tag: 'roof' });

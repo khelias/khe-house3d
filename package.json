@@ -33,12 +33,14 @@
   "scripts": {
     "prepublishOnly": "npm run check",
     "gen:validator": "node scripts/gen-schema-validator.mjs",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p dev/tsconfig.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p dev/tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
     "build": "vite build",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
-    "dev:build": "vite build --config vite.dev.config.ts"
+    "dev:build": "vite build --config vite.dev.config.ts",
+    "pictures:build": "vite build --config vite.dev.config.ts --outDir ../.pictures-build --emptyOutDir && node scripts/pictures-assets.mjs .pictures-build",
+    "test:pictures": "npm run pictures:build && playwright test"
   },
   "peerDependencies": {
     "three": ">=0.187.0"
@@ -50,6 +52,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.65.1",
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
     "ajv": "^8.20.0",

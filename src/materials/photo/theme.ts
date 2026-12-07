@@ -1,0 +1,319 @@
+// PhotoTheme (Foto): Päris's materials with the photographs over them (v1 house3d/scene/photo.js), as
+// node materials: a detail photograph per house surface in world space, the photographed lawn, meadow,
+// road and paving, the photographed sky as background and environment, and a backdrop and meadow fog in
+// the baked horizon haze. Built from loaded KTX2 maps (PhotoTheme.load) or from none: a map that is
+// missing leaves its surface as Päris draws it, so the asset-free theme is Päris plus the haze.
+import { BackSide, type BufferGeometry, Color, EquirectangularReflectionMapping, Fog, Mesh, RepeatWrapping, Scene, SphereGeometry, type Texture } from 'three';
+import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, PMREMGenerator, type Material, type Node, type NodeBuilder, type WebGPURenderer } from 'three/webgpu';
+import { asin, cameraFar, cameraPosition, clamp, float, max, mix, normalMap, positionGeometry, positionLocal, positionView, positionWorld, reference, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { CompileOptions, Finish } from '../../compiler/index.js';
+import { finishKey, LitTheme } from '../lit.js';
+import { patternFor } from '../tsl/index.js';
+import type { Fade, PropModel } from '../theme.js';
+import { DETAILS, SURFACES, isDetail, isSurface, photoClassOf, photoFiles, splitClass, type SurfaceName } from './details.js';
+import { Haze, detailNodes, lawnColor, meadowColor } from './nodes.js';
+import { SKIES, type SkyName } from './skies.js';
+import { MODELS, PROP_KINDS, mapFile, modelFile, modelMapFiles, modelMaterial, parseModels, propModel, wholeKinds } from './props.js';
+
+export type Quality = 'low' | 'medium' | 'high';
+
+/** What a PhotoTheme is built from; every texture optional. */
+export interface PhotoAssets {
+  quality?: Quality;
+  /** KTX2 maps by file name (details.ts), wrapping set. */
+  textures?: Readonly<Record<string, Texture>>;
+  /** The skies' panoramas; a sky without one is drawn from the haze (flat). */
+  skies?: Partial<Record<SkyName, Texture>>;
+  /** The glTF props by kind (house3d/assets/<kind>.glb), their maps among `textures`. */
+  models?: Readonly<Record<string, PropModel>>;
+  /** Kinds drawn as models; by default those whose model and colour maps are all in (v1 `whole`). Only kinds with a model count. */
+  replace?: readonly string[];
+}
+
+export interface PhotoEnvironment {
+  /** The panorama, or the haze's median colour for a flat sky. */
+  background: Texture | Color;
+  environment: Texture;
+  /** Radians about y for scene.backgroundRotation and environmentRotation: the panorama's sun at ours. */
+  rotation: number;
+  backgroundIntensity: number;
+  environmentIntensity: number;
+  /** For scene.fog's colour: the sky's horizon in its light. */
+  fog: Color;
+  dispose(): void;
+}
+
+// v1's sky light: the panorama and haze at SKY, the environment at ENV, both dimmed with daylight
+// (the dusk's with its square); the backdrop at BACKDROP of the far plane, drawn up to BACKDROP_TOP
+// radians; the meadow fogs out to MEADOW_FOG of the way to it.
+const SKY = 0.75, ENV = 0.45, BACKDROP = 0.9, BACKDROP_TOP = 0.1, MEADOW_FOG = 0.8, NORMAL = 0.6;
+export const daylight = (alt: number): number => Math.min(1, Math.max(0.06, (alt + 6) / 14));
+
+/** The lit classes whose Päris pattern a surface photograph replaces. */
+const SURFACE_OF_LIT: Partial<Record<string, SurfaceName>> = { lawn: 'grass', road: 'asphalt', pavers: 'paving' };
+
+/** The meadow's material: the scene's fog replaced by one into the haze behind it, reaching the backdrop. */
+class MeadowMaterial extends MeshStandardNodeMaterial {
+  constructor(private readonly haze: Haze) {
+    super();
+  }
+  override setupFog(builder: NodeBuilder, out: Node): Node {
+    const fog = (builder as NodeBuilder & { scene?: { fog?: unknown } }).scene?.fog;
+    if (!(fog instanceof Fog)) return super.setupFog(builder, out);
+    const o = out as Node<'vec4'>;
+    const f = smoothstep(reference('near', 'float', fog), max(cameraFar.mul(BACKDROP * MEADOW_FOG), reference('far', 'float', fog)), positionView.z.negate());
+    return vec4(mix(o.rgb, this.haze.at(positionWorld.sub(cameraPosition)), f), o.a);
+  }
+}
+
+export class PhotoTheme extends LitTheme {
+  override readonly compile: CompileOptions;
+  readonly quality: Quality;
+  readonly haze = new Haze();
+  /** The lawn's night grade, 0 to 1 (M3 drives it). */
+  readonly night = uniform(0);
+  private readonly tex: Readonly<Record<string, Texture>>;
+  private shell: Mesh | null = null;
+  private readonly models: Readonly<Record<string, PropModel>>;
+  private readonly propCaches = new WeakMap<Fade, Map<string, Material>>();
+
+  constructor(private readonly assets: PhotoAssets = {}) {
+    const tex = assets.textures ?? {}, models = assets.models ?? {};
+    const replace = (assets.replace ?? wholeKinds(models, tex)).filter((k) => models[k]);
+    super({
+      replace,
+      pattern: (cls, finish) => {
+        const s = SURFACE_OF_LIT[cls];
+        return s && tex[SURFACES[s].map] ? null : patternFor(cls, finish);
+      },
+    });
+    this.tex = tex;
+    this.quality = assets.quality ?? 'high';
+    this.models = models;
+    this.compile = { classOf: photoClassOf, decor: true, edges: false, replace };
+  }
+
+  /**
+   * The asset-free layout with the props' geometry, for counting in Node: no textures, the models parsed
+   * from `.glb` bytes by kind, every parsed kind replaced (its parts then plain, in their tint or white).
+   */
+  static async layout({ quality = 'high', glb }: { quality?: Quality; glb: Readonly<Record<string, ArrayBuffer>> }): Promise<PhotoTheme> {
+    const models = await parseModels(glb);
+    return new PhotoTheme({ quality, models, replace: Object.keys(models) });
+  }
+
+  /**
+   * Loads the maps and skies from `base` (house3d/assets/ as served, the Basis transcoder in its
+   * `basis/`), through the renderer's compressed formats (`await renderer.init()` first). Whatever fails
+   * to load is left out; the theme always comes back. `flatSky` skips the panoramas and draws the sky from the haze.
+   * `props` (default: every kind) are the glTF props loaded with their maps; a kind whose model or a colour map fails keeps its shapes.
+   */
+  static async load(
+    base: string,
+    { quality = 'high', renderer, flatSky = false, props = PROP_KINDS }: { quality?: Quality; renderer: WebGPURenderer; flatSky?: boolean; props?: readonly string[] },
+  ): Promise<PhotoTheme> {
+    const root = base.endsWith('/') ? base : `${base}/`;
+    let loader: KTX2Loader;
+    try {
+      loader = new KTX2Loader().setTranscoderPath(`${root}basis/`).detectSupport(renderer);
+    } catch {
+      return new PhotoTheme({ quality });
+    }
+    const get = (file: string): Promise<Texture | null> => loader.loadAsync(root + file).catch(() => null);
+    const kinds = props.filter((k) => MODELS[k]), modelMaps = modelMapFiles(kinds, quality === 'high');
+    const files = photoFiles(quality === 'high'), skyNames: SkyName[] = flatSky ? [] : ['day', 'dusk'];
+    const gltf = new GLTFLoader();
+    const [maps, skies, partMaps, gltfs] = await Promise.all([
+      Promise.all(files.map(get)), Promise.all(skyNames.map((s) => get(SKIES[s].file))), Promise.all(modelMaps.map(get)),
+      Promise.all(kinds.map((k) => gltf.loadAsync(root + modelFile(k)).catch(() => null))),
+    ]);
+    loader.dispose();
+    const textures: Record<string, Texture> = {};
+    files.forEach((f, i) => {
+      const t = maps[i];
+      if (!t) return;
+      t.wrapS = t.wrapT = RepeatWrapping;
+      t.anisotropy = quality === 'low' ? 4 : 8;
+      textures[f] = t;
+    });
+    modelMaps.forEach((f, i) => {
+      const t = partMaps[i];
+      if (!t) return;
+      t.anisotropy = quality === 'low' ? 4 : 8;
+      textures[f] = t;
+    });
+    const models: Record<string, PropModel> = {};
+    kinds.forEach((k, i) => {
+      const g = gltfs[i];
+      if (!g) return;
+      try {
+        models[k] = propModel(k, g.scene);
+      } catch {
+        // a model that will not merge leaves its kind's shapes in place
+      }
+      g.scene.traverse((o) => {
+        const m = (o as Mesh).material;
+        if (m) (Array.isArray(m) ? m : [m]).forEach((x) => x.dispose());
+        if ((o as Mesh).isMesh) (o as Mesh).geometry.dispose();
+      });
+    });
+    const sky: Partial<Record<SkyName, Texture>> = {};
+    skyNames.forEach((s, i) => {
+      const t = skies[i];
+      if (!t) return;
+      t.mapping = EquirectangularReflectionMapping;
+      sky[s] = t;
+    });
+    return new PhotoTheme({ quality, textures, skies: sky, models });
+  }
+
+  prop(kind: string): PropModel | undefined {
+    return this.compile.replace?.includes(kind) ? this.models[kind] : undefined;
+  }
+
+  propMaterialKey(kind: string, part: string, band: number): string {
+    return `prop|${kind}|${part}|${band}`;
+  }
+
+  /** A model part's material per band (v1: one per part and scope), reading that band's fade. */
+  propMaterial(kind: string, part: string, band: number, fade: Fade, finish: Finish): Material {
+    let cache = this.propCaches.get(fade);
+    if (!cache) this.propCaches.set(fade, (cache = new Map<string, Material>()));
+    const key = this.propMaterialKey(kind, part, band);
+    let m = cache.get(key);
+    if (!m) {
+      const p = MODELS[kind]?.[part] ?? {}, map = p.map ? this.tex[mapFile(kind, part)] : undefined;
+      const normal = map && p.normal && this.quality === 'high' ? this.tex[mapFile(kind, part, '-normal')] : undefined;
+      m = modelMaterial(p, finish, fade, map, normal);
+      cache.set(key, m);
+      this.made.add(m);
+    }
+    return m;
+  }
+
+  override materialKey(cls: string, band: number, finish: Finish): string {
+    return `${cls}|${band}|${finishKey(splitClass(cls).lit, finish)}`;
+  }
+
+  protected override build(cls: string, fade: Fade, finish: Finish): Material {
+    const { lit, photo } = splitClass(cls);
+    const m = super.build(lit, fade, finish);
+    if (!photo || !(m instanceof MeshStandardNodeMaterial)) return m;
+    if (isSurface(photo)) return this.surface(m, photo);
+    if (isDetail(photo)) this.detail(m, photo, finish);
+    return m;
+  }
+
+  /** A surface photograph on the surface's UV in place of Päris's pattern (v1 start()). */
+  private surface(m: MeshStandardNodeMaterial, name: SurfaceName): MeshStandardNodeMaterial {
+    const s = SURFACES[name], map = this.tex[s.map], p = uv().mul(s.repeat);
+    let out = m;
+    if (name === 'meadow') {
+      out = new MeadowMaterial(this.haze);
+      out.copy(m);
+      m.dispose();
+    }
+    if (!map) return out;
+    if ('roughness' in s) out.roughness = s.roughness;
+    if (name === 'grass') out.colorNode = vec4(lawnColor(map, s, this.night), 1);
+    else if (name === 'meadow') out.colorNode = vec4(meadowColor(map, s), 1);
+    else out.colorNode = vec4('mean' in s ? texture(map, p).rgb.div(vec3(...s.mean)) : texture(map, p).rgb, 1);
+    // the paving keeps the model's colour (its mean divided out); the rest show the photograph's own or a tint
+    out.vertexColors = 'mean' in s;
+    const rough = 'rough' in s ? this.tex[s.rough] : undefined;
+    if (rough) out.roughnessNode = float(out.roughness).mul(texture(rough, p).g);
+    const normal = this.quality === 'high' && 'normal' in s ? this.tex[s.normal] : undefined;
+    if (normal) out.normalNode = normalMap(texture(normal, p), vec2(NORMAL, NORMAL));
+    return out;
+  }
+
+  /** A detail photograph multiplied over Päris's surface and its pattern (v1 dressDetail). */
+  private detail(m: MeshStandardNodeMaterial, name: keyof typeof DETAILS, finish: Finish): void {
+    const d = DETAILS[name], map = this.tex[d.map];
+    if (!map) return;
+    const angle = d.grain === 'look' ? (finish.cladding.pattern === 'boards' ? finish.cladding.angle_deg : 0) : d.grain;
+    const normal = this.quality === 'high' && 'normal' in d ? this.tex[d.normal] : undefined;
+    const nodes = detailNodes(d, angle, map, normal);
+    const below = m.colorNode ? (m.colorNode as Node<'vec4'>).rgb : vec3(1);
+    m.colorNode = vec4(below.mul(nodes.color), 1);
+    if (nodes.normal && !m.normalNode) m.normalNode = nodes.normal;
+  }
+
+  /**
+   * The backdrop: a shell at the camera, BACKDROP of its far plane out, in the haze, opaque below the
+   * horizon and fading out up to the clean edge, so a "puresky"'s smeared fill never shows. One per
+   * theme, for the caller's scene; the theme disposes it.
+   */
+  backdrop(): Mesh {
+    if (this.shell) return this.shell;
+    const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, transparent: true, fog: false });
+    const dir = positionGeometry.normalize();
+    m.colorNode = this.haze.at(dir);
+    m.opacityNode = float(1).sub(smoothstep(0, this.haze.clean, asin(clamp(dir.y, -1, 1))));
+    m.positionNode = positionLocal.mul(cameraFar.mul(BACKDROP)).add(cameraPosition);
+    const mesh = new Mesh(new SphereGeometry(1, 48, 12, 0, 2 * Math.PI, Math.PI / 2 - BACKDROP_TOP, Math.PI / 2 + BACKDROP_TOP), m);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -1;
+    mesh.name = 'backdrop';
+    return (this.shell = mesh);
+  }
+
+  /**
+   * The sky at the sun (`sun` a world direction toward it): background, PMREM environment, their turn
+   * and light, the fog's colour (v1 sky()); also turns and lights the haze. The renderer must be
+   * initialised. A sky with no panorama is flat: the haze's median as background, the environment
+   * rendered from a sphere in the haze.
+   */
+  environment(renderer: WebGPURenderer, { sky = 'day', sun = [0, 1, 0] }: { sky?: 'day' | 'dusk'; sun?: readonly [number, number, number] } = {}): PhotoEnvironment {
+    const s = SKIES[sky], pano = this.assets.skies?.[sky];
+    const rotation = (s.sunU - 0.5) * 2 * Math.PI - Math.atan2(sun[2], sun[0]);
+    const alt = (Math.asin(sun[1] / Math.hypot(...sun)) * 180) / Math.PI, day = daylight(alt), dim = sky === 'dusk' ? day * day : day;
+    const pmrem = new PMREMGenerator(renderer);
+    this.haze.setSky(sky);
+    // a flat sky is rendered in the panorama's own frame, so the same rotation turns it
+    const flat = pano ? null : this.hazeSphere();
+    const target = pano ? pmrem.fromEquirectangular(pano) : pmrem.fromScene(flat!);
+    this.haze.turn.value = rotation;
+    this.haze.intensity.value = SKY * dim;
+    return {
+      background: pano ?? this.haze.median().multiplyScalar(SKY * dim),
+      environment: target.texture,
+      rotation,
+      backgroundIntensity: SKY * dim,
+      environmentIntensity: ENV * dim,
+      fog: new Color(...s.horizon).multiplyScalar(SKY * dim),
+      dispose: () => {
+        target.dispose();
+        pmrem.dispose();
+        flat?.traverse((o) => {
+          if (o instanceof Mesh) {
+            (o.geometry as BufferGeometry).dispose();
+            (o.material as Material).dispose();
+          }
+        });
+      },
+    };
+  }
+
+  /** A sphere in the haze at the panorama's own turn and full light, for a flat sky's environment. */
+  private hazeSphere(): Scene {
+    const scene = new Scene(), m = new MeshBasicNodeMaterial({ side: BackSide });
+    m.colorNode = this.haze.at(positionGeometry);
+    scene.add(new Mesh(new SphereGeometry(1, 64, 32), m));
+    this.haze.turn.value = 0;
+    this.haze.intensity.value = 1;
+    return scene;
+  }
+
+  override dispose(): void {
+    super.dispose();
+    Object.values(this.models).forEach((m) => m.parts.forEach((p) => p.geometry.dispose()));
+    if (this.shell) {
+      this.shell.geometry.dispose();
+      (this.shell.material as Material).dispose();
+      this.shell = null;
+    }
+  }
+}

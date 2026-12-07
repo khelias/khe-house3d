@@ -1,10 +1,12 @@
-// The batcher: parts that share a (group, band, role, cast, receive, decor) key become one
-// non-indexed geometry, and the outlines of every `edges: 'solid'` part of one (group, band,
-// decor) become one line geometry. A wall's or room's vertices stay addressable as a range.
+// The batcher: parts that share a (group, band, material class, cast, receive) key become one
+// non-indexed geometry, and the outlines of every `edges: 'solid'` part of one (group, band)
+// become one line geometry. A vertex keeps its role as an index attribute, since roles of one
+// class share a material, and a wall's or room's vertices stay addressable as a range.
 import { BufferAttribute, BufferGeometry, EdgesGeometry, Float32BufferAttribute } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Finish } from './finish.js';
 import { sceneStats } from './stats.js';
-import { batchKey, type Batch, type CompiledScene, type EdgeBatch, type GroupId, type Part, type Range } from './types.js';
+import { ROLES, batchKey, type Batch, type CompileOptions, type CompiledScene, type EdgeBatch, type GroupId, type MaterialRole, type Part, type Range, type Slot } from './types.js';
 
 /** Where v1's `EdgesGeometry` threshold sits: faces turning less than this draw no line. */
 export const EDGE_THRESHOLD_DEG = 15;
@@ -34,22 +36,30 @@ function shaped(part: Part, withColor: boolean, withRoom: boolean): BufferGeomet
   for (const name of ['position', 'normal', 'uv']) g.setAttribute(name, src.attributes[name]!);
   if (withColor) g.setAttribute('color', src.attributes.color ?? fill(count, 3, 1));
   if (withRoom) g.setAttribute('room', fill(count, 1, part.room ?? -1));
+  g.setAttribute('role', fill(count, 1, ROLES.indexOf(part.role)));
   return g;
 }
 
 const vertices = (g: BufferGeometry): number => g.attributes.position!.count;
 
-export function batchParts(parts: readonly Part[], bands: number, started = performance.now()): CompiledScene {
-  const byKey = new Map<string, Part[]>();
+/** Whether the theme's options draw the part. */
+export const drawn = (p: Pick<Part, 'decor' | 'plain' | 'replaces'>, o: Pick<CompileOptions, 'decor' | 'replace'>): boolean =>
+  (o.decor || !p.decor) && (!o.decor || !p.plain) && !(p.replaces !== undefined && o.replace?.includes(p.replaces));
+
+export function batchParts(
+  all: readonly Part[], bands: number, options: CompileOptions, finish: Finish, slots: readonly Slot[] = [], started = performance.now(),
+): CompiledScene {
+  const parts = all.filter((p) => drawn(p, options));
+  const byKey = new Map<string, { cls: string; list: Part[] }>();
   for (const p of parts) {
     if (!p.geometry.attributes.position || vertices(p.geometry) === 0) continue;
-    const k = batchKey(p);
-    const list = byKey.get(k);
-    if (list) list.push(p);
-    else byKey.set(k, [p]);
+    const cls = options.classOf(p.role, finish), k = batchKey(p, cls);
+    const e = byKey.get(k);
+    if (e) e.list.push(p);
+    else byKey.set(k, { cls, list: [p] });
   }
   const batches: Batch[] = [];
-  for (const [key, list] of byKey) {
+  for (const [key, { cls, list }] of byKey) {
     const first = list[0]!;
     const withColor = list.some((p) => p.geometry.attributes.color), withRoom = list.some((p) => p.room !== undefined);
     const geos = list.map((p) => shaped(p, !!withColor, withRoom));
@@ -60,24 +70,28 @@ export function batchParts(parts: readonly Part[], bands: number, started = perf
       if (p.ref) ranges.push({ kind: p.ref.kind, id: p.ref.id, start, count });
       start += count;
     });
+    const roles = [...new Set<MaterialRole>(list.map((p) => p.role))];
     batches.push({
-      key, group: first.group, band: first.band, role: first.role,
-      cast: first.cast, receive: first.receive, decor: first.decor,
+      key, group: first.group, band: first.band, class: cls, roles,
+      cast: first.cast, receive: first.receive,
       geometry: merged(geos, key), ranges, parts: list.length,
     });
   }
-  const outlines = new Map<string, { group: GroupId; band: number; decor: boolean; geos: BufferGeometry[] }>();
-  for (const p of parts) {
-    if (p.edges !== 'solid' || !p.geometry.attributes.position || vertices(p.geometry) === 0) continue;
-    const key = `${p.group}|${p.band}|${p.decor ? 'd' : ''}`;
-    const e = outlines.get(key) ?? { group: p.group, band: p.band, decor: p.decor, geos: [] };
-    const edges = new EdgesGeometry(p.geometry, EDGE_THRESHOLD_DEG);
-    if (vertices(edges)) e.geos.push(edges);
-    outlines.set(key, e);
-  }
   const edges: EdgeBatch[] = [];
-  for (const [key, e] of outlines) if (e.geos.length) edges.push({ key, group: e.group, band: e.band, decor: e.decor, geometry: merged(e.geos, key) });
-  for (const p of parts) p.geometry.dispose();
-  const groups = [...new Set([...batches.map((b) => b.group), ...edges.map((e) => e.group)])];
-  return { batches, edges, bands, groups, stats: sceneStats(batches, edges, performance.now() - started) };
+  if (options.edges) {
+    const outlines = new Map<string, { group: GroupId; band: number; geos: BufferGeometry[] }>();
+    for (const p of parts) {
+      if (p.edges !== 'solid' || !p.geometry.attributes.position || vertices(p.geometry) === 0) continue;
+      const key = `${p.group}|${p.band}`;
+      const e = outlines.get(key) ?? { group: p.group, band: p.band, geos: [] };
+      const lines = new EdgesGeometry(p.geometry, EDGE_THRESHOLD_DEG);
+      if (vertices(lines)) e.geos.push(lines);
+      outlines.set(key, e);
+    }
+    for (const [key, e] of outlines) if (e.geos.length) edges.push({ key, group: e.group, band: e.band, geometry: merged(e.geos, key) });
+  }
+  for (const p of all) p.geometry.dispose();
+  const kept = slots.filter((s) => options.replace?.includes(s.kind));
+  const groups = [...new Set([...batches.map((b) => b.group), ...edges.map((e) => e.group), ...kept.map((s) => s.group)])];
+  return { batches, edges, bands, finish, slots: kept, groups, stats: sceneStats(batches, edges, performance.now() - started) };
 }

@@ -1,0 +1,100 @@
+// Picture tests: fixed frames of the fixtures in each theme (dev/pictures.ts), compared with
+// baselines in __snapshots__/.
+import { expect, test, type Page } from '@playwright/test';
+
+const PHONE = { width: 390, height: 844 }, DESKTOP = { width: 1280, height: 800 };
+const THEMES = ['simple', 'real'] as const;
+
+interface Stats {
+  theme: { drawCalls: number; materials: number };
+  info: object;
+}
+type Win = { __ready?: boolean; __error?: string; __stats?: Stats; __tileMean?: [number, number, number] };
+
+/** Opens the page and waits for its frame; returns the console errors seen. */
+async function open(page: Page, query: string): Promise<string[]> {
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`/pictures.html?${query}`);
+  await page.waitForFunction(() => (window as Win).__ready === true || (window as Win).__error !== undefined, null, { timeout: 60_000 });
+  const failed = await page.evaluate(() => (window as Win).__error);
+  expect(failed, 'page error').toBeUndefined();
+  return errors;
+}
+
+const shots: { name: string; fixture: string; viewport: { width: number; height: number }; fade?: number }[] = [
+  { name: 'demo-phone', fixture: 'fixture-demo', viewport: PHONE },
+  { name: 'demo-desktop', fixture: 'fixture-demo', viewport: DESKTOP },
+  { name: 'model-desktop', fixture: 'fixture-model', viewport: DESKTOP },
+  { name: 'twostorey-desktop', fixture: 'fixture-twostorey', viewport: DESKTOP },
+  { name: 'storeys-desktop', fixture: 'fixture-storeys', viewport: DESKTOP },
+  { name: 'demo-desktop-fade-half', fixture: 'fixture-demo', viewport: DESKTOP, fade: 0.5 },
+  { name: 'demo-desktop-fade-off', fixture: 'fixture-demo', viewport: DESKTOP, fade: 0 },
+];
+
+for (const theme of THEMES) {
+  test.describe(theme, () => {
+    for (const s of shots) {
+      test(`picture ${s.name}`, async ({ page }) => {
+        await page.setViewportSize(s.viewport);
+        const errors = await open(page, `theme=${theme}&fixture=${s.fixture}&view=iso${s.fade === undefined ? '' : `&fade=${s.fade}`}`);
+        await expect(page).toHaveScreenshot(`${theme}-${s.name}.png`);
+        expect(errors, 'console errors').toEqual([]);
+      });
+    }
+  });
+}
+
+// Foto: the demo at phone and desktop width, day and dusk. The panoramas are KTX2 HDR; where SwiftShader
+// cannot decode them the page is opened with flat=1 (the baked haze for sky and environment).
+const FLAT = process.env.PICTURES_FLAT === '1' ? '&flat=1' : '';
+test.describe('photo', () => {
+  for (const [name, viewport, sky] of [['demo-phone-day', PHONE, 'day'], ['demo-desktop-day', DESKTOP, 'day'], ['demo-phone-dusk', PHONE, 'dusk'], ['demo-desktop-dusk', DESKTOP, 'dusk']] as const) {
+    test(`picture ${name}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const errors = await open(page, `theme=photo&fixture=fixture-demo&view=iso&sky=${sky}${FLAT}`);
+      await expect(page).toHaveScreenshot(`photo-${name}.png`);
+      expect(errors, 'console errors').toEqual([]);
+    });
+  }
+  test('stats demo', async ({ page }) => {
+    await open(page, `theme=photo&fixture=fixture-demo&view=iso${FLAT}`);
+    const s = (await page.evaluate(() => (window as Win).__stats))!;
+    expect(s.theme.materials).toBeLessThanOrEqual(40);
+    expect(s.theme.drawCalls).toBeLessThanOrEqual(100);
+  });
+});
+
+test.describe('theme stats in the browser', () => {
+  // v2's budget: Real within 40 materials and 100 draws, Simple's demo within 100 draws
+  test('real demo', async ({ page }) => {
+    await open(page, 'theme=real&fixture=fixture-demo');
+    const s = (await page.evaluate(() => (window as Win).__stats))!;
+    expect(s.theme.materials).toBeLessThanOrEqual(40);
+    expect(s.theme.drawCalls).toBeLessThanOrEqual(100);
+  });
+  test('simple demo', async ({ page }) => {
+    await open(page, 'theme=simple&fixture=fixture-demo');
+    const s = (await page.evaluate(() => (window as Win).__stats))!;
+    expect(s.theme.drawCalls).toBeLessThanOrEqual(100);
+  });
+});
+
+// A pattern changes how a surface looks, not how bright it is: the tile's mean colour with the
+// pattern on stays within 6% of the same tile flat. Roof and cladding take the finish of fixture-model.
+test.describe('pattern keeps the mean colour', () => {
+  for (const cls of ['deck', 'pavers', 'planks', 'tiles', 'splash', 'lawn', 'road', 'staves', 'cladding', 'roof']) {
+    test(cls, async ({ page }) => {
+      const mean = async (pattern: 'on' | 'off'): Promise<number[]> => {
+        const errors = await open(page, `theme=real&tile=${cls}&pattern=${pattern}`);
+        expect(errors, 'console errors').toEqual([]);
+        return (await page.evaluate(() => (window as Win).__tileMean))!;
+      };
+      const on = await mean('on'), off = await mean('off');
+      on.forEach((v, k) => expect(Math.abs(v - off[k]!) / off[k]!, `channel ${k}: ${v} vs ${off[k]}`).toBeLessThanOrEqual(0.06));
+    });
+  }
+});

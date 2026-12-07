@@ -5,7 +5,7 @@ import { assembleScene, themeStats } from '../assemble.js';
 import { SimpleTheme } from '../simple.js';
 
 describe.each(FIXTURES)('SimpleTheme on %s', (fixture) => {
-  const compiled = compileScene(modelOf(fixture));
+  const compiled = compileScene(modelOf(fixture), new SimpleTheme().compile);
   const theme = new SimpleTheme();
   const stats = themeStats(compiled, theme);
 

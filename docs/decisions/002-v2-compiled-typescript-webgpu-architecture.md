@@ -38,9 +38,10 @@ consumers have moved (estate ADR-053):
    no three.js at all (walls, openings, roof planes, storeys, pits,
    chimneys, sun, solar yield, privacy scan), which the command-line
    interface also serves; a scene compiler that merges and batches static
-   geometry by lift band, material role and shadow flags; a material and
-   theme library of node materials, one cached material per role and band;
-   and a runtime with the renderer, camera, markers and quality governor.
+   geometry by lift band, material class and shadow flags (the theme names
+   each role's class, and the roles of one class are told apart by a vertex
+   colour on top of the builders' shade); a material and theme library of
+   node materials, one cached material per class and band; and a runtime with the renderer, camera, markers and quality governor.
 4. **WebGPU first, WebGL2 as the fallback,** through three.js's
    `WebGPURenderer` and its node materials, which compile to both. Real
    night lights use clustered lighting where WebGPU runs; WebGL2 keeps baked
@@ -48,7 +49,11 @@ consumers have moved (estate ADR-053):
 5. **The styles are themes over the same compiled scene.** Geometry builders
    emit semantic roles and never branch on whether a style is lit; the
    simple wireframe is a theme of its own, and Foto builds its materials
-   directly instead of patching Päris's.
+   directly instead of patching Päris's. The themes share one compiler and
+   declare its options (their class of each role, whether they draw decor
+   and edges, and which props they draw themselves, which the compiler then
+   emits as slots in place of the shapes), so "the same compiled scene"
+   means the same compiler run with each theme's options.
 6. **Transparency only while a band fades,** opaque at rest. This holds for
    the lit themes. SimpleTheme's fills stay translucent at rest, as the v1
    simple style's do, and a lit theme's glass and glows are translucent too:

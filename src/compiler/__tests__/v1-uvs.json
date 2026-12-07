@@ -1,0 +1,160 @@
+{
+ "fixture-model.md": {
+  "cladding": {
+   "world": 630.984,
+   "uv": 633.039,
+   "ratio": 1.00326
+  },
+  "deck": {
+   "world": 100.64,
+   "uv": 100.64,
+   "ratio": 1
+  },
+  "floor": {
+   "world": 146.27,
+   "uv": 146.27,
+   "ratio": 1
+  },
+  "lawn": {
+   "world": 1428,
+   "uv": 1428,
+   "ratio": 1
+  },
+  "mesh": {
+   "world": 78.2,
+   "uv": 78.2,
+   "ratio": 1
+  },
+  "paving": {
+   "world": 128.9,
+   "uv": 128.9,
+   "ratio": 1
+  },
+  "road": {
+   "world": 611.803,
+   "uv": 611.803,
+   "ratio": 1
+  },
+  "roof": {
+   "world": 491.444,
+   "uv": 463.374,
+   "ratio": 0.942883
+  },
+  "tile": {
+   "world": 41.24,
+   "uv": 41.24,
+   "ratio": 1
+  }
+ },
+ "fixture-twostorey.md": {
+  "cladding": {
+   "world": 836.657,
+   "uv": 833.461,
+   "ratio": 0.996181
+  },
+  "floor": {
+   "world": 258.48,
+   "uv": 258.48,
+   "ratio": 1
+  },
+  "lawn": {
+   "world": 1216,
+   "uv": 1216,
+   "ratio": 1
+  },
+  "paving": {
+   "world": 45.38,
+   "uv": 45.38,
+   "ratio": 1
+  },
+  "roof": {
+   "world": 521.702,
+   "uv": 521.702,
+   "ratio": 1
+  },
+  "tile": {
+   "world": 66,
+   "uv": 66,
+   "ratio": 1
+  }
+ },
+ "fixture-storeys.md": {
+  "cladding": {
+   "world": 554.665,
+   "uv": 554.462,
+   "ratio": 0.999633
+  },
+  "floor": {
+   "world": 138.6,
+   "uv": 138.6,
+   "ratio": 1
+  },
+  "lawn": {
+   "world": 675.28,
+   "uv": 675.28,
+   "ratio": 1
+  },
+  "roof": {
+   "world": 258.471,
+   "uv": 258.471,
+   "ratio": 1
+  },
+  "tile": {
+   "world": 40,
+   "uv": 40,
+   "ratio": 1
+  }
+ },
+ "fixture-demo.md": {
+  "cladding": {
+   "world": 377.358,
+   "uv": 377.85,
+   "ratio": 1.0013
+  },
+  "deck": {
+   "world": 101.04,
+   "uv": 101.04,
+   "ratio": 1
+  },
+  "floor": {
+   "world": 112.76,
+   "uv": 112.76,
+   "ratio": 1
+  },
+  "lawn": {
+   "world": 952,
+   "uv": 952,
+   "ratio": 1
+  },
+  "mesh": {
+   "world": 103.5,
+   "uv": 103.5,
+   "ratio": 1
+  },
+  "paving": {
+   "world": 175.919,
+   "uv": 175.919,
+   "ratio": 1
+  },
+  "road": {
+   "world": 623.767,
+   "uv": 623.767,
+   "ratio": 1
+  },
+  "roof": {
+   "world": 481.393,
+   "uv": 454.313,
+   "ratio": 0.943747
+  },
+  "splash": {
+   "world": 4.31,
+   "uv": 4.02,
+   "ratio": 0.932715
+  },
+  "tile": {
+   "world": 34.2,
+   "uv": 34.2,
+   "ratio": 1
+  }
+ }
+}

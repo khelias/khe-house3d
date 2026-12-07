@@ -3,6 +3,7 @@ import { MeshBasicNodeMaterial, LineBasicNodeMaterial, type Material } from 'thr
 import { describe, expect, test, vi } from 'vitest';
 import { batchParts } from '../../compiler/batch.js';
 import { box } from '../../compiler/shapes.js';
+import { BY_ROLE, PLAIN_FINISH } from '../../compiler/__tests__/options.js';
 import type { MaterialRole, Part } from '../../compiler/types.js';
 import { RISE, assembleScene, themeStats } from '../assemble.js';
 import { SimpleTheme } from '../simple.js';
@@ -20,10 +21,10 @@ const parts = (): Part[] => [
 class OpaqueTheme implements Theme {
   readonly opaqueAtRest = true;
   made: Material[] = [];
-  draws = (): boolean => true;
-  materialKey = (role: MaterialRole, band: number): string => `${role}|${band}`;
+  compile = BY_ROLE;
+  materialKey = (cls: string, band: number): string => `${cls}|${band}`;
   edgeKey = (band: number): string => `edge|${band}`;
-  material(_: MaterialRole, __: number, fade: Fade): Material {
+  material(_: string, __: number, fade: Fade): Material {
     const m = new MeshBasicNodeMaterial({ color: new Color('#888888'), transparent: false });
     m.opacityNode = fade;
     this.made.push(m);
@@ -42,12 +43,14 @@ class OpaqueTheme implements Theme {
 
 describe('themeStats and assembleScene with SimpleTheme', () => {
   test('the assembled scene draws what themeStats says, and decor parts are left out', () => {
-    const compiled = batchParts(parts(), 2);
+    const compiled = batchParts(parts(), 2, new SimpleTheme().compile, PLAIN_FINISH);
     const theme = new SimpleTheme();
     const stats = themeStats(compiled, theme);
     const scene = assembleScene(compiled, theme);
     expect(scene.stats()).toEqual(stats);
-    expect(stats.fills).toBe(compiled.batches.length - 1);
+    expect(stats.fills).toBe(compiled.batches.length);
+    // the furniture part is decor, which SimpleTheme's options leave out
+    expect(compiled.batches.flatMap((b) => b.roles)).not.toContain('furniture');
     expect(stats.drawCalls).toBe(stats.fills + stats.edges);
     expect(stats.materials).toBeLessThan(stats.drawCalls);
     scene.dispose();
@@ -55,7 +58,7 @@ describe('themeStats and assembleScene with SimpleTheme', () => {
 
   test('one theme dresses two scenes, each on its own fade, and disposing one leaves the other', () => {
     const theme = new SimpleTheme();
-    const a = assembleScene(batchParts(parts(), 2), theme), b = assembleScene(batchParts(parts(), 2), theme);
+    const a = assembleScene(batchParts(parts(), 2, new SimpleTheme().compile, PLAIN_FINISH), theme), b = assembleScene(batchParts(parts(), 2, new SimpleTheme().compile, PLAIN_FINISH), theme);
     const matOf = (s: ReturnType<typeof assembleScene>): Material => (s.root.getObjectByProperty('isMesh', true) as Mesh).material as Material;
     expect(matOf(a)).not.toBe(matOf(b));
     const disposed = vi.spyOn(matOf(b), 'dispose');
@@ -69,7 +72,7 @@ describe('themeStats and assembleScene with SimpleTheme', () => {
   });
 
   test('setBandFade moves one shared uniform, rises the band and hides it when gone', () => {
-    const scene = assembleScene(batchParts(parts(), 2), new SimpleTheme());
+    const scene = assembleScene(batchParts(parts(), 2, new SimpleTheme().compile, PLAIN_FINISH), new SimpleTheme());
     const band0 = scene.root.children.find((c) => c.name === 'band 0')!;
     const before = scene.stats();
     scene.setBandFade(0, 0.5);
@@ -87,7 +90,7 @@ describe('themeStats and assembleScene with SimpleTheme', () => {
   });
 
   test('setGroup hides only that group', () => {
-    const compiled = batchParts(parts(), 2);
+    const compiled = batchParts(parts(), 2, new SimpleTheme().compile, PLAIN_FINISH);
     const scene = assembleScene(compiled, new SimpleTheme());
     const before = scene.stats();
     scene.setGroup('trees', false);
@@ -100,7 +103,7 @@ describe('themeStats and assembleScene with SimpleTheme', () => {
   });
 
   test('dispose frees every geometry and material', () => {
-    const compiled = batchParts(parts(), 2);
+    const compiled = batchParts(parts(), 2, new SimpleTheme().compile, PLAIN_FINISH);
     const geos = [...compiled.batches.map((b) => b.geometry), ...compiled.edges.map((e) => e.geometry)];
     const spies = geos.map((g) => vi.spyOn(g, 'dispose'));
     const scene = assembleScene(compiled, new SimpleTheme());
@@ -116,9 +119,21 @@ describe('themeStats and assembleScene with SimpleTheme', () => {
 });
 
 describe('an opaque-at-rest theme', () => {
+  test('warmFades compiles with the fading twins made and sets the materials back', async () => {
+    const theme = new OpaqueTheme();
+    const scene = assembleScene(batchParts(parts(), 2, theme.compile, PLAIN_FINISH), theme);
+    const seen: boolean[][] = [];
+    const all: Material[] = [];
+    scene.root.traverse((o) => { if ('material' in o) all.push(o.material as Material); });
+    await scene.warmFades(() => { seen.push(all.map((m) => m.transparent)); return Promise.resolve(); });
+    expect(seen[0]!.every(Boolean)).toBe(true);
+    expect(all.every((m) => !m.transparent)).toBe(true);
+    scene.dispose();
+  });
+
   test('is transparent only while its band fades between 0 and 1', () => {
     const theme = new OpaqueTheme();
-    const scene = assembleScene(batchParts(parts(), 2), theme);
+    const scene = assembleScene(batchParts(parts(), 2, theme.compile, PLAIN_FINISH), theme);
     const inBand = (band: number): Material[] => {
       const out: Material[] = [];
       scene.root.children.find((c) => c.name === `band ${band}`)!.traverse((o) => { if ('material' in o) out.push(o.material as Material); });

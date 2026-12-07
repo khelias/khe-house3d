@@ -1,10 +1,11 @@
 // A compiled scene dressed by a theme: one Mesh per fill batch, one LineSegments per edge batch,
 // in a Group per lift band. A band's fade is one uniform its materials read; it also rises the
 // band by RISE metres as v1 does, and a theme that is opaque at rest is made `transparent` only
-// while the fade is between 0 and 1.
-import { Group, LineSegments, Mesh, type Material, type Object3D } from 'three';
-import type { CompiledScene, GroupId } from '../compiler/types.js';
-import { newFade, type Fade, type Theme } from './theme.js';
+// while the fade is between 0 and 1. A theme that draws props gets the compiler's slots as one merged
+// geometry per (group, band, kind, part, shadow flags), or per class for parts drawn in a role's class.
+import { BufferAttribute, BufferGeometry, Color, Group, LineSegments, Matrix3, Matrix4, Mesh, Vector3, type Material, type Object3D } from 'three';
+import { GROUND_BAND, ROLES, bandIds, type CompiledScene, type GroupId, type Slot } from '../compiler/index.js';
+import { newFade, type Fade, type PropModel, type PropPart, type Theme } from './theme.js';
 
 /** How far a lift band rises as it fades out, metres (house3d.js). */
 export const RISE = 4.5;
@@ -23,16 +24,102 @@ export interface ThemeStats {
   materials: number;
 }
 
-/** What a theme draws of a compiled scene, with every band and group on. */
+const trianglesOf = (g: BufferGeometry): number => (g.index ? g.index.count : g.attributes.position!.count) / 3;
+
+/** One prop draw: the slots' parts that share a group, band, shadow flags and material. */
+interface PropDraw {
+  group: GroupId;
+  band: number;
+  cast: boolean;
+  receive: boolean;
+  /** The role's class for parts drawn in one, else null. */
+  cls: string | null;
+  kind: string;
+  part: string;
+  materialKey: string;
+  items: { slot: Slot; model: PropModel; part: PropPart }[];
+}
+
+function propDraws(compiled: CompiledScene, theme: Theme): PropDraw[] {
+  const out = new Map<string, PropDraw>();
+  if (!theme.prop) return [];
+  for (const slot of compiled.slots) {
+    const model = theme.prop(slot.kind);
+    if (!model) continue;
+    for (const part of model.parts) {
+      const cls = part.role ? theme.compile.classOf(part.role, compiled.finish) : null;
+      if (cls === null && !(theme.propMaterialKey && theme.propMaterial)) continue;
+      const key = `${slot.group}|${slot.band}|${cls ?? `${slot.kind}/${part.name}`}|${slot.cast ? 1 : 0}${slot.receive ? 1 : 0}`;
+      let d = out.get(key);
+      if (!d) {
+        const materialKey = cls !== null ? theme.materialKey(cls, slot.band, compiled.finish) : theme.propMaterialKey!(slot.kind, part.name, slot.band, compiled.finish);
+        out.set(key, (d = { group: slot.group, band: slot.band, cast: slot.cast, receive: slot.receive, cls, kind: slot.kind, part: part.name, materialKey, items: [] }));
+      }
+      d.items.push({ slot, model, part });
+    }
+  }
+  return [...out.values()];
+}
+
+/**
+ * A prop draw's parts baked into one indexed geometry (position, normal, uv, and `color` when drawn in a
+ * class): each slot's model scaled uniformly into its fit box (or kept at its size), its foot on the box's
+ * floor, turned about y and stood at the slot (v1 photo.js placeModel).
+ */
+function bakeProps(d: PropDraw, colorOf: ((part: PropPart) => Color) | null): BufferGeometry {
+  let vertices = 0, indices = 0;
+  for (const { part } of d.items) {
+    vertices += part.geometry.attributes.position!.count;
+    indices += part.geometry.index ? part.geometry.index.count : part.geometry.attributes.position!.count;
+  }
+  const pos = new Float32Array(vertices * 3), nor = new Float32Array(vertices * 3), uvs = new Float32Array(vertices * 2);
+  const col = colorOf ? new Float32Array(vertices * 3) : null, index = new Uint32Array(indices);
+  const m = new Matrix4(), n = new Matrix3(), v = new Vector3(), size = new Vector3();
+  let at = 0, ix = 0;
+  for (const { slot, model, part } of d.items) {
+    model.box.getSize(size);
+    const scale = slot.fit ? Math.min(slot.fit[0] / size.x, slot.fit[1] / size.y, slot.fit[2] / size.z) : 1;
+    m.makeTranslation(0, -model.box.min.y, 0)
+      .premultiply(new Matrix4().makeScale(scale, scale, scale))
+      .premultiply(new Matrix4().makeRotationY(slot.turn))
+      .premultiply(new Matrix4().makeTranslation(slot.at[0], slot.at[1], slot.at[2]));
+    n.getNormalMatrix(m);
+    const color = colorOf?.(part), g = part.geometry, p = g.attributes.position!, nr = g.attributes.normal, uv = g.attributes.uv, count = p.count;
+    for (let i = 0; i < count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m).toArray(pos, (at + i) * 3);
+      if (nr) v.fromBufferAttribute(nr, i).applyMatrix3(n).normalize().toArray(nor, (at + i) * 3);
+      if (uv) {
+        uvs[(at + i) * 2] = uv.getX(i);
+        uvs[(at + i) * 2 + 1] = uv.getY(i);
+      }
+      if (col) color!.toArray(col, (at + i) * 3);
+    }
+    if (g.index) for (let i = 0; i < g.index.count; i++) index[ix++] = at + g.index.getX(i);
+    else for (let i = 0; i < count; i++) index[ix++] = at + i;
+    at += count;
+  }
+  const out = new BufferGeometry();
+  out.setAttribute('position', new BufferAttribute(pos, 3));
+  out.setAttribute('normal', new BufferAttribute(nor, 3));
+  out.setAttribute('uv', new BufferAttribute(uvs, 2));
+  if (col) out.setAttribute('color', new BufferAttribute(col, 3));
+  out.setIndex(new BufferAttribute(index, 1));
+  out.computeBoundingSphere();
+  return out;
+}
+
+/** What a theme draws of a compiled scene (the compiler already left out what the theme's options do not draw), with every band and group on. */
 export function themeStats(compiled: CompiledScene, theme: Theme): ThemeStats {
-  const fills = compiled.batches.filter((b) => theme.draws(b)), edges = compiled.edges.filter((e) => theme.draws(e));
-  const keys = new Set([...fills.map((b) => theme.materialKey(b.role, b.band)), ...edges.map((e) => theme.edgeKey(e.band))]);
+  const fills = compiled.batches, edges = compiled.edges, props = propDraws(compiled, theme);
+  const keys = new Set([
+    ...fills.map((b) => theme.materialKey(b.class, b.band, compiled.finish)), ...edges.map((e) => theme.edgeKey(e.band)), ...props.map((d) => d.materialKey),
+  ]);
   return {
-    drawCalls: fills.length + edges.length,
-    fills: fills.length,
+    drawCalls: fills.length + props.length + edges.length,
+    fills: fills.length + props.length,
     edges: edges.length,
-    shadowDraws: fills.filter((b) => b.cast).length,
-    triangles: fills.reduce((n, b) => n + b.geometry.attributes.position!.count / 3, 0),
+    shadowDraws: fills.filter((b) => b.cast).length + props.filter((d) => d.cast).length,
+    triangles: fills.reduce((n, b) => n + trianglesOf(b.geometry), 0) + props.reduce((n, d) => n + d.items.reduce((k, i) => k + trianglesOf(i.part.geometry), 0), 0),
     materials: keys.size,
   };
 }
@@ -44,10 +131,30 @@ export interface AssembledScene {
   setGroup(id: GroupId, on: boolean): void;
   /** The shared fade uniform of a band (the one its materials read). */
   fade(band: number): Fade;
+  /**
+   * Builds the fading twin of every opaque material ahead of time (the renderer compiles a material again when it turns
+   * transparent): they are made transparent, compiled with `compile`, and set back, so a band's first fade costs no pipeline.
+   */
+  warmFades(compile: () => Promise<unknown>): Promise<void>;
   /** What is drawn now: hidden bands and groups do not count. */
   stats(): ThemeStats;
   /** Frees the scene's geometries and the materials it drew with; the theme stays usable for another scene. */
   dispose(): void;
+}
+
+/** The batch's geometry with its `color` attribute (grey shades, else 1) multiplied by each vertex's role colour; every other attribute shared. */
+function tinted(src: BufferGeometry, colors: readonly Color[]): BufferGeometry {
+  const g = new BufferGeometry(), count = src.attributes.position!.count;
+  for (const [name, attr] of Object.entries(src.attributes)) if (name !== 'color') g.setAttribute(name, attr);
+  const role = src.attributes.role!.array, shade = src.attributes.color?.array, out = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const c = colors[role[i]!]!, k = shade ? shade[i * 3]! : 1;
+    out[i * 3] = c.r * k;
+    out[i * 3 + 1] = c.g * k;
+    out[i * 3 + 2] = c.b * k;
+  }
+  g.setAttribute('color', new BufferAttribute(out, 3));
+  return g;
 }
 
 const shown = (o: Object3D): boolean => {
@@ -65,7 +172,7 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     let g = bandGroups.get(band);
     if (!g) {
       g = new Group();
-      g.name = band < 0 ? 'ground' : `band ${band}`;
+      g.name = band === GROUND_BAND ? 'ground' : `band ${band}`;
       bandGroups.set(band, g);
       root.add(g);
     }
@@ -80,21 +187,35 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     if (!materials.has(band)) materials.set(band, new Set());
     materials.get(band)!.add(m);
   };
-  for (let b = -1; b < compiled.bands; b++) bandRoot(b);
+  for (const b of bandIds(compiled.bands)) bandRoot(b);
+  const roleColors = theme.roleColor ? ROLES.map((r) => theme.roleColor!(r, compiled.finish)) : null;
   for (const b of compiled.batches) {
+    // a lit theme dresses a role by a vertex colour: the builders' grey shade times the role's colour
+    const geometry = roleColors ? tinted(b.geometry, roleColors) : b.geometry;
+    geometries.add(geometry);
     geometries.add(b.geometry);
-    if (!theme.draws(b)) continue;
-    const m = theme.material(b.role, b.band, fadeOf(b.band));
+    const m = theme.material(b.class, b.band, fadeOf(b.band), compiled.finish);
     track(b.band, m);
-    const mesh = new Mesh(b.geometry, m);
+    const mesh = new Mesh(geometry, m);
     mesh.castShadow = b.cast;
     mesh.receiveShadow = b.receive;
-    mesh.userData = { group: b.group, band: b.band, role: b.role, ranges: b.ranges };
+    mesh.userData = { group: b.group, band: b.band, class: b.class, roles: b.roles, ranges: b.ranges };
     bandRoot(b.band).add(mesh);
+  }
+  for (const d of propDraws(compiled, theme)) {
+    const white = new Color(1, 1, 1);
+    const geometry = bakeProps(d, d.cls === null ? null : (p) => (p.role && theme.roleColor?.(p.role, compiled.finish)) || white);
+    geometries.add(geometry);
+    const m = d.cls !== null ? theme.material(d.cls, d.band, fadeOf(d.band), compiled.finish) : theme.propMaterial!(d.kind, d.part, d.band, fadeOf(d.band), compiled.finish);
+    track(d.band, m);
+    const mesh = new Mesh(geometry, m);
+    mesh.castShadow = d.cast;
+    mesh.receiveShadow = d.receive;
+    mesh.userData = { group: d.group, band: d.band, prop: d.cls ?? d.part, kinds: [...new Set(d.items.map((i) => i.slot.kind))] };
+    bandRoot(d.band).add(mesh);
   }
   for (const e of compiled.edges) {
     geometries.add(e.geometry);
-    if (!theme.draws(e)) continue;
     const m = theme.edgeMaterial(e.band, fadeOf(e.band));
     track(e.band, m);
     const lines = new LineSegments(e.geometry, m);
@@ -105,18 +226,28 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     root,
     setBandFade(band, fade) {
       const g = bandGroups.get(band);
-      if (!g || band < 0) return;
+      if (!g || band === GROUND_BAND) return;
       const f = Math.min(1, Math.max(0, fade));
       fadeOf(band).value = f;
       g.position.y = (1 - f) * RISE;
       g.visible = f > GONE;
-      if (theme.opaqueAtRest) for (const m of materials.get(band) ?? []) m.transparent = f > 0 && f < 1;
+      if (theme.opaqueAtRest) for (const m of materials.get(band) ?? []) if (!m.userData.alwaysTransparent) m.transparent = f > 0 && f < 1;
     },
     fade: fadeOf,
     setGroup(id, on) {
       root.traverse((o) => {
         if (o.userData.group === id) o.visible = on;
       });
+    },
+    async warmFades(compile) {
+      const flipping = [...materials].flatMap(([band, set]) => [...set].map((m) => [band, m] as const)).filter(([, m]) => !m.userData.alwaysTransparent && !m.transparent);
+      flipping.forEach(([, m]) => { m.transparent = true; });
+      try {
+        await compile();
+      } finally {
+        // back to what each band's fade says now, which a setBandFade during the compile may have changed
+        flipping.forEach(([band, m]) => { const f = fades.get(band)?.value ?? 1; m.transparent = f > 0 && f < 1; });
+      }
     },
     stats() {
       const drawn: (Mesh | LineSegments)[] = [];
@@ -129,7 +260,7 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
         fills: fills.length,
         edges: drawn.length - fills.length,
         shadowDraws: fills.filter((o) => o.castShadow).length,
-        triangles: fills.reduce((n, o) => n + o.geometry.attributes.position!.count / 3, 0),
+        triangles: fills.reduce((n, o) => n + trianglesOf(o.geometry), 0),
         materials: new Set(drawn.map((o) => o.material)).size,
       };
     },

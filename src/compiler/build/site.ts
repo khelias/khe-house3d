@@ -14,6 +14,8 @@ const HEDGE_H = 1.6, HEDGE_W = 0.8;
 // to HEDGE_JITTER, its long top edges rounded in by HEDGE_ROUND, shaded down to HEDGE_FOOT at the ground
 const HEDGE_STEP = 0.4, HEDGE_ROWS = 4, HEDGE_JITTER = 0.05, HEDGE_ROUND = 0.12, HEDGE_FOOT = 0.7;
 // a thuja's outline over its planter, [radius, height] from the foot up
+// a fern clump's width as a multiple of the planter's, and its height
+const FERN_SPREAD = 2.75, FERN_H = 0.625;
 const THUJA: readonly Vec2[] = [[0, 0], [0.26, 0], [0.3, 0.25], [0.29, 0.7], [0.23, 1.1], [0.13, 1.4], [0.04, 1.58], [0, 1.62]];
 
 type P3 = [number, number, number];
@@ -186,14 +188,24 @@ export const buildSite: LayerBuilder = (ctx: BuildContext) => {
 
   // a planter is a box in the frame's colour or the cladding, a thuja a column above it, a low plant a box on it
   function planters(): void {
-    (site.planters ?? []).forEach((p) => {
+    (site.planters ?? []).forEach((p, k) => {
       const [x0, z0, x1, z1] = p.rect, top = p.y[1], cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
       add({ role: p.finish === 'cladding' ? 'cladding' : 'frame', geometry: box(p.rect, p.y), edges: 'solid', ...shadow(true), tag: 'planter' });
       if (p.plant === 'thuja') {
         const geometry = new LatheGeometry(THUJA.map(([r, h]) => new Vector2(r, h)), 14).translate(cx, top, cz);
-        add({ role: 'hedge', geometry, decor: true, ...shadow(true), tag: 'plant' });
+        add({ role: 'hedge', geometry, decor: true, replaces: 'thuja', ...shadow(true), tag: 'plant' });
+        ctx.slots.push({ kind: 'thuja', group: 'static', band: -1, cast: true, receive: false, at: [cx, top, cz], turn: 0, fit: null });
       } else if (p.plant === 'low') {
-        add({ role: 'hedge', geometry: box([x0 + 0.08, z0 + 0.08, x1 - 0.08, z1 - 0.08], [top, top + 0.25]), decor: true, ...shadow(true), tag: 'plant' });
+        const [a0, b0, a1, b1] = [x0 + 0.08, z0 + 0.08, x1 - 0.08, z1 - 0.08];
+        add({ role: 'hedge', geometry: box([a0, b0, a1, b1], [top, top + 0.25]), decor: true, replaces: 'fern', ...shadow(true), tag: 'plant' });
+        // clumps wider than the planter, their fronds hanging over its edges, as many as fill its length
+        const alongX = a1 - a0 >= b1 - b0, L = Math.max(a1 - a0, b1 - b0), side = Math.min(a1 - a0, b1 - b0) * FERN_SPREAD;
+        const n = side > 0.01 ? Math.max(1, Math.round(L / side)) : 0, rand = seeded(`planter ${k}`);
+        // a planter too narrow for a clump (inner width under 1 cm) gets none
+        for (let i = 0; side > 0.01 && i < n; i++) {
+          const t = -L / 2 + (L * (i + 0.5)) / n;
+          ctx.slots.push({ kind: 'fern', group: 'static', band: -1, cast: true, receive: false, at: alongX ? [cx + t, top, cz] : [cx, top, cz + t], turn: rand() * 2 * Math.PI, fit: [side, FERN_H, side] });
+        }
       }
     });
   }

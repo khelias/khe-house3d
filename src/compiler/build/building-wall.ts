@@ -49,7 +49,7 @@ export type Emit = (p: PartInit) => Part;
 export function wallBuilder(ctx: BuildContext, add: Emit) {
   const { model, storeys: st, finish, levelOf } = ctx;
   const rooms = model.rooms ?? [];
-  const trimRole = finish.trim.role;
+  const trimRole = 'trim';
 
   const clad = { front: 'cladding', back: 'cladding', edge: 'cladding' } as const;
   // the lift's inner faces are never seen, so they keep the cladding's colour
@@ -58,7 +58,7 @@ export function wallBuilder(ctx: BuildContext, add: Emit) {
     if (w.finish === 'panel') return { boarded: null, wall: 'frame', frame: 'frame', trim: trimRole, base: null };
     // an interior wall's frames and door leaves are in the door's colour
     return isExteriorWall(w)
-      ? { boarded: { ...clad, inner: 'interior' }, wall: 'cladding', frame: 'frame', trim: trimRole, base: finish.base.role }
+      ? { boarded: { ...clad, inner: 'interior' }, wall: 'cladding', frame: 'frame', trim: trimRole, base: 'base' }
       : { boarded: null, wall: 'interior', frame: 'door', trim: 'door', base: null };
   };
   /** The band's roles for a wall's part above its cut: an upper storey's interior wall plain with white frames. */

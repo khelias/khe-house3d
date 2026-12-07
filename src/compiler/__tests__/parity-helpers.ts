@@ -6,9 +6,10 @@ import { Box3, BufferGeometry, Vector3 } from 'three';
 import { expect } from 'vitest';
 import { loadModel, storeysOf, type HouseModel } from '../../core/index.js';
 import { fixtureText } from '../../core/__tests__/helpers.js';
-import { batchParts } from '../batch.js';
+import { batchParts, drawn } from '../batch.js';
 import { collectParts } from '../index.js';
 import type { LayerId, Part } from '../types.js';
+import { BY_ROLE, PLAIN_FINISH } from './options.js';
 import stats from './v1-stats.json';
 
 // float32 positions baked at build against v1's matrices applied in double: a few 1e-6 m of drift
@@ -43,7 +44,9 @@ export function geoStats(geos: readonly BufferGeometry[]): GeoStats {
 }
 
 /** The layer's compiled parts equal v1's real-style layer, and so do they once merged. */
-export function expectLayerParity(fixture: Fixture, layer: LayerId, parts: Part[] = collectParts(modelOf(fixture), layer)): void {
+export function expectLayerParity(fixture: Fixture, layer: LayerId, all: Part[] = collectParts(modelOf(fixture), layer)): void {
+  // v1's real style is the one with decor, so the parts a decor-drawing theme draws
+  const parts = all.filter((p) => drawn(p, BY_ROLE));
   const want = v1[fixture]!.real.layers[layer];
   if (!want) {
     expect(parts, `${fixture} ${layer}: v1 builds no such layer`).toEqual([]);
@@ -59,6 +62,6 @@ export function expectLayerParity(fixture: Fixture, layer: LayerId, parts: Part[
     } else expect(got.bbox.isEmpty()).toBe(true);
   };
   check('parts', geoStats(parts.map((p) => p.geometry)));
-  const scene = batchParts(parts, bands);
+  const scene = batchParts(parts, bands, BY_ROLE, PLAIN_FINISH);
   check('merged', geoStats(scene.batches.map((b) => b.geometry)));
 }

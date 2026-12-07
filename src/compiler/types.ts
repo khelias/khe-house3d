@@ -2,6 +2,7 @@
 // carries a semantic role and declarative flags, never a colour, a material or a style. Imports
 // three's core classes only.
 import type { BufferGeometry } from 'three';
+import type { Finish } from './finish.js';
 
 /** The layers the compiler draws (v1's layer ids, minus the animated and lit-only ones, which move in M3). */
 export const LAYER_IDS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'future'] as const;
@@ -46,6 +47,10 @@ export interface Part {
   edges: 'solid' | 'none';
   /** A theme may leave it out: v1 draws it in a lit style only. */
   decor: boolean;
+  /** The complement of `decor`: drawn only by a theme that leaves decor out (a wireframe neighbour's full-height block). */
+  plain?: boolean;
+  /** A replaceable thing's kind (v1's `look.model` name): a theme that lists it in `replace` gets a slot instead of this shape. */
+  replaces?: string;
   /** A vertex index kept per room (floors and glass); -1 for none. */
   room?: number;
   /** A wall's index in `model.walls`, or a room's, kept as a vertex range after merging. */
@@ -62,27 +67,59 @@ export interface Range {
   count: number;
 }
 
+/** A material class: what one cached material draws. The theme names it (`classOf`); to the compiler it is an opaque string. */
+export type MaterialClass = string;
+
 export interface Batch {
   key: string;
   group: GroupId;
   band: number;
-  role: MaterialRole;
+  /** The theme's class of every role in the batch. */
+  class: MaterialClass;
+  /** The roles of the batch's vertices, as the `role` attribute's indices into ROLES, in first-seen order. */
+  roles: MaterialRole[];
   cast: boolean;
   receive: boolean;
-  decor: boolean;
-  /** Non-indexed; position, normal and uv always, `color` and `room` when a part has them. */
+  /** Non-indexed; position, normal, uv and `role` (the role's index in ROLES) always, `color` and `room` when a part has them. */
   geometry: BufferGeometry;
   ranges: Range[];
   parts: number;
 }
 
-/** The outlines of every `edges: 'solid'` part of one (group, band, decor), as line segments. */
+/** The outlines of every `edges: 'solid'` part of one (group, band), as line segments. */
 export interface EdgeBatch {
   key: string;
   group: GroupId;
   band: number;
-  decor: boolean;
   geometry: BufferGeometry;
+}
+
+/** A replaceable thing a theme draws itself (a glTF prop): where, which way and the box it is fitted into. */
+export interface Slot {
+  /** v1's `look.model` name: `bin`, `garden-table`, `pot`, `mailbox`, `lamp-post`, `thuja`, `fern`, `plant`, `plant-bloom`. */
+  kind: string;
+  group: GroupId;
+  band: number;
+  cast: boolean;
+  receive: boolean;
+  /** World position of its foot. */
+  at: readonly [number, number, number];
+  /** Radians about the vertical axis, as the shapes are turned. */
+  turn: number;
+  /** [w, h, d] metres the model is fitted into, or null to keep its own size. */
+  fit: readonly [number, number, number] | null;
+}
+
+/** What a theme asks of the compiler: how it classes roles, and what it draws. */
+export interface CompileOptions {
+  /** The class of a role under the model's finish. */
+  classOf: (role: MaterialRole, finish: Finish) => MaterialClass;
+  /** Draw parts flagged `decor` (and leave out those flagged `plain`). */
+  decor: boolean;
+  /** Build edge batches. */
+  edges: boolean;
+  /** Kinds the theme draws itself: their shapes are dropped and their slots emitted. */
+  replace?: readonly string[];
 }
 
 export interface CompileStats {
@@ -91,8 +128,8 @@ export interface CompileStats {
   /** Fill batches that cast a shadow. */
   shadowBatches: number;
   triangles: number;
-  /** Distinct (role, band) pairs: the materials a theme with one per pair needs. */
-  roleBands: number;
+  /** Distinct (class, band) pairs: the materials a theme with one per pair needs. */
+  classBands: number;
   buildMs: number;
 }
 
@@ -101,10 +138,20 @@ export interface CompiledScene {
   edges: EdgeBatch[];
   /** The lift bands (one per storey). */
   bands: number;
+  /** The model's finish, for a theme's patterned materials. */
+  finish: Finish;
+  /** Replaced things, one per item, for the kinds the options list. */
+  slots: Slot[];
   /** The groups that hold at least one batch. */
   groups: GroupId[];
   stats: CompileStats;
 }
 
-export const batchKey = (p: Pick<Part, 'group' | 'band' | 'role' | 'cast' | 'receive' | 'decor'>): string =>
-  `${p.group}|${p.band}|${p.role}|${p.cast ? 1 : 0}${p.receive ? 1 : 0}${p.decor ? 'd' : ''}`;
+export const batchKey = (p: Pick<Part, 'group' | 'band' | 'cast' | 'receive'>, cls: MaterialClass): string =>
+  `${p.group}|${p.band}|${cls}|${p.cast ? 1 : 0}${p.receive ? 1 : 0}`;
+
+/** The lift band of the ground group, which never lifts. */
+export const GROUND_BAND = -1;
+
+/** The lift bands a scene of `bands` storeys has, the ground's included. */
+export const bandIds = (bands: number): number[] => Array.from({ length: bands + 1 }, (_, i) => i - 1);

@@ -6,10 +6,10 @@ import { batchParts } from './batch.js';
 import type { BuildContext } from './build/context.js';
 import { finishOf } from './finish.js';
 import { BUILDERS } from './layers.js';
-import type { CompiledScene, LayerId, Part } from './types.js';
+import type { CompileOptions, CompiledScene, LayerId, Part, Slot } from './types.js';
 
 export * from './types.js';
-export { batchParts, EDGE_THRESHOLD_DEG } from './batch.js';
+export { batchParts, drawn, EDGE_THRESHOLD_DEG } from './batch.js';
 export { sceneStats } from './stats.js';
 export { finishOf, type Finish } from './finish.js';
 export type { BuildContext, LayerBuilder } from './build/context.js';
@@ -18,20 +18,21 @@ export function contextOf(model: HouseModel): BuildContext {
   const { roof, frame } = modelFrame(model);
   const storeys = storeysOf(model);
   return {
-    model, frame, roof, ceiling: model.ceiling, storeys, pit: pitOf(model, storeys), finish: finishOf(model),
+    model, frame, roof, ceiling: model.ceiling, storeys, pit: pitOf(model, storeys), finish: finishOf(model), slots: [],
     levelOf: (o) => levelOf(o, storeys),
     storeyOf: (f) => storeyOfItem(model, storeys, f),
   };
 }
 
-/** Every part the builders emit (or one layer's), before batching. */
-export function collectParts(model: HouseModel, only?: LayerId): Part[] {
-  const ctx = contextOf(model);
+/** Every part the builders emit (or one layer's), before batching; `slots` collects the replaceable things they place. */
+export function collectParts(model: HouseModel, only?: LayerId, slots: Slot[] = []): Part[] {
+  const ctx = { ...contextOf(model), slots };
   return BUILDERS.filter(([id]) => only === undefined || id === only).flatMap(([, build]) => build(ctx));
 }
 
-export function compileScene(model: HouseModel): CompiledScene {
+/** A model compiled for a theme's options: its class of each role, whether it draws decor and edges, and the kinds it replaces. */
+export function compileScene(model: HouseModel, options: CompileOptions): CompiledScene {
   const started = performance.now();
-  const bands = storeysOf(model).list.length;
-  return batchParts(collectParts(model), bands, started);
+  const bands = storeysOf(model).list.length, slots: Slot[] = [];
+  return batchParts(collectParts(model, undefined, slots), bands, options, finishOf(model), slots, started);
 }

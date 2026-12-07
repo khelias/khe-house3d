@@ -3,18 +3,19 @@ import { describe, expect, test } from 'vitest';
 import { loadModel } from '../../core/index.js';
 import { compileScene } from '../index.js';
 import { FIXTURES, modelOf } from './parity-helpers.js';
+import { WIREFRAME } from './options.js';
 
-const compiled = (f: (typeof FIXTURES)[number]) => compileScene(modelOf(f));
+const compiled = (f: (typeof FIXTURES)[number]) => compileScene(modelOf(f), WIREFRAME);
 
 describe('compiled scene budgets (ADR-002 point 8, fixture-demo)', () => {
-  const demo = compileScene(modelOf('fixture-demo.md'));
+  const demo = compileScene(modelOf('fixture-demo.md'), WIREFRAME);
   test('draw calls (fills + edges) <= 100', () => expect(demo.stats.fillBatches + demo.stats.edgeBatches).toBeLessThanOrEqual(100));
   test('shadow draws <= 60', () => expect(demo.stats.shadowBatches).toBeLessThanOrEqual(60));
   test('triangles <= 150000', () => expect(demo.stats.triangles).toBeLessThanOrEqual(150_000));
   test('build <= 80 ms (best of 5 warm runs, since the suite runs in parallel)', () => {
     const model = modelOf('fixture-demo.md');
-    compileScene(model);
-    const best = Math.min(...Array.from({ length: 5 }, () => compileScene(model).stats.buildMs));
+    compileScene(model, WIREFRAME);
+    const best = Math.min(...Array.from({ length: 5 }, () => compileScene(model, WIREFRAME).stats.buildMs));
     expect(best).toBeLessThanOrEqual(80);
   });
   test('prints the counts', () => {
@@ -41,7 +42,7 @@ describe('a model without surroundings', () => {
   test('compiles and holds no surroundings group', () => {
     const model = modelOf('fixture-model.md');
     delete (model as { surroundings?: unknown }).surroundings;
-    const c = compileScene(model);
+    const c = compileScene(model, WIREFRAME);
     expect(c.groups).not.toContain('surroundings');
   });
 });
@@ -49,7 +50,7 @@ describe('a model without surroundings', () => {
 const REAL = new URL('../../../../../repos/khe-meta/house/house-model.md', import.meta.url);
 describe.skipIf(!existsSync(REAL))('the real house, when at hand', () => {
   test('compiles, with its bands and counts in range', () => {
-    const c = compileScene(loadModel(readFileSync(REAL, 'utf-8')));
+    const c = compileScene(loadModel(readFileSync(REAL, 'utf-8')), WIREFRAME);
     expect(c.bands).toBeGreaterThanOrEqual(1);
     expect(c.stats.triangles).toBeLessThanOrEqual(150_000);
     console.info('real house', JSON.stringify(c.stats));
