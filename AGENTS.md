@@ -17,7 +17,7 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
 ## Commands
 
 - Setup once after cloning: `python3 -m venv .venv && .venv/bin/pip install
-  ruff==0.17.0` (the version `ci.yml` pins).
+  ruff==0.17.0` (the version `ci.yml` pins; `.venv/Scripts` on Windows).
 - `bash scripts/check.sh` is the whole check: `bash -n` on every
   `scripts/*.sh`, `scripts/house3d-test.sh` (the model, build, scan,
   placement and copy tests, the engine tests in Node, a syntax check of every

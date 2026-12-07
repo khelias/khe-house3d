@@ -240,7 +240,7 @@ describe('privacy scan against house3d_viewer.py --scan', () => {
     } catch (e) {
       out = (e as { stdout: string }).stdout;
     }
-    return out.split('\n').filter((l) => l.startsWith(`${target}:`)).map((l) => l.slice(target.length + 1)).sort();
+    return out.split(/\r?\n/).filter((l) => l.startsWith(`${target}:`)).map((l) => l.slice(target.length + 1)).sort();
   }
   const tsScan = (model: HouseModel, text: string) => core.scanTextForPrivateData(model, text).map((h) => `${h.line}: ${h.label}`).sort();
 

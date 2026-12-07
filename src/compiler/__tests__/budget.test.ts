@@ -16,14 +16,15 @@ describe('compiled scene budgets (ADR-002 point 8, fixture-demo)', () => {
   // machine (a laptop); a GitHub runner's cores take about three times as long for the same work (150 ms measured
   // for this compile on 2026-12-07), so CI holds 250 ms, which still catches a compile that has gone slower by far.
   const BUILD_CPU_MS = process.env.CI ? 250 : 80;
-  test(`build <= ${BUILD_CPU_MS} ms of CPU (best of 5 warm runs)`, () => {
+  test(`build <= ${BUILD_CPU_MS} ms of CPU (best of 5 warm samples)`, () => {
     const model = modelOf('fixture-demo.md');
     compileScene(model, WIREFRAME);
+    // A sample is the mean of 4 builds: Windows counts CPU time in 15.6 ms steps, too coarse for one.
     const cpu = (): number => {
       const before = process.cpuUsage();
-      compileScene(model, WIREFRAME);
+      for (let i = 0; i < 4; i++) compileScene(model, WIREFRAME);
       const used = process.cpuUsage(before);
-      return (used.user + used.system) / 1000;
+      return (used.user + used.system) / 4000;
     };
     expect(Math.min(...Array.from({ length: 5 }, cpu))).toBeLessThanOrEqual(BUILD_CPU_MS);
   });

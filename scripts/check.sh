@@ -41,7 +41,8 @@ else
   echo "check: privacy scan skipped, no real model (CI)"
 fi
 
-RUFF=${RUFF:-.venv/bin/ruff}
+v=.venv/Scripts; [ -d $v ] || v=.venv/bin
+RUFF=${RUFF:-$v/ruff}
 $RUFF check scripts || fail "ruff check"
 $RUFF format --check scripts || fail "ruff format"
 

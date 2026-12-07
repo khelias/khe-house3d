@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { Mesh, type Material } from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
@@ -59,7 +60,7 @@ describe('patternFor', () => {
 describe('src/materials draws no texture and patches no shader', () => {
   const files = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === '__tests__' ? [] : files(join(dir, e.name))) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []));
-  const sources = files(new URL('..', import.meta.url).pathname).map((f) => readFileSync(f, 'utf8'));
+  const sources = files(fileURLToPath(new URL('..', import.meta.url))).map((f) => readFileSync(f, 'utf8'));
   const banned = ['Data' + 'Texture', 'onBefore' + 'Compile'];
   test('reads the sources it greps', () => expect(sources.length).toBeGreaterThan(8));
   test.each(banned)('has no %s', (word) => {

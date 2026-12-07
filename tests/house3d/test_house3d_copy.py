@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -17,10 +18,16 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def make_writable_and_retry(function, path, _error):
+    """For rmtree on Windows, which refuses to delete git's read-only object files."""
+    os.chmod(path, stat.S_IWRITE)
+    function(path)
+
+
 class CopyTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp)
+        self.addCleanup(shutil.rmtree, self.tmp, onexc=make_writable_and_retry)
         self.src = self.tmp / "src"
         for rel, text in {
             "house3d/a.js": "a\n",
@@ -131,6 +138,7 @@ class CopyTest(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
             self.assertIn("travels in the copy", r.stderr)
 
+    @unittest.skipIf(os.name == "nt", "Windows cannot replace a running script; bumps run in Linux CI")
     def test_a_bump_that_changes_the_script_finishes(self):
         self.write()
         vendored = self.vendored
