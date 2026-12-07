@@ -5,7 +5,7 @@
 // writes, so the material reads `vertexColor` and the pattern multiplies it.
 import { AdditiveBlending, Color, DoubleSide, type Side } from 'three';
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, LineBasicNodeMaterial, type Material, type Node } from 'three/webgpu';
-import { float, smoothstep, uniform, uv, vec2, vec4 } from 'three/tsl';
+import { attribute, float, mix, smoothstep, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import type { CompileOptions, Finish, MaterialRole } from '../compiler/index.js';
 import { litClassOf } from './classes.js';
 import { OPACITY, roleColor, sheenOf } from './finishes.js';
@@ -61,10 +61,18 @@ export class LitTheme implements Theme {
     let m = cache.get(key);
     if (!m) {
       m = this.build(cls, fade, finish);
+      if (m instanceof MeshStandardNodeMaterial) this.applyFinal(cls, m);
       cache.set(key, m);
       this.made.add(m);
     }
     return m;
+  }
+
+  /** Multiplies the final colour by the per-vertex night factor after any theme pattern or Foto photograph. */
+  protected applyFinal(_cls: string, m: MeshStandardNodeMaterial): void {
+    const factor = mix(float(1), attribute('night', 'float'), this.night);
+    const base = m.colorNode ? (m.colorNode as Node<'vec4'>).rgb : vec3(1);
+    m.colorNode = vec4(base.mul(factor), 1);
   }
 
   /** The floor's soft shade along the walls: black, translucent, darkest at the wall (the plane's v = 0). */

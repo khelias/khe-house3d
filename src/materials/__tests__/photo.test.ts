@@ -1,6 +1,6 @@
 import {existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test, vi } from 'vitest';
-import { Mesh, Texture, type Material } from 'three';
+import { Mesh, Texture, type BufferGeometry, type Material } from 'three';
 import { MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu';
 import { compileScene, finishOf, type CompiledScene } from '../../compiler/index.js';
 import { loadModel, type HouseModel } from '../../core/index.js';
@@ -92,6 +92,30 @@ describe('PhotoTheme on fixture-demo', () => {
     const { out, dispose } = materialsOf(compile(demo, theme), theme);
     for (const [cls, m] of out) if (/\+(?:boards|render|metal|clay|masonry|timber|oak|fabric|linen|stone)$/.test(cls)) expect((m as MeshStandardNodeMaterial).normalNode, cls).toBeNull();
     dispose();
+  });
+  test('keeps the per-vertex night factor in a photographed class (matt+meadow)', () => {
+    const theme = new PhotoTheme({ textures });
+    const compiled = compile(demo, theme);
+    const scene = assembleScene(compiled, theme);
+    let meadowMat: MeshStandardNodeMaterial | null = null;
+    let meadowFactor: number | null = null;
+    scene.root.traverse((o) => {
+      if (!(o instanceof Mesh) || o.userData.class !== 'matt+meadow') return;
+      meadowMat = o.material as MeshStandardNodeMaterial;
+      meadowFactor = (o.geometry as BufferGeometry).attributes.night?.getX(0) ?? null;
+    });
+    expect(meadowFactor).toBeCloseTo(0.22, 5);
+    expect(meadowMat).toBeInstanceOf(MeshStandardNodeMaterial);
+    let hasNightAttr = false;
+    const walk = (n: unknown, seen = new Set<unknown>()): void => {
+      if (!n || typeof n !== 'object' || seen.has(n)) return;
+      seen.add(n);
+      if ((n as { _attributeName?: string })._attributeName === 'night') hasNightAttr = true;
+      for (const v of Object.values(n)) walk(v, seen);
+    };
+    walk((meadowMat as unknown as MeshStandardNodeMaterial).colorNode);
+    expect(hasNightAttr).toBe(true);
+    scene.dispose();
   });
 });
 

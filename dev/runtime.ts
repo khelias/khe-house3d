@@ -31,8 +31,9 @@ async function show(): Promise<void> {
   viewer?.dispose();
   viewer = null;
   const level = query.get('level');
+  let mounted = false;
   const v = await createViewer(el('view'), FIXTURES[fixtureSel.value] ?? demo, {
-    theme: themeSel.value as 'simple' | 'real' | 'photo', assets: 'house3d/assets/', sun: Number(sunIn.value), forceWebGL: query.get('forcewebgl') === '1', warmUp: query.get('nowarm') !== '1', governor: query.get('governor') !== '0', onIdle: () => { (window as unknown as { __ready?: boolean }).__ready = true; }, off: query.get('off') === 'future' ? ['future'] : [],
+    theme: themeSel.value as 'simple' | 'real' | 'photo', assets: 'house3d/assets/', sun: Number(sunIn.value), forceWebGL: query.get('forcewebgl') === '1', warmUp: query.get('nowarm') !== '1', governor: query.get('governor') !== '0', onIdle: () => { if (mounted) (window as unknown as { __ready?: boolean }).__ready = true; }, off: query.get('off') === 'future' ? ['future'] : [],
     level: level === null || level === 'roof' ? null : Number(level),
   });
   if (mine !== token) { v.dispose(); return; }
@@ -54,6 +55,8 @@ async function show(): Promise<void> {
       `quality: ${q.level ? `level ${q.level.index}, pixel ratio ${q.level.pixelRatio}, shadow map ${q.level.shadowMap}, lights ${q.level.lights ? 'on' : 'off'}` : 'fixed'}; median frame ${q.frameMs.toFixed(1)} ms`;
   }, 500);
   setMarkers();
+  mounted = true;
+  v.invalidate();
 }
 
 function setMarkers(): void {

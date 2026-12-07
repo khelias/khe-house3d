@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { Mesh, type BufferGeometry, type Material } from 'three';
+import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { compileScene, finishOf, ROLES } from '../../compiler/index.js';
 import type { HouseModel } from '../../core/index.js';
 import { FIXTURES, modelOf } from '../../compiler/__tests__/parity-helpers.js';
@@ -99,6 +100,36 @@ describe('role colours', () => {
     });
     expect(ratios.size).toBeGreaterThan(1);
     expect([...ratios].every((r) => r > 0.85 && r <= 1.0001)).toBe(true);
+    scene.dispose();
+  });
+  test('writes per-vertex night factor (outside 0.22, neighbour 0.45, cladding 1) and wires it into lit colorNode', () => {
+    const theme = new RealTheme(), compiled = compile('fixture-demo.md', theme);
+    const scene = assembleScene(compiled, theme);
+    const seen = new Map<string, Set<number>>();
+    let hasNightAttrNode = false;
+    const walk = (n: unknown, visited = new Set<unknown>()): void => {
+      if (!n || typeof n !== 'object' || visited.has(n)) return;
+      visited.add(n);
+      if ((n as { _attributeName?: string })._attributeName === 'night') hasNightAttrNode = true;
+      for (const v of Object.values(n)) walk(v, visited);
+    };
+    scene.root.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const g = o.geometry as BufferGeometry, role = g.attributes.role, night = g.attributes.night;
+      if (role && night) {
+        for (let i = 0; i < role.count; i++) {
+          const r = ROLES[role.getX(i)]!;
+          let set = seen.get(r);
+          if (!set) seen.set(r, (set = new Set()));
+          set.add(Math.round(night.getX(i) * 100) / 100);
+        }
+      }
+      if (o.material instanceof MeshStandardNodeMaterial) walk(o.material.colorNode);
+    });
+    expect([...(seen.get('outside') ?? [])]).toEqual([0.22]);
+    expect([...(seen.get('neighbour') ?? [])]).toEqual([0.45]);
+    expect([...(seen.get('cladding') ?? [])]).toEqual([1]);
+    expect(hasNightAttrNode).toBe(true);
     scene.dispose();
   });
 });

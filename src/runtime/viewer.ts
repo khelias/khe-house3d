@@ -127,7 +127,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   controls.maxPolarAngle = POLAR_CAP;
 
   const radius = frame.ext * 0.7, mid = new Vector3(frame.lotCx, 2, frame.lotCz);
-  const rig = createRig(renderer, scene, { theme, mid, radius, shadowMap: level ? level.shadowMap : 2048 });
+  const rig = createRig(renderer, scene, { theme, mid, radius, lotBox: frame.lotBox, shadowMap: level ? level.shadowMap : 2048 });
 
   // real lights: Foto and Paris on WebGPU at the high tier only; elsewhere the glows are the night look
   const realLights = lit && !webgl2 && options.quality !== 'low';
@@ -166,11 +166,11 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const overlay: Overlay = createOverlay(host as unknown as OverlayElement, overlayDeps);
 
   // frame loop: on demand
-  let raf = 0, dirty = true, last: number | null = null, first = true, disposed = false, frameMs = 0;
+  let raf = 0, dirty = true, ready = false, last: number | null = null, first = true, disposed = false, frameMs = 0;
   const times: number[] = [];
   function invalidate(): void {
     dirty = true;
-    if (!raf && !disposed) raf = requestAnimationFrame(tick);
+    if (ready && !raf && !disposed) raf = requestAnimationFrame(tick);
   }
   function tick(now: number): void {
     raf = 0;
@@ -210,7 +210,10 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     options.onQuality?.(next);
     invalidate();
   }
-  controls.addEventListener('change', invalidate);
+  controls.addEventListener('change', () => {
+    rig.fitFog(camera.position);
+    invalidate();
+  });
 
   // size: a ResizeObserver that ignores 1 px sizes (a layout pass in flight)
   let home = homeCamera(homeFrame, 1, FOV, 0.15, [controls.minDistance, controls.maxDistance]);
@@ -220,6 +223,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     camera.position.copy(home.position);
     controls.target.copy(home.target);
     controls.update();
+    rig.fitFog(camera.position);
     invalidate();
   }
   function resize(): void {
@@ -278,6 +282,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   }
   if (compiled.groups.includes('future')) assembled.setGroup('future', futureOn);
   lights.setGroup('future', futureOn);
+  ready = true;
   invalidate();
 
   return {

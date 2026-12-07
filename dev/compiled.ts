@@ -3,7 +3,7 @@
 import { Box3, Color, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WebGPURenderer } from 'three/webgpu';
-import { loadModel } from '../src/core/index.js';
+import { loadModel, modelFrame } from '../src/core/index.js';
 import { compileScene, GROUP_IDS, type CompiledScene } from '../src/compiler/index.js';
 import { SKY_ALT, createRig, type Rig } from '../src/runtime/index.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type Theme } from '../src/materials/index.js';
@@ -62,7 +62,8 @@ async function show(name: string): Promise<void> {
   scene.background = new Color(0x070d24);
   scene.environment = null;
   const text = FIXTURES[name] ?? demo;
-  compiled = compileScene(loadModel(text), theme.compile);
+  const house = loadModel(text);
+  compiled = compileScene(house, theme.compile);
   assembled = assembleScene(compiled, theme);
   scene.add(assembled.root);
   el('status').textContent = '';
@@ -106,8 +107,9 @@ async function show(name: string): Promise<void> {
   camera.position.set(mid.x + r * 0.9, mid.y + r * 0.75, mid.z + r * 0.9);
   if (theme instanceof LitTheme) {
     const radius = size.length() / 2;
-    rig = createRig(renderer, scene, { theme, mid, radius });
+    rig = createRig(renderer, scene, { theme, mid, radius, lotBox: modelFrame(house).frame.lotBox });
     rig.apply(SKY_ALT[sky]);
+    rig.fitFog(camera.position);
     camera.far = Math.max(camera.far, radius * 10);
     camera.updateProjectionMatrix();
     // the fading twins are built now, so a band's first fade does not stall a frame
@@ -138,6 +140,7 @@ themeSel.addEventListener('change', reshow);
 skySel.addEventListener('change', reshow);
 reshow();
 
+controls.addEventListener('change', () => rig?.fitFog(camera.position));
 Object.assign(window, { house3d: { get scene() { return assembled; }, camera, controls } });
 void renderer.setAnimationLoop(() => {
   controls.update();

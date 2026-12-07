@@ -7,7 +7,7 @@ import {
   OrthographicCamera, PerspectiveCamera, RenderTarget, Scene, Vector3,
 } from 'three';
 import { WebGPURenderer } from 'three/webgpu';
-import { loadModel } from '../src/core/index.js';
+import { loadModel, modelFrame } from '../src/core/index.js';
 import { compileScene, finishOf, type MaterialRole } from '../src/compiler/index.js';
 import { SKY_ALT, createRig } from '../src/runtime/index.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, newFade, themeStats, type Theme } from '../src/materials/index.js';
@@ -65,6 +65,7 @@ async function tile(renderer: WebGPURenderer, cls: string): Promise<void> {
   g.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 0, 4, 4, 4, 0, 0, 4, 4, 4, 0]), 2));
   const c = theme.roleColor(role, finish);
   g.setAttribute('color', new BufferAttribute(new Float32Array(Array.from({ length: 6 }, () => [c.r, c.g, c.b]).flat()), 3));
+  g.setAttribute('night', new BufferAttribute(new Float32Array(6).fill(1), 1));
   const scene = new Scene();
   scene.add(new Mesh(g, theme.material(cls, 0, newFade(), finish)), new AmbientLight(0xffffff, AMBIENT));
   const camera = new OrthographicCamera(-2, 2, 2, -2, 1, 10);
@@ -91,7 +92,8 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
   const view = params.get('view') ?? 'iso';
   if (view !== 'iso' && view !== 'annex') throw new Error(`unknown view ${view}`);
   const theme = await themeOf(params.get('theme') ?? 'simple', true, renderer);
-  const compiled = compileScene(loadModel(text), theme.compile);
+  const house = loadModel(text);
+  const compiled = compileScene(house, theme.compile);
   const assembled = assembleScene(compiled, theme);
   const scene = new Scene();
   scene.background = new Color(BACKGROUND);
@@ -107,8 +109,9 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
   const mid = box.getCenter(new Vector3()), radius = box.getSize(new Vector3()).length() / 2;
 
   // the runtime's own light rig, so a picture shows what the viewer shows (the wireframe keeps the page's light background)
+  let rig: ReturnType<typeof createRig> | null = null;
   if (theme instanceof LitTheme) {
-    const rig = createRig(renderer, scene, { theme, mid, radius });
+    rig = createRig(renderer, scene, { theme, mid, radius, lotBox: modelFrame(house).frame.lotBox });
     rig.apply(params.get('sun') !== null ? Number(params.get('sun')) : params.get('sky') === 'dusk' ? SKY_ALT.dusk : SKY_ALT.day);
   }
 
@@ -124,6 +127,7 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
     camera.lookAt(mid);
   }
   camera.updateMatrixWorld();
+  rig?.fitFog(camera.position);
 
   renderer.render(scene, camera);
   await new Promise((r) => requestAnimationFrame(r));

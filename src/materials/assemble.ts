@@ -4,8 +4,12 @@
 // while the fade is between 0 and 1. A theme that draws props gets the compiler's slots as one merged
 // geometry per (group, band, kind, part, shadow flags), or per class for parts drawn in a role's class.
 import { BufferAttribute, BufferGeometry, Color, Group, LineSegments, Matrix3, Matrix4, Mesh, Vector3, type Material, type Object3D } from 'three';
-import { GROUND_BAND, ROLES, bandIds, type CompiledScene, type GroupId, type Slot } from '../compiler/index.js';
+import { GROUND_BAND, ROLES, bandIds, type CompiledScene, type GroupId, type MaterialRole, type Slot } from '../compiler/index.js';
 import { newFade, type Fade, type PropModel, type PropPart, type Theme } from './theme.js';
+
+/** How far the distant surfaces darken at night in the lit themes (v1 OUT_NIGHT, SUR_NIGHT). */
+const NIGHT_FACTOR: Partial<Record<MaterialRole, number>> = { outside: 0.22, neighbour: 0.45, neighbourRoof: 0.45, road: 0.45 };
+const ROLE_NIGHT = ROLES.map((r) => NIGHT_FACTOR[r] ?? 1);
 
 /** How far a lift band rises as it fades out, metres (house3d.js). */
 export const RISE = 4.5;
@@ -106,7 +110,10 @@ function bakeProps(d: PropDraw, colorOf: ((part: PropPart) => Color) | null): Bu
   out.setAttribute('position', new BufferAttribute(pos, 3));
   out.setAttribute('normal', new BufferAttribute(nor, 3));
   out.setAttribute('uv', new BufferAttribute(uvs, 2));
-  if (col) out.setAttribute('color', new BufferAttribute(col, 3));
+  if (col) {
+    out.setAttribute('color', new BufferAttribute(col, 3));
+    out.setAttribute('night', new BufferAttribute(new Float32Array(vertices).fill(1), 1));
+  }
   out.setIndex(new BufferAttribute(index, 1));
   out.computeBoundingSphere();
   return out;
@@ -146,18 +153,20 @@ export interface AssembledScene {
   dispose(): void;
 }
 
-/** The batch's geometry with its `color` attribute (grey shades, else 1) multiplied by each vertex's role colour; every other attribute shared. */
+/** The batch's geometry with its `color` attribute (grey shades, else 1) multiplied by each vertex's role colour and a per-vertex `night` factor; every other attribute shared. */
 function tinted(src: BufferGeometry, colors: readonly Color[]): BufferGeometry {
   const g = new BufferGeometry(), count = src.attributes.position!.count;
-  for (const [name, attr] of Object.entries(src.attributes)) if (name !== 'color') g.setAttribute(name, attr);
-  const role = src.attributes.role!.array, shade = src.attributes.color?.array, out = new Float32Array(count * 3);
+  for (const [name, attr] of Object.entries(src.attributes)) if (name !== 'color' && name !== 'night') g.setAttribute(name, attr);
+  const role = src.attributes.role!.array, shade = src.attributes.color?.array, out = new Float32Array(count * 3), night = new Float32Array(count);
   for (let i = 0; i < count; i++) {
-    const c = colors[role[i]!]!, k = shade ? shade[i * 3]! : 1;
+    const r = role[i]!, c = colors[r]!, k = shade ? shade[i * 3]! : 1;
     out[i * 3] = c.r * k;
     out[i * 3 + 1] = c.g * k;
     out[i * 3 + 2] = c.b * k;
+    night[i] = ROLE_NIGHT[r]!;
   }
   g.setAttribute('color', new BufferAttribute(out, 3));
+  g.setAttribute('night', new BufferAttribute(night, 1));
   return g;
 }
 
