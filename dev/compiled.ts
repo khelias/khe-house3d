@@ -76,7 +76,7 @@ function show(name: string): void {
   // frame the lot and house, not the neighbours and the street beyond
   const box = new Box3();
   assembled.root.traverse((o) => {
-    if (o.userData.group === 'static' && o.userData.role !== 'outside') box.expandByObject(o);
+    if (o.userData.group === 'static' && !(o.userData.roles as string[] | undefined)?.includes('outside')) box.expandByObject(o);
   });
   const size = box.getSize(new Vector3()), mid = box.getCenter(new Vector3());
   // a portrait screen needs more distance for the same width

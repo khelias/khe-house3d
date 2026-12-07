@@ -13,9 +13,9 @@ const HEDGE_H = 1.6, HEDGE_W = 0.8;
 // a clipped hedge: a box cut every HEDGE_STEP along and in HEDGE_ROWS up, its sides pushed in by up
 // to HEDGE_JITTER, its long top edges rounded in by HEDGE_ROUND, shaded down to HEDGE_FOOT at the ground
 const HEDGE_STEP = 0.4, HEDGE_ROWS = 4, HEDGE_JITTER = 0.05, HEDGE_ROUND = 0.12, HEDGE_FOOT = 0.7;
-// a thuja's outline over its planter, [radius, height] from the foot up
 // a fern clump's width as a multiple of the planter's, and its height
 const FERN_SPREAD = 2.75, FERN_H = 0.625;
+// a thuja's outline over its planter, [radius, height] from the foot up
 const THUJA: readonly Vec2[] = [[0, 0], [0.26, 0], [0.3, 0.25], [0.29, 0.7], [0.23, 1.1], [0.13, 1.4], [0.04, 1.58], [0, 1.62]];
 
 type P3 = [number, number, number];
@@ -200,9 +200,9 @@ export const buildSite: LayerBuilder = (ctx: BuildContext) => {
         add({ role: 'hedge', geometry: box([a0, b0, a1, b1], [top, top + 0.25]), decor: true, replaces: 'fern', ...shadow(true), tag: 'plant' });
         // clumps wider than the planter, their fronds hanging over its edges, as many as fill its length
         const alongX = a1 - a0 >= b1 - b0, L = Math.max(a1 - a0, b1 - b0), side = Math.min(a1 - a0, b1 - b0) * FERN_SPREAD;
-        const n = side > 0.01 ? Math.max(1, Math.round(L / side)) : 0, rand = seeded(`planter ${k}`);
         // a planter too narrow for a clump (inner width under 1 cm) gets none
-        for (let i = 0; side > 0.01 && i < n; i++) {
+        const n = side > 0.01 ? Math.max(1, Math.round(L / side)) : 0, rand = seeded(`planter ${k}`);
+        for (let i = 0; i < n; i++) {
           const t = -L / 2 + (L * (i + 0.5)) / n;
           ctx.slots.push({ kind: 'fern', group: 'static', band: -1, cast: true, receive: false, at: alongX ? [cx + t, top, cz] : [cx, top, cz + t], turn: rand() * 2 * Math.PI, fit: [side, FERN_H, side] });
         }

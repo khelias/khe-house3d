@@ -38,7 +38,7 @@ export class LitTheme implements Theme {
     this.compile = { classOf: litClassOf, decor: true, edges: false, ...(opts.replace && { replace: opts.replace }) };
   }
 
-  private cacheOf(fade: Fade): Map<string, Material> {
+  protected cacheOf(fade: Fade): Map<string, Material> {
     let c = this.caches.get(fade);
     if (!c) this.caches.set(fade, (c = new Map<string, Material>()));
     return c;

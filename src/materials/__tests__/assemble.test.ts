@@ -123,10 +123,15 @@ describe('an opaque-at-rest theme', () => {
     const theme = new OpaqueTheme();
     const scene = assembleScene(batchParts(parts(), 2, theme.compile, PLAIN_FINISH), theme);
     const seen: boolean[][] = [];
-    const all: Material[] = [];
-    scene.root.traverse((o) => { if ('material' in o) all.push(o.material as Material); });
-    await scene.warmFades(() => { seen.push(all.map((m) => m.transparent)); return Promise.resolve(); });
-    expect(seen[0]!.every(Boolean)).toBe(true);
+    const all: Material[] = [], lifting: Material[] = [];
+    scene.root.traverse((o) => {
+      if (!('material' in o)) return;
+      all.push(o.material as Material);
+      // the ground band never fades, so it has no fading twin to build
+      if (o.parent?.name !== 'ground') lifting.push(o.material as Material);
+    });
+    await scene.warmFades(() => { seen.push([...lifting, ...all.filter((m) => !lifting.includes(m))].map((m) => m.transparent)); return Promise.resolve(); });
+    expect(seen[0]!.slice(0, lifting.length).every(Boolean)).toBe(true);
     expect(all.every((m) => !m.transparent)).toBe(true);
     scene.dispose();
   });

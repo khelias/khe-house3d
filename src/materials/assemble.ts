@@ -40,9 +40,11 @@ interface PropDraw {
   items: { slot: Slot; model: PropModel; part: PropPart }[];
 }
 
+const WHITE = new Color(1, 1, 1);
+
 function propDraws(compiled: CompiledScene, theme: Theme): PropDraw[] {
-  const out = new Map<string, PropDraw>();
   if (!theme.prop) return [];
+  const out = new Map<string, PropDraw>();
   for (const slot of compiled.slots) {
     const model = theme.prop(slot.kind);
     if (!model) continue;
@@ -203,8 +205,7 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     bandRoot(b.band).add(mesh);
   }
   for (const d of propDraws(compiled, theme)) {
-    const white = new Color(1, 1, 1);
-    const geometry = bakeProps(d, d.cls === null ? null : (p) => (p.role && theme.roleColor?.(p.role, compiled.finish)) || white);
+    const geometry = bakeProps(d, d.cls === null ? null : (p) => (p.role && theme.roleColor?.(p.role, compiled.finish)) || WHITE);
     geometries.add(geometry);
     const m = d.cls !== null ? theme.material(d.cls, d.band, fadeOf(d.band), compiled.finish) : theme.propMaterial!(d.kind, d.part, d.band, fadeOf(d.band), compiled.finish);
     track(d.band, m);
@@ -240,7 +241,7 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
       });
     },
     async warmFades(compile) {
-      const flipping = [...materials].flatMap(([band, set]) => [...set].map((m) => [band, m] as const)).filter(([, m]) => !m.userData.alwaysTransparent && !m.transparent);
+      const flipping = [...materials].flatMap(([band, set]) => [...set].map((m) => [band, m] as const)).filter(([band, m]) => band !== GROUND_BAND && !m.userData.alwaysTransparent && !m.transparent);
       flipping.forEach(([, m]) => { m.transparent = true; });
       try {
         await compile();

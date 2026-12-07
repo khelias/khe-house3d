@@ -77,7 +77,6 @@ export class PhotoTheme extends LitTheme {
   private readonly tex: Readonly<Record<string, Texture>>;
   private shell: Mesh | null = null;
   private readonly models: Readonly<Record<string, PropModel>>;
-  private readonly propCaches = new WeakMap<Fade, Map<string, Material>>();
 
   constructor(private readonly assets: PhotoAssets = {}) {
     const tex = assets.textures ?? {}, models = assets.models ?? {};
@@ -179,8 +178,7 @@ export class PhotoTheme extends LitTheme {
 
   /** A model part's material per band (v1: one per part and scope), reading that band's fade. */
   propMaterial(kind: string, part: string, band: number, fade: Fade, finish: Finish): Material {
-    let cache = this.propCaches.get(fade);
-    if (!cache) this.propCaches.set(fade, (cache = new Map<string, Material>()));
+    const cache = this.cacheOf(fade);
     const key = this.propMaterialKey(kind, part, band);
     let m = cache.get(key);
     if (!m) {

@@ -6,11 +6,11 @@ import type { Node } from 'three/webgpu';
 import { clamp, dFdx, dFdy, float, fract, fwidth, max, min, mix, mod, positionWorld, normalWorldGeometry, select, sin, smoothstep, uv, vec3, cross, dot } from 'three/tsl';
 
 export type F = Node<'float'>;
-export type V3 = Node<'vec3'>;
+type V3 = Node<'vec3'>;
 export type Num = F | number;
 
 /** A number or node as a float node. */
-export const num = (x: Num): F => (typeof x === 'number' ? float(x) : x);
+const num = (x: Num): F => (typeof x === 'number' ? float(x) : x);
 
 /** The surface's metre UV (v1's textures were repeated at 1 / tile of it). */
 export const surfaceUv = (): Node<'vec2'> => uv();

@@ -37,14 +37,12 @@ export const LIT_CLASS_OF: Record<MaterialRole, LitClass> = {
 const MEMBERS = new Map<string, MaterialRole[]>();
 for (const [role, c] of Object.entries(LIT_CLASS_OF) as [MaterialRole, LitClass][]) MEMBERS.set(c, [...(MEMBERS.get(c) ?? []), role]);
 
-/** Whether the model's look gives the role a roughness or a metalness of its own. */
-/** The surface a role is drawn as: the base strip and casings follow the frame, the splashback linen, unless the model names them. */
+/** The surface a role is drawn as: the base strip and casings follow the frame unless the model names them (the splashback keeps its own sheen, v1 fixes its roughness). */
 export function surfaceOf(role: MaterialRole, finish: Finish): MaterialRole {
-  if ((role === 'base' || role === 'trim') && !finish.surfaces[role]) return 'frame';
-  if (role === 'splash') return 'linen';
-  return role;
+  return (role === 'base' || role === 'trim') && !finish.surfaces[role] ? 'frame' : role;
 }
 
+/** Whether the model's look gives the role a roughness or a metalness of its own. */
 const finished = (role: MaterialRole, finish: Finish): boolean => {
   const s = finish.surfaces[surfaceOf(role, finish)];
   return s !== undefined && (s.roughness !== undefined || s.metalness !== undefined);

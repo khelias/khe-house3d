@@ -36,9 +36,11 @@ function shaped(part: Part, withColor: boolean, withRoom: boolean): BufferGeomet
   for (const name of ['position', 'normal', 'uv']) g.setAttribute(name, src.attributes[name]!);
   if (withColor) g.setAttribute('color', src.attributes.color ?? fill(count, 3, 1));
   if (withRoom) g.setAttribute('room', fill(count, 1, part.room ?? -1));
-  g.setAttribute('role', fill(count, 1, ROLES.indexOf(part.role)));
+  g.setAttribute('role', fill(count, 1, ROLE_INDEX.get(part.role)!));
   return g;
 }
+
+const ROLE_INDEX = new Map(ROLES.map((r, i) => [r, i] as const));
 
 const vertices = (g: BufferGeometry): number => g.attributes.position!.count;
 
@@ -50,17 +52,21 @@ export function batchParts(
   all: readonly Part[], bands: number, options: CompileOptions, finish: Finish, slots: readonly Slot[] = [], started = performance.now(),
 ): CompiledScene {
   const parts = all.filter((p) => drawn(p, options));
-  const byKey = new Map<string, { cls: string; list: Part[] }>();
+  const byKey = new Map<string, Part[]>(), classes = new Map<MaterialRole, string>();
+  const classOf = (role: MaterialRole): string => {
+    let c = classes.get(role);
+    if (c === undefined) classes.set(role, (c = options.classOf(role, finish)));
+    return c;
+  };
   for (const p of parts) {
     if (!p.geometry.attributes.position || vertices(p.geometry) === 0) continue;
-    const cls = options.classOf(p.role, finish), k = batchKey(p, cls);
-    const e = byKey.get(k);
-    if (e) e.list.push(p);
-    else byKey.set(k, { cls, list: [p] });
+    const k = batchKey(p, classOf(p.role)), list = byKey.get(k);
+    if (list) list.push(p);
+    else byKey.set(k, [p]);
   }
   const batches: Batch[] = [];
-  for (const [key, { cls, list }] of byKey) {
-    const first = list[0]!;
+  for (const [key, list] of byKey) {
+    const first = list[0]!, cls = classOf(first.role);
     const withColor = list.some((p) => p.geometry.attributes.color), withRoom = list.some((p) => p.room !== undefined);
     const geos = list.map((p) => shaped(p, !!withColor, withRoom));
     const ranges: Range[] = [];

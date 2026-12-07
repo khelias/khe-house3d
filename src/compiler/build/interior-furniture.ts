@@ -467,9 +467,10 @@ export function furnitureParts(ctx: BuildContext, add: (p: PartInit) => Part): v
     const surf = (name: string): string => (f.finish ? FINISHES[f.finish]?.[name] : undefined) ?? name;
     // a theme that draws a plant's model takes this slot, fitted to the plant's box, and drops its shapes
     const replaces = f.kind === 'plant' ? (f.bloom ? 'plant-bloom' : 'plant') : undefined;
-    if (replaces) {
-      const [px0, pz0, px1, pz1] = f.circle ? [f.circle[0] - f.circle[2], f.circle[1] - f.circle[2], f.circle[0] + f.circle[2], f.circle[1] + f.circle[2]] : (f.rect ?? [0, 0, 0, 0]);
-      if (f.circle || f.rect) ctx.slots.push({ kind: replaces, group: 'static', band: band0, cast: false, receive: true, at: [(px0 + px1) / 2, y0, (pz0 + pz1) / 2], turn: 0, fit: [px1 - px0, y1 - y0, pz1 - pz0] });
+    const plantBox = f.circle ? [f.circle[0] - f.circle[2], f.circle[1] - f.circle[2], f.circle[0] + f.circle[2], f.circle[1] + f.circle[2]] as const : f.rect;
+    if (replaces && plantBox) {
+      const [px0, pz0, px1, pz1] = plantBox;
+      ctx.slots.push({ kind: replaces, group: 'static', band: band0, cast: false, receive: true, at: [(px0 + px1) / 2, y0, (pz0 + pz1) / 2], turn: 0, fit: [px1 - px0, y1 - y0, pz1 - pz0] });
     }
     const roleOf = (name: string): MaterialRole => name.split(':')[0] as MaterialRole;
     // a furniture part: the item's own box or cylinder is what the simple style outlines

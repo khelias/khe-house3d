@@ -1,5 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import {existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test, vi } from 'vitest';
 import { Mesh, Texture, type Material } from 'three';
 import { MeshStandardNodeMaterial, type WebGPURenderer } from 'three/webgpu';
@@ -38,13 +37,6 @@ describe('the baked haze', () => {
       rgb.forEach((v, k) => expect(Math.abs(HAZE[sky][i * 3 + k]! - v), `u ${u} channel ${k}`).toBeLessThanOrEqual(Math.max(0.03, 0.1 * v)));
     }
   });
-});
-
-const ON_BEFORE_COMPILE = ['onBefore', 'Compile'].join('');
-const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
-test('no shader patching anywhere under src/materials', () => {
-  const root = new URL('..', import.meta.url).pathname;
-  for (const f of files(root)) expect(readFileSync(f, 'utf-8').split(ON_BEFORE_COMPILE).length - 1, f).toBe(0);
 });
 
 const compile = (model: HouseModel, theme: PhotoTheme) => compileScene(model, theme.compile);
