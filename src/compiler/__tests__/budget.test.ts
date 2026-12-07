@@ -12,8 +12,11 @@ describe('compiled scene budgets (ADR-002 point 8, fixture-demo)', () => {
   test('draw calls (fills + edges) <= 100', () => expect(demo.stats.fillBatches + demo.stats.edgeBatches).toBeLessThanOrEqual(100));
   test('shadow draws <= 60', () => expect(demo.stats.shadowBatches).toBeLessThanOrEqual(60));
   test('triangles <= 150000', () => expect(demo.stats.triangles).toBeLessThanOrEqual(150_000));
-  // CPU time, not wall time: the suite runs in parallel, and a runner with two cores makes wall time swing past the budget
-  test('build <= 80 ms of CPU (best of 5 warm runs)', () => {
+  // CPU time, not wall time: the suite runs in parallel, so wall time swings. 80 ms is the budget on the reference
+  // machine (a laptop); a GitHub runner's cores take about three times as long for the same work (150 ms measured
+  // for this compile on 2026-12-07), so CI holds 250 ms, which still catches a compile that has gone slower by far.
+  const BUILD_CPU_MS = process.env.CI ? 250 : 80;
+  test(`build <= ${BUILD_CPU_MS} ms of CPU (best of 5 warm runs)`, () => {
     const model = modelOf('fixture-demo.md');
     compileScene(model, WIREFRAME);
     const cpu = (): number => {
@@ -22,7 +25,7 @@ describe('compiled scene budgets (ADR-002 point 8, fixture-demo)', () => {
       const used = process.cpuUsage(before);
       return (used.user + used.system) / 1000;
     };
-    expect(Math.min(...Array.from({ length: 5 }, cpu))).toBeLessThanOrEqual(80);
+    expect(Math.min(...Array.from({ length: 5 }, cpu))).toBeLessThanOrEqual(BUILD_CPU_MS);
   });
   test('prints the counts', () => {
     console.info('fixture-demo', JSON.stringify(demo.stats));
