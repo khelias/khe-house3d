@@ -1,6 +1,7 @@
 // The runtime viewer on a page: theme, storey, sun and night, the layers (Tulevik is `future`), markers,
 // the governor's level and frame time. Laptop-only; `npm run dev:build` bundles it.
-// ?fixture=fixture-demo &theme=simple|real|photo &sun=<degrees> &level=<k|roof> &forcewebgl=1
+// For the picture tests: &markers=1 (the sample markers on) &governor=0 (a fixed pixel ratio) &panel=0 (no panel); window.__ready is set at the first idle.
+// ?fixture=fixture-demo &theme=simple|real|photo &sun=<degrees> &level=<k|roof> &forcewebgl=1 &nowarm=1 (skip the warm-up compile) &off=future (Tulevik starts off)
 import { createViewer, type Viewer } from '../src/runtime/index.js';
 import demo from '../tests/house3d/fixture-demo.md?raw';
 import model from '../tests/house3d/fixture-model.md?raw';
@@ -18,6 +19,8 @@ themeSel.append(...[['simple', 'Simple'], ['real', 'Päris'], ['photo', 'Foto']]
 fixtureSel.value = query.get('fixture') ?? 'fixture-demo';
 themeSel.value = query.get('theme') ?? 'real';
 sunIn.value = query.get('sun') ?? '40';
+markers.checked = query.get('markers') === '1';
+if (query.get('panel') === '0') el('panel').style.display = 'none';
 
 let viewer: Viewer | null = null, token = 0, stats = 0;
 
@@ -29,7 +32,7 @@ async function show(): Promise<void> {
   viewer = null;
   const level = query.get('level');
   const v = await createViewer(el('view'), FIXTURES[fixtureSel.value] ?? demo, {
-    theme: themeSel.value as 'simple' | 'real' | 'photo', assets: 'house3d/assets/', sun: Number(sunIn.value), forceWebGL: query.get('forcewebgl') === '1',
+    theme: themeSel.value as 'simple' | 'real' | 'photo', assets: 'house3d/assets/', sun: Number(sunIn.value), forceWebGL: query.get('forcewebgl') === '1', warmUp: query.get('nowarm') !== '1', governor: query.get('governor') !== '0', onIdle: () => { (window as unknown as { __ready?: boolean }).__ready = true; }, off: query.get('off') === 'future' ? ['future'] : [],
     level: level === null || level === 'roof' ? null : Number(level),
   });
   if (mine !== token) { v.dispose(); return; }
@@ -55,11 +58,12 @@ async function show(): Promise<void> {
 
 function setMarkers(): void {
   if (!viewer) return;
-  viewer.setMarkers(markers.checked ? [
-    { id: 'lamp', label: 'Lamp', state: 'on', pos: [28, 1.6, 12] },
-    { id: 'door', label: 'Door', state: 'alert', pos: [30, 1.4, 5] },
-    { id: 'sensor', label: 'Sensor', state: 'idle', pos: [26, 1.2, 18] },
-  ] : []);
+  // one marker in the middle of each of the first three house rooms
+  const houseRooms = (viewer.model.rooms ?? []).filter((r) => r.floor !== 'paving').map((r) => ({ id: r.id, rect: r.rects[0]! }));
+  const states = ['on', 'alert', 'idle'] as const;
+  viewer.setMarkers(markers.checked ? houseRooms.slice(0, 3).map((r, i) => ({
+    id: `m${i}`, label: r.id, state: states[i] ?? 'idle', pos: [(r.rect[0] + r.rect[2]) / 2, 1.2, (r.rect[1] + r.rect[3]) / 2] as const,
+  })) : []);
 }
 
 fixtureSel.addEventListener('change', () => void show());

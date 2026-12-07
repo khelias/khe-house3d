@@ -103,6 +103,19 @@ test('runtime page loads', async ({ page }) => {
   expect(errors, 'console errors').toEqual([]);
 });
 
+// The marker overlay over the canvas: three sample markers (on, alert, idle) at fixed points, the pixel ratio fixed.
+test('picture runtime-markers', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&markers=1&panel=0&level=0');
+  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await page.waitForTimeout(500);
+  await expect(page).toHaveScreenshot('real-runtime-markers.png');
+  expect(errors, 'console errors').toEqual([]);
+});
+
 test.describe('theme stats in the browser', () => {
   // v2's budget: Real within 40 materials and 100 draws, Simple's demo within 100 draws
   test('real demo', async ({ page }) => {

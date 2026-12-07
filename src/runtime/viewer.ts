@@ -33,6 +33,10 @@ export interface ViewerOptions {
   reduceMotion?: boolean;
   /** Draws through WebGL2 even where WebGPU exists (the picture tests). */
   forceWebGL?: boolean;
+  /** Layers that start switched off (Tulevik is `future`). */
+  off?: readonly GroupId[];
+  /** False skips the warm-up compile of the future group and the fades (to measure what it saves). Default true. */
+  warmUp?: boolean;
   /** Turns the adaptive pixel ratio off: the device's ratio, capped at 2. */
   governor?: boolean;
   onFirstFrame?: () => void;
@@ -50,6 +54,7 @@ export interface Viewer {
   readonly scene: Scene;
   readonly assembled: AssembledScene;
   readonly compiled: CompiledScene;
+  readonly model: HouseModel;
   readonly lights: LightRig;
   readonly levels: Levels;
   readonly governor: Governor | null;
@@ -148,6 +153,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
 
   const levels = new Levels(assembled, compiled.bands, options.level ?? null);
   const layerOn = new Map<GroupId, boolean>(GROUP_IDS.filter((g) => g !== 'static' && compiled.groups.includes(g)).map((g) => [g, true]));
+  for (const id of options.off ?? []) if (layerOn.has(id)) layerOn.set(id, false);
   let sunAlt = options.sun ?? SKY_ALT[options.sky ?? 'day'], night = 0;
 
   function applySun(alt: number): void {
@@ -181,6 +187,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     }
   }
   applySun(sunAlt);
+  layerOn.forEach((on, id) => { if (!on) { assembled.setGroup(id, false); lights.setGroup(id, false); } });
 
   // the overlay: markers and room chips over the canvas
   const rooms = model.rooms ?? [];
@@ -309,16 +316,18 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
 
   // the first draw compiles the pipelines the future group and the fades would otherwise build on first use
   const futureOn = layerOn.get('future') ?? false;
-  if (compiled.groups.includes('future')) assembled.setGroup('future', true);
-  lights.setGroup('future', true);
-  await renderer.compileAsync(scene, camera);
-  if (lit) await assembled.warmFades(() => renderer.compileAsync(scene, camera));
+  if (options.warmUp !== false) {
+    if (compiled.groups.includes('future')) assembled.setGroup('future', true);
+    lights.setGroup('future', true);
+    await renderer.compileAsync(scene, camera);
+    if (lit) await assembled.warmFades(() => renderer.compileAsync(scene, camera));
+  }
   if (compiled.groups.includes('future')) assembled.setGroup('future', futureOn);
   lights.setGroup('future', futureOn);
   invalidate();
 
   return {
-    renderer, camera, controls, scene, assembled, compiled, lights, levels, governor, backend,
+    renderer, camera, controls, scene, assembled, compiled, model, lights, levels, governor, backend,
     layers: () => [...layerOn].map(([id, on]) => ({ id, on })),
     setLayer(id, on) {
       // a group the scene has not, or 'static', is not switchable
