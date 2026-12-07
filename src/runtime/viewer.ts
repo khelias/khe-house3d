@@ -55,6 +55,7 @@ export interface Viewer {
   readonly camera: PerspectiveCamera;
   readonly controls: OrbitControls;
   readonly scene: Scene;
+  readonly theme: Theme;
   readonly assembled: AssembledScene;
   readonly compiled: CompiledScene;
   readonly model: HouseModel;
@@ -114,6 +115,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   el.append(renderer.domElement);
 
   const theme = await themeOf(themeName, options, renderer);
+  if (level) theme.setDetail?.(level.detail);
   const compiled = compileScene(model, theme.compile);
   const assembled = assembleScene(compiled, theme);
   const scene = new Scene();
@@ -216,6 +218,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     renderer.setPixelRatio(next.pixelRatio);
     renderer.setSize(el.clientWidth, el.clientHeight, false);
     if (lit) rig.setShadowMap(next.shadowMap);
+    theme.setDetail?.(next.detail);
     lights.setEnabled(next.lights);
     options.onQuality?.(next);
     invalidate();
@@ -318,7 +321,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   invalidate();
 
   return {
-    renderer, camera, controls, scene, assembled, compiled, model, lights, levels, governor, backend,
+    renderer, camera, controls, scene, theme, assembled, compiled, model, lights, levels, governor, backend,
     layers: () => [...layerOn].map(([id, on]) => ({ id, on })),
     setLayer(id, on) {
       // a group the scene has not, or 'static', is not switchable

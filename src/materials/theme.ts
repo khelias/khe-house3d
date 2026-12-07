@@ -49,6 +49,8 @@ export interface Theme {
   readonly driverCap?: number;
   /** Updates one glow driver slot (0 is `'night'`, 1+ are fixture and door refs), 0 to 1. */
   setDriver?(index: number, value: number): void;
+  /** Switches detail normal maps on or off without rebuilding materials. */
+  setDetail?(on: boolean): void;
   /** Frees every material it made, for every scene. */
   dispose(): void;
 }
