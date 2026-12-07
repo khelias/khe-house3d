@@ -8,10 +8,12 @@ import { THREE, buildAll, loadModel, options, rootsOf } from '../tests/house3d/e
 export const FIXTURES = ['fixture-model.md', 'fixture-twostorey.md', 'fixture-storeys.md', 'fixture-demo.md'];
 export const STYLES = ['simple', 'real'];
 
-// parts the compiler does not draw in M2a: grass tufts, leaf and hedge cards, glTF replacements
-// ('model'), glows, the pergola's pool planes, the winter layer's snow on trees and panels, and the animated or lit-only layers' objects
-export const DEFERRED_PARTS = new Set(['tufts', 'model', 'halo', 'doorglow', 'bulbs', 'flakes', 'winter', 'christmas-tree', 'pool', 'cap', 'pv-snow']);
-export const DEFERRED_LAYERS = new Set(['fixtures', 'lights', 'winter', 'car', 'fans', 'doorglow']);
+// parts the compiler does not draw (or draws in the `glow` role, which expectLayerParity excludes
+// from body parity): grass tufts, leaf and hedge cards, glTF replacements ('model'), halos (quads in
+// v2, sprites in v1), lenses/washes/pools/caps/bulbs/doorglow (v2's `glow` role), pendant weave lines,
+// and winter snow/flakes/christmas trees. `doorglow` is all-glow (and starts hidden in v1).
+export const DEFERRED_PARTS = new Set(['tufts', 'model', 'halo', 'doorglow', 'bulbs', 'flakes', 'winter', 'christmas-tree', 'pool', 'cap', 'lens', 'wash', 'glow', 'weave', 'pv-snow']);
+export const DEFERRED_LAYERS = new Set(['winter', 'car', 'fans', 'doorglow']);
 
 const r = (v, d = 4) => Number(v.toFixed(d));
 

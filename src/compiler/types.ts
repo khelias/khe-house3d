@@ -4,8 +4,8 @@
 import type { BufferGeometry } from 'three';
 import type { Finish } from './finish.js';
 
-/** The layers the compiler draws (v1's layer ids, minus the animated and lit-only ones, which move in M3). */
-export const LAYER_IDS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'future'] as const;
+/** The layers the compiler draws (v1's layer ids, minus the animated ones, which move in M3c). */
+export const LAYER_IDS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'fixtures', 'lights', 'future', 'doorglow'] as const;
 export type LayerId = (typeof LAYER_IDS)[number];
 
 /**
@@ -56,8 +56,22 @@ export interface Part {
   room?: number;
   /** A wall's index in `model.walls`, or a room's, kept as a vertex range after merging. */
   ref?: { kind: RefKind; id: number };
+  /** Glow driver ref (`'night'`, `'fixture:<id>'`, `'door:<wall>.<opening>'`); defaults to `'night'` on `glow` parts. */
+  drive?: string;
   /** What it is, as v1's `userData.part` says (for tests; never read by a theme). */
   tag?: string;
+}
+
+/** An exterior door opening that can glow red on alert, with its ghost point for the marker overlay. */
+export interface DoorRef {
+  /** Driver ref: `door:<wall index>.<opening index>`. */
+  ref: string;
+  x: number;
+  z: number;
+  /** Centre of the opening at 60% of its height, where an alert door marker moves as a ghost. */
+  at: readonly [number, number, number];
+  storey: number;
+  band: number;
 }
 
 /** Vertices `[start, start + count)` of a batch's geometry belong to one wall or room. */
@@ -169,6 +183,10 @@ export interface CompiledScene {
   slots: Slot[];
   /** Where the night lights stand, in the order the runtime keeps them when it has to drop some. */
   anchors: LightAnchor[];
+  /** Glow driver refs indexed by the per-vertex `drive` attribute on glow batches; slot 0 is always `'night'`. */
+  drivers: string[];
+  /** Exterior door openings with their driver refs and ghost points for door-alert markers. */
+  doors: DoorRef[];
   /** The groups that hold at least one batch. */
   groups: GroupId[];
   stats: CompileStats;

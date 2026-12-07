@@ -24,6 +24,8 @@ export interface PhotoAssets {
   quality?: Quality;
   /** Fixed capacity of the per-room tint/glow uniform array; defaults to MAX_ROOMS. */
   roomCap?: number;
+  /** Fixed capacity of the glow driver uniform array; defaults to MAX_DRIVERS. */
+  driverCap?: number;
   /** KTX2 maps by file name (details.ts), wrapping set. */
   textures?: Readonly<Record<string, Texture>>;
   /** The skies' panoramas; a sky without one is drawn from the haze (flat). */
@@ -84,6 +86,7 @@ export class PhotoTheme extends LitTheme {
     super({
       replace,
       ...(assets.roomCap !== undefined && { roomCap: assets.roomCap }),
+      ...(assets.driverCap !== undefined && { driverCap: assets.driverCap }),
       pattern: (cls, finish) => {
         const s = SURFACE_OF_LIT[cls];
         return s && tex[SURFACES[s].map] ? null : patternFor(cls, finish);

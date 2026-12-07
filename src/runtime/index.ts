@@ -8,3 +8,4 @@ export { createOverlay, collide, hitRect, markerClass, inChip, OVERLAY_STYLE, ty
 export { frameStep, homeCamera, homeDir, homeView, isTap, releaseVelocity, coast, syncCamera, TAP_PX } from './frame.js';
 export { createRig, fitFog, sunVector, AZIMUTH, LOT_FOG, SKY_ALT, type Rig, type RigOptions } from './rig.js';
 export { RoomTints, WARM_GOAL, type RoomSink } from './rooms.js';
+export { GlowDrivers, DOOR_MATCH, type DriverSink } from './glows.js';

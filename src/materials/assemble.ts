@@ -160,10 +160,10 @@ function tinted(src: BufferGeometry, colors: readonly Color[]): BufferGeometry {
   for (const [name, attr] of Object.entries(src.attributes)) if (name !== 'color' && name !== 'night') g.setAttribute(name, attr);
   const role = src.attributes.role!.array, shade = src.attributes.color?.array, out = new Float32Array(count * 3), night = new Float32Array(count);
   for (let i = 0; i < count; i++) {
-    const r = role[i]!, c = colors[r]!, k = shade ? shade[i * 3]! : 1;
-    out[i * 3] = c.r * k;
-    out[i * 3 + 1] = c.g * k;
-    out[i * 3 + 2] = c.b * k;
+    const r = role[i]!, c = colors[r]!;
+    out[i * 3] = c.r * (shade ? shade[i * 3]! : 1);
+    out[i * 3 + 1] = c.g * (shade ? shade[i * 3 + 1]! : 1);
+    out[i * 3 + 2] = c.b * (shade ? shade[i * 3 + 2]! : 1);
     night[i] = ROLE_NIGHT[r]!;
   }
   g.setAttribute('color', new BufferAttribute(out, 3));
@@ -179,6 +179,9 @@ const shown = (o: Object3D): boolean => {
 export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledScene {
   if (theme.roomCap !== undefined && compiled.rooms > theme.roomCap) {
     throw new Error(`model has ${compiled.rooms} rooms, exceeding theme roomCap (${theme.roomCap})`);
+  }
+  if (theme.driverCap !== undefined && compiled.drivers.length > theme.driverCap) {
+    throw new Error(`scene has ${compiled.drivers.length} glow drivers, exceeding theme driverCap (${theme.driverCap})`);
   }
   const root = new Group();
   const bandGroups = new Map<number, Group>();

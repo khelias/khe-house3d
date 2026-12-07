@@ -2,7 +2,7 @@
 // and declarative flags; a theme decides what a role looks like.
 import type { HouseModel, ItemLike, PlanFrame, RoofFrame, Storeys, Vec2 } from '../../core/index.js';
 import type { Finish } from '../finish.js';
-import type { LayerId, Part, Slot } from '../types.js';
+import type { DoorRef, LayerId, Part, Slot } from '../types.js';
 
 export interface BuildContext {
   model: HouseModel;
@@ -15,6 +15,8 @@ export interface BuildContext {
   finish: Finish;
   /** Replaceable things (glTF props in a theme that draws them), one per item; the compiler keeps the kinds a theme replaces. */
   slots: Slot[];
+  /** Exterior door openings collected by the doorglow builder, for the runtime's door-alert driver and ghost hook. */
+  doors: DoorRef[];
   /** A wall's, room's or chimney's storey: its level, else the ground's. */
   levelOf: (o: { level?: number }) => number;
   /** A piece of furniture's or a fixture's storey. */

@@ -241,7 +241,7 @@
    "total": {
     "objects": 877,
     "lines": 15,
-    "triangles": 35582
+    "triangles": 36378
    },
    "layers": {
     "ground": {
@@ -436,22 +436,44 @@
     "fixtures": {
      "objects": 7,
      "lines": 1,
-     "deferredObjects": 7,
-     "deferredTriangles": 624,
-     "triangles": 0,
-     "materials": 0,
-     "area": 0,
-     "bbox": null
+     "deferredObjects": 1,
+     "deferredTriangles": 0,
+     "triangles": 624,
+     "materials": 4,
+     "area": 0.565754,
+     "bbox": [
+      [
+       28.56,
+       1.14,
+       11.655
+      ],
+      [
+       36.8,
+       2.7,
+       21.75
+      ]
+     ]
     },
     "lights": {
      "objects": 10,
      "lines": 0,
-     "deferredObjects": 10,
-     "deferredTriangles": 206,
-     "triangles": 0,
-     "materials": 0,
-     "area": 0,
-     "bbox": null
+     "deferredObjects": 7,
+     "deferredTriangles": 34,
+     "triangles": 172,
+     "materials": 2,
+     "area": 0.835883,
+     "bbox": [
+      [
+       30.71,
+       2.02,
+       -1.72
+      ],
+      [
+       35.72,
+       2.45,
+       10.85
+      ]
+     ]
     },
     "winter": {
      "objects": 20,
@@ -840,7 +862,7 @@
    "total": {
     "objects": 186,
     "lines": 1,
-    "triangles": 8096
+    "triangles": 8200
    },
    "layers": {
     "ground": {
@@ -919,12 +941,23 @@
     "fixtures": {
      "objects": 3,
      "lines": 0,
-     "deferredObjects": 3,
-     "deferredTriangles": 104,
-     "triangles": 0,
-     "materials": 0,
-     "area": 0,
-     "bbox": null
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 104,
+     "materials": 1,
+     "area": 0.071023,
+     "bbox": [
+      [
+       0.2,
+       3.94,
+       1.655
+      ],
+      [
+       0.375,
+       4.06,
+       1.745
+      ]
+     ]
     },
     "winter": {
      "objects": 1,
@@ -1201,7 +1234,7 @@
    "total": {
     "objects": 846,
     "lines": 13,
-    "triangles": 38452
+    "triangles": 39432
    },
    "layers": {
     "ground": {
@@ -1396,22 +1429,44 @@
     "fixtures": {
      "objects": 7,
      "lines": 1,
-     "deferredObjects": 7,
-     "deferredTriangles": 624,
-     "triangles": 0,
-     "materials": 0,
-     "area": 0,
-     "bbox": null
+     "deferredObjects": 1,
+     "deferredTriangles": 0,
+     "triangles": 624,
+     "materials": 4,
+     "area": 0.565754,
+     "bbox": [
+      [
+       3.275,
+       1.19,
+       0.93
+      ],
+      [
+       10.405,
+       2.7,
+       7.24
+      ]
+     ]
     },
     "lights": {
      "objects": 26,
      "lines": 0,
-     "deferredObjects": 26,
-     "deferredTriangles": 454,
-     "triangles": 0,
-     "materials": 0,
-     "area": 0,
-     "bbox": null
+     "deferredObjects": 19,
+     "deferredTriangles": 98,
+     "triangles": 356,
+     "materials": 2,
+     "area": 1.750566,
+     "bbox": [
+      [
+       -2.12,
+       2.02,
+       -5.76
+      ],
+      [
+       16.31,
+       3.35,
+       10.31
+      ]
+     ]
     },
     "winter": {
      "objects": 19,

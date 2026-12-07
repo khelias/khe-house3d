@@ -14,6 +14,8 @@ import type { Fade, Theme } from './theme.js';
 
 /** Default cap on rooms in the theme's room-tint uniform array (vec4 per room: warm, hover, selection, glow). */
 export const MAX_ROOMS = 64;
+/** Default cap on glow driver slots (slot 0 is `'night'`, 1+ are fixture and door refs). */
+export const MAX_DRIVERS = 64;
 
 // v1 building.js / kit.js room tint and night glow constants for lit styles
 const LIT_WARM = new Color('#ffc56e');
@@ -41,6 +43,8 @@ export interface LitOptions {
   pattern?: (cls: string, finish: Finish) => Pattern | null;
   /** Fixed capacity of the per-room tint/glow uniform array; defaults to MAX_ROOMS. */
   roomCap?: number;
+  /** Fixed capacity of the glow driver uniform array; defaults to MAX_DRIVERS. */
+  driverCap?: number;
 }
 
 export class LitTheme implements Theme {
@@ -49,6 +53,9 @@ export class LitTheme implements Theme {
   readonly roomCap: number;
   readonly roomStates: Vector4[];
   protected readonly rooms: ReturnType<typeof uniformArray>;
+  readonly driverCap: number;
+  readonly driverValues: number[];
+  protected readonly drivers: ReturnType<typeof uniformArray>;
   private readonly caches = new WeakMap<Fade, Map<string, Material>>();
   protected readonly made = new Set<Material>();
   /** The night's grade, 0 by day to 1 at night: the glows and pools of light come up with it (the viewer drives it). */
@@ -58,12 +65,19 @@ export class LitTheme implements Theme {
     this.roomCap = opts.roomCap ?? MAX_ROOMS;
     this.roomStates = Array.from({ length: this.roomCap }, () => new Vector4(0, 0, 0, 0));
     this.rooms = uniformArray(this.roomStates, 'vec4');
+    this.driverCap = opts.driverCap ?? MAX_DRIVERS;
+    this.driverValues = new Array<number>(this.driverCap).fill(0);
+    this.drivers = uniformArray(this.driverValues, 'float');
     this.compile = { classOf: litClassOf, decor: true, edges: false, ...(opts.replace && { replace: opts.replace }) };
   }
 
   setRoomState(index: number, warm: number, hover: number, selection: number, glow: number): void {
     const slot = this.roomStates[index];
     if (slot) slot.set(warm, hover, selection, glow);
+  }
+
+  setDriver(index: number, value: number): void {
+    if (index >= 0 && index < this.driverCap) this.driverValues[index] = value;
   }
 
   protected cacheOf(fade: Fade): Map<string, Material> {
@@ -137,16 +151,19 @@ export class LitTheme implements Theme {
   }
 
   /**
-   * An emissive night light, drawn additively so a dimmer vertex colour is a fainter light: opaque in the middle of its uv
-   * and fading to nothing at the plane's edge (a bulb or an LED has its uv at the middle, so is full). Unlit, transparent,
-   * it shows only as the night grade rises.
+   * An emissive light or door alert, drawn additively so a dimmer vertex colour is a fainter light: opaque in the
+   * middle of its uv and fading to nothing at the plane's edge (a bulb, lens, cap, LED or door pane has its uv at
+   * the middle, so is full). Unlit, transparent, DoubleSide; reads its per-vertex `drive` slot (0 reads `night`).
    */
   private glow(fade: Fade): Material {
-    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     m.vertexColors = true;
     m.userData.alwaysTransparent = true;
     const edge = float(1).sub(smoothstep(0.25, 0.5, uv().sub(vec2(0.5, 0.5)).length()));
-    m.opacityNode = fade.mul(this.night).mul(edge);
+    const d = attribute('drive', 'float');
+    const idx = d.round().max(0).min(this.driverCap - 1).toInt();
+    const drv = select(d.lessThan(0.5), this.night, this.drivers.element(idx) as unknown as Node<'float'>);
+    m.opacityNode = fade.mul(drv).mul(edge);
     return m;
   }
 

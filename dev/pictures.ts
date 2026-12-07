@@ -117,7 +117,11 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
   let rig: ReturnType<typeof createRig> | null = null;
   if (theme instanceof LitTheme) {
     rig = createRig(renderer, scene, { theme, mid, radius, lotBox: modelFrame(house).frame.lotBox });
-    rig.apply(params.get('sun') !== null ? Number(params.get('sun')) : params.get('sky') === 'dusk' ? SKY_ALT.dusk : SKY_ALT.day);
+    const night = rig.apply(params.get('sun') !== null ? Number(params.get('sun')) : params.get('sky') === 'dusk' ? SKY_ALT.dusk : SKY_ALT.day);
+    const fixtureNight = new Map((house.fixtures ?? []).map((f) => [f.id, f.night !== false] as const));
+    compiled.drivers.forEach((ref, i) => {
+      if (ref.startsWith('fixture:') && fixtureNight.get(ref.slice('fixture:'.length)) !== false) theme.setDriver(i, night);
+    });
   }
 
   const w = innerWidth, h = innerHeight;

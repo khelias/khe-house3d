@@ -8,9 +8,10 @@ import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { WebGPURenderer } from 'three/webgpu';
 import { compileScene, GROUND_BAND, GROUP_IDS, type CompiledScene, type GroupId } from '../compiler/index.js';
-import { homeBox, loadModel, modelFrame, type HouseModel } from '../core/index.js';
+import { homeBox, loadModel, modelFrame, storeysOf, type HouseModel } from '../core/index.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type Theme } from '../materials/index.js';
 import { frameStep, homeCamera, isTap, syncCamera } from './frame.js';
+import { GlowDrivers } from './glows.js';
 import { Governor, startLevel, type Level, type QualityHint } from './governor.js';
 import { Levels } from './levels.js';
 import { createLightRig, type LightRig } from './lights.js';
@@ -155,13 +156,14 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const roomById = Object.fromEntries(rooms.map((r) => [r.id, r]));
   const storeys = compiled.bands;
   const roomTints = new RoomTints(rooms, theme);
+  const glowDrivers = new GlowDrivers(compiled.drivers, compiled.doors, model, storeysOf(model), theme, (b) => levels.fade(b));
   let selection: string | null = null;
   const shownBand = (): number | undefined => (levels.level === null ? undefined : levels.level <= 0 ? GROUND_BAND : levels.level - 1);
   const overlayDeps: OverlayDeps = {
     camera, width: () => el.clientWidth, height: () => el.clientHeight, rooms, roomById, narrowBelow: 420, icon: () => '',
     options: { onMarker: options.onMarker, onRoom: options.onRoom }, reduceMotion,
     roofFade: () => levels.fade(compiled.bands - 1), mode: () => levels.mode, selection: () => selection, focus: () => null, markersOn: () => true,
-    invalidate: () => invalidate(), shown: () => levels.level ?? storeys - 1,
+    invalidate: () => invalidate(), shown: () => levels.level ?? storeys - 1, ghost: (id) => glowDrivers.ghost(id),
   } as OverlayDeps;
   // the overlay's host sits over the canvas and takes no pointer, so a drag that starts on a marker orbits
   const style = document.createElement('style');
@@ -187,6 +189,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     if (syncCamera(controls, camera)) moving = true;
     if (levels.update(k)) moving = true;
     if (roomTints.update(k, night)) moving = true;
+    if (glowDrivers.update(dt, k, night)) moving = true;
     if (overlay.frame(dt)) moving = true;
     if (governor && dt > 0) {
       const next = governor.update(dt * 1000);
@@ -337,6 +340,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     },
     setSun(alt) { applySun(alt); invalidate(); },
     setMarkers(list) {
+      glowDrivers.setMarkers(list);
       overlay.setMarkers(list);
       roomTints.setMarkers(list);
       invalidate();

@@ -1,7 +1,7 @@
 // The yard's everyday things (site.props): a wheelie bin, a mailbox on its post, a garden table
 // with two chairs, a flower pot and a lamp post, each at [x, z] turned by rot degrees and standing
 // on the deck or paving under it (v1 scene/layers/props.js, its lit branch). The lamp's glowing
-// head is M3's.
+// head is drawn by buildLights over both the shapes and Foto's glTF lamp-post slot.
 import { BoxGeometry, BufferGeometry, CylinderGeometry, Matrix4, Quaternion, Vector3 } from 'three';
 import type { Vec2 } from '../../core/index.js';
 import { merge } from '../shapes.js';

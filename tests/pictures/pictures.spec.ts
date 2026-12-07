@@ -38,7 +38,7 @@ const shots: { name: string; fixture: string; viewport: { width: number; height:
 ];
 
 // Night (the sun 8 degrees under the horizon): the moon, the night sky and hemisphere. Through WebGL2 there are no real
-// lights, so the glows are the night look (their geometry is not compiled yet): the picture holds the dark scene.
+// lights, so the glows (outdoor lamps, fixtures, pergola, tub) are the night look.
 for (const theme of THEMES) {
   test(`${theme} picture demo-desktop-night`, async ({ page }) => {
     await page.setViewportSize(DESKTOP);
@@ -154,6 +154,18 @@ for (const [name, sun] of [['real-runtime-rooms', 40], ['real-runtime-rooms-nigh
     expect(errors, 'console errors').toEqual([]);
   });
 }
+
+// Door alert glow: open exterior door glows red with its alert marker moved onto it as a ghost.
+test('picture real-runtime-door-alert', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&door=1&sun=-8');
+  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await expect(page).toHaveScreenshot('real-runtime-door-alert.png', { timeout: 15_000 });
+  expect(errors, 'console errors').toEqual([]);
+});
 
 test.describe('theme stats in the browser', () => {
   // v2's budget: Real within 40 materials and 100 draws, Simple's demo within 100 draws

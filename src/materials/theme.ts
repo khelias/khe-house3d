@@ -45,6 +45,10 @@ export interface Theme {
   readonly roomCap?: number;
   /** Updates one room's tint and night glow (warm, hover, selection, glow), 0 to 1. */
   setRoomState?(index: number, warm: number, hover: number, selection: number, glow: number): void;
+  /** Maximum glow driver slots supported by the theme; assembleScene throws when a scene has more. */
+  readonly driverCap?: number;
+  /** Updates one glow driver slot (0 is `'night'`, 1+ are fixture and door refs), 0 to 1. */
+  setDriver?(index: number, value: number): void;
   /** Frees every material it made, for every scene. */
   dispose(): void;
 }

@@ -63,6 +63,11 @@ async function show(): Promise<void> {
 
 function setMarkers(): void {
   if (!viewer) return;
+  if (query.get('door') === '1') {
+    const firstDoor = viewer.compiled.doors[0];
+    viewer.setMarkers(firstDoor ? [{ id: 'front-door', icon: 'door', state: 'alert', pos: [firstDoor.x, firstDoor.at[1], firstDoor.z] as const }] : []);
+    return;
+  }
   const warm = query.get('warm');
   if (warm) {
     const r = (viewer.model.rooms ?? []).find((x) => x.id === warm);

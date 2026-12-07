@@ -6,7 +6,7 @@ import { BufferAttribute, BufferGeometry, EdgesGeometry, Float32BufferAttribute 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Finish } from './finish.js';
 import { sceneStats } from './stats.js';
-import { ROLES, batchKey, type Batch, type CompileOptions, type CompiledScene, type EdgeBatch, type GroupId, type LightAnchor, type MaterialRole, type Part, type Range, type Slot } from './types.js';
+import { ROLES, batchKey, type Batch, type CompileOptions, type CompiledScene, type DoorRef, type EdgeBatch, type GroupId, type LightAnchor, type MaterialRole, type Part, type Range, type Slot } from './types.js';
 
 /** Where v1's `EdgesGeometry` threshold sits: faces turning less than this draw no line. */
 export const EDGE_THRESHOLD_DEG = 15;
@@ -30,13 +30,14 @@ function fill(count: number, size: number, value: number): BufferAttribute {
 }
 
 /** One part's geometry with exactly the attributes the batch carries. */
-function shaped(part: Part, withColor: boolean): BufferGeometry {
+function shaped(part: Part, withColor: boolean, driveSlot: number | null): BufferGeometry {
   const src = flat(part.geometry), count = src.attributes.position!.count;
   const g = new BufferGeometry();
   for (const name of ['position', 'normal', 'uv']) g.setAttribute(name, src.attributes[name]!);
   if (withColor) g.setAttribute('color', src.attributes.color ?? fill(count, 3, 1));
   g.setAttribute('room', fill(count, 1, part.room ?? -1));
   g.setAttribute('role', fill(count, 1, ROLE_INDEX.get(part.role)!));
+  if (driveSlot !== null) g.setAttribute('drive', fill(count, 1, driveSlot));
   return g;
 }
 
@@ -49,7 +50,7 @@ export const drawn = (p: Pick<Part, 'decor' | 'plain' | 'replaces'>, o: Pick<Com
   (o.decor || !p.decor) && (!o.decor || !p.plain) && !(p.replaces !== undefined && o.replace?.includes(p.replaces));
 
 export function batchParts(
-  all: readonly Part[], bands: number, options: CompileOptions, finish: Finish, slots: readonly Slot[] = [], started = performance.now(), anchors: readonly LightAnchor[] = [], rooms = 0,
+  all: readonly Part[], bands: number, options: CompileOptions, finish: Finish, slots: readonly Slot[] = [], started = performance.now(), anchors: readonly LightAnchor[] = [], rooms = 0, doors: readonly DoorRef[] = [],
 ): CompiledScene {
   const parts = all.filter((p) => drawn(p, options));
   const byKey = new Map<string, Part[]>(), classes = new Map<MaterialRole, string>();
@@ -57,6 +58,17 @@ export function batchParts(
     let c = classes.get(role);
     if (c === undefined) classes.set(role, (c = options.classOf(role, finish)));
     return c;
+  };
+  const drivers: string[] = ['night'];
+  const driverIndex = new Map<string, number>([['night', 0]]);
+  const driverOf = (ref: string): number => {
+    let i = driverIndex.get(ref);
+    if (i === undefined) {
+      i = drivers.length;
+      drivers.push(ref);
+      driverIndex.set(ref, i);
+    }
+    return i;
   };
   let maxRoom = rooms - 1;
   for (const p of parts) {
@@ -70,7 +82,8 @@ export function batchParts(
   for (const [key, list] of byKey) {
     const first = list[0]!, cls = classOf(first.role);
     const withColor = list.some((p) => p.geometry.attributes.color);
-    const geos = list.map((p) => shaped(p, !!withColor));
+    const withDrive = list.some((p) => p.role === 'glow' || p.drive !== undefined);
+    const geos = list.map((p) => shaped(p, !!withColor, withDrive ? driverOf(p.drive ?? 'night') : null));
     const ranges: Range[] = [];
     let start = 0;
     list.forEach((p, i) => {
@@ -101,5 +114,5 @@ export function batchParts(
   for (const p of all) p.geometry.dispose();
   const kept = slots.filter((s) => options.replace?.includes(s.kind));
   const groups = [...new Set([...batches.map((b) => b.group), ...edges.map((e) => e.group), ...kept.map((s) => s.group)])];
-  return { batches, edges, bands, rooms: maxRoom + 1, finish, slots: kept, anchors: [...anchors], groups, stats: sceneStats(batches, edges, performance.now() - started) };
+  return { batches, edges, bands, rooms: maxRoom + 1, finish, slots: kept, anchors: [...anchors], drivers, doors: [...doors], groups, stats: sceneStats(batches, edges, performance.now() - started) };
 }
