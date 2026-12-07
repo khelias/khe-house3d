@@ -4,9 +4,10 @@
 // the pixel ratio when frames run slow. Rendering is on demand: it draws while something moves or after
 // `invalidate()`. The method names follow v1's `mount` result where they cost nothing (setLevel, setMode,
 // setLayer, reset, resize, dispose); the API is fixed at M4.
-import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, type Object3D } from 'three';
+import { BackSide, Color, DirectionalLight, HemisphereLight, Mesh, NeutralToneMapping, PerspectiveCamera, Raycaster, Scene, SphereGeometry, Vector2, Vector3, type Object3D } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { WebGPURenderer } from 'three/webgpu';
+import { mix, positionGeometry, select, uniform } from 'three/tsl';
+import { MeshBasicNodeMaterial, PMREMGenerator, WebGPURenderer, type RenderTarget } from 'three/webgpu';
 import { compileScene, GROUP_IDS, type CompiledScene, type GroupId } from '../compiler/index.js';
 import { homeBox, loadModel, modelFrame, realLight, type HouseModel } from '../core/index.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type Theme } from '../materials/index.js';
@@ -83,8 +84,6 @@ const FOV = 38, POLAR_CAP = 1.38, AZIMUTH = 235;
 const rad = (d: number): number => (d * Math.PI) / 180;
 const sunVector = (alt: number): Vector3 => new Vector3(Math.cos(rad(alt)) * Math.sin(rad(AZIMUTH)), Math.sin(rad(alt)), Math.cos(rad(alt)) * Math.cos(rad(AZIMUTH)));
 const linear = (c: readonly number[]): Color => new Color().setRGB(c[0] as number, c[1] as number, c[2] as number);
-// v1's real light is tuned for its renderer; the dev rig's 2.4 for a high sun is 0.6 of realLight's 4
-const KEY_SCALE = 0.6;
 const SKY_ALT = { day: 40, dusk: 6 } as const;
 
 async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURenderer): Promise<Theme> {
@@ -143,8 +142,21 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   Object.assign(sunLight.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: 0.1, far: radius * 5 });
   sunLight.shadow.camera.updateProjectionMatrix();
   let env: { dispose(): void } | null = null, backdrop: Object3D | null = null;
-  if (lit) scene.add(sunLight, sunLight.target, hemi);
-  else scene.background = new Color(0x070d24);
+  // v1's rig: a shadowless fill from the home view's side by day, the sky as image-based light, neutral tone mapping
+  const fill = new DirectionalLight(0xffffff, 0);
+  if (lit) {
+    scene.add(sunLight, sunLight.target, hemi, fill);
+    renderer.toneMapping = NeutralToneMapping;
+  } else scene.background = new Color(0x070d24);
+  // Paris's sky: a gradient sphere (horizon to zenith, to the ground below) rendered once per light into the environment
+  const sky = { zenith: uniform(new Color()), horizon: uniform(new Color()), ground: uniform(new Color()) };
+  const skyScene = new Scene();
+  {
+    const m = new MeshBasicNodeMaterial({ side: BackSide }), y = positionGeometry.normalize().y;
+    m.colorNode = select(y.greaterThan(0), mix(sky.horizon, sky.zenith, y.max(0).pow(0.6)), mix(sky.horizon, sky.ground, y.negate().mul(4).min(1)));
+    skyScene.add(new Mesh(new SphereGeometry(1, 32, 16), m));
+  }
+  let pmrem: PMREMGenerator | null = null, envTarget: RenderTarget | null = null, envKey = '';
 
   // real lights: Foto and Paris on WebGPU at the high tier only; elsewhere the glows are the night look
   const realLights = lit && !webgl2 && options.quality !== 'low';
@@ -165,7 +177,12 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     if (!lit) return;
     const dir = L.key.dir ? new Vector3(...L.key.dir).normalize() : sunVector(alt);
     sunLight.color.copy(linear(L.key.color));
-    sunLight.intensity = L.key.intensity * KEY_SCALE;
+    sunLight.intensity = L.key.intensity;
+    sunLight.visible = L.key.intensity > 0;
+    fill.visible = L.fill.intensity > 0;
+    fill.intensity = L.fill.intensity;
+    fill.color.copy(linear(L.fill.color));
+    fill.position.set(...L.fill.dir);
     sunLight.position.copy(mid).addScaledVector(dir, radius * 2);
     sunLight.target.position.copy(mid);
     hemi.color.copy(linear(L.hemi.sky));
@@ -184,6 +201,18 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       if (!backdrop) scene.add((backdrop = theme.backdrop()));
     } else {
       scene.background = linear(L.horizon).lerp(linear(L.zenith), 0.5);
+      const key = [...L.env.zenith, ...L.env.horizon, ...L.env.ground].map((v) => Math.round(v * 40)).join();
+      if (key !== envKey) {
+        envKey = key;
+        sky.zenith.value.copy(linear(L.env.zenith));
+        sky.horizon.value.copy(linear(L.env.horizon));
+        sky.ground.value.copy(linear(L.env.ground));
+        pmrem ??= new PMREMGenerator(renderer);
+        envTarget?.dispose();
+        envTarget = pmrem.fromScene(skyScene);
+        scene.environment = envTarget.texture;
+      }
+      scene.environmentIntensity = L.env.intensity;
     }
   }
   applySun(sunAlt);
@@ -357,6 +386,8 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       overlay.dispose();
       lights.dispose();
       env?.dispose();
+      envTarget?.dispose();
+      pmrem?.dispose();
       assembled.dispose();
       theme.dispose();
       void renderer.dispose();
