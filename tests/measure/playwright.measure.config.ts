@@ -1,11 +1,13 @@
 import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
 
 // Laptop-only headed measurement config (not in CI or check.sh): runs on a real GPU in a real
 // browser window with no SwiftShader. Build the dev bundle first:
 //   npm run pictures:build && MEASURE_OUT=/path/to/measure.json npx playwright test -c tests/measure/playwright.measure.config.ts
 const PORT = 4392;
-if (!existsSync('.pictures-build/runtime.html')) {
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+if (!existsSync(`${ROOT}.pictures-build/runtime.html`)) {
   throw new Error('no .pictures-build: run `npm run pictures:build` first');
 }
 
@@ -40,6 +42,8 @@ export default defineConfig({
   webServer: {
     command: `python3 -m http.server ${PORT} --directory .pictures-build`,
     url: `http://localhost:${PORT}/runtime.html`,
+    // Playwright runs the command in this config's folder; the bundle sits at the repo root.
+    cwd: ROOT,
     reuseExistingServer: false,
     stdout: 'ignore',
   },

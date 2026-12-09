@@ -43,7 +43,7 @@ async function show(): Promise<void> {
     governor: query.get('governor') !== '0',
     reduceMotion: query.get('instant') === '1',
     trackTimestamp: query.get('timestamps') === '1',
-    clustered: query.get('clustered') === '1',
+    ...(query.has('clustered') && { clustered: query.get('clustered') === '1' }),
     ...(padLights !== undefined && { padLights }),
     onIdle: () => { if (mounted) (window as unknown as { __ready?: boolean }).__ready = true; },
     off: query.get('off') === 'future' ? ['future'] : [],
@@ -51,7 +51,6 @@ async function show(): Promise<void> {
   });
   if (mine !== token) { v.dispose(); return; }
   viewer = v;
-  if (query.get('detail') === '0') v.theme.setDetail?.(false);
   el('status').textContent = v.backend;
   levelSel.replaceChildren(new Option('roof on', 'roof'), ...Array.from({ length: v.compiled.bands }, (_, k) => new Option(`storey ${k}`, String(k))));
   levelSel.value = v.levels.level === null ? 'roof' : String(v.levels.level);

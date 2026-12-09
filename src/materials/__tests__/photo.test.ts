@@ -6,7 +6,7 @@ import { compileScene, finishOf, type CompiledScene } from '../../compiler/index
 import { loadModel, type HouseModel } from '../../core/index.js';
 import { FIXTURES, modelOf } from '../../compiler/__tests__/parity-helpers.js';
 import { assembleScene, themeStats, type ThemeStats } from '../assemble.js';
-import { DETAIL_NORMAL, PhotoTheme, SURFACE_NORMAL, photoClassOf, photoFiles } from '../photo/index.js';
+import { PhotoTheme, photoClassOf, photoFiles } from '../photo/index.js';
 import { HAZE, V1_REFERENCE } from '../photo/generated/haze.js';
 import { HAZE_BINS, SKIES, type SkyName } from '../photo/skies.js';
 
@@ -137,38 +137,6 @@ describe('PhotoTheme on fixture-demo', () => {
     expect(hasRoomAttr).toBe(true);
     expect((floorMat as unknown as MeshStandardNodeMaterial).emissiveNode).not.toBeNull();
     expect(scene.stats().materials).toBeLessThanOrEqual(40);
-    scene.dispose();
-  });
-  test('setDetail(false/true) zeroes and restores both normal-strength uniforms without rebuilding materials', () => {
-    const theme = new PhotoTheme({ quality: 'high', textures });
-    const compiled = compile(demo, theme);
-    const scene = assembleScene(compiled, theme);
-    const before = new Map<string, Material>();
-    scene.root.traverse((o) => { if (o instanceof Mesh) before.set(o.uuid, o.material as Material); });
-    const hasUniform = (root: unknown, target: unknown, seen = new Set<unknown>()): boolean => {
-      if (root === target) return true;
-      if (!root || typeof root !== 'object' || seen.has(root)) return false;
-      seen.add(root);
-      return Object.values(root).some((v) => hasUniform(v, target, seen));
-    };
-    let sawSurface = false, sawDetail = false;
-    scene.root.traverse((o) => {
-      if (!(o instanceof Mesh)) return;
-      const m = o.material as MeshStandardNodeMaterial;
-      if (hasUniform(m.normalNode, theme.surfaceNormal)) sawSurface = true;
-      if (hasUniform(m.normalNode, theme.detailNormal)) sawDetail = true;
-    });
-    expect(sawSurface).toBe(true);
-    expect(sawDetail).toBe(true);
-    expect(theme.surfaceNormal.value).toBe(SURFACE_NORMAL);
-    expect(theme.detailNormal.value).toBe(DETAIL_NORMAL);
-    theme.setDetail(false);
-    expect(theme.surfaceNormal.value).toBe(0);
-    expect(theme.detailNormal.value).toBe(0);
-    theme.setDetail(true);
-    expect(theme.surfaceNormal.value).toBe(SURFACE_NORMAL);
-    expect(theme.detailNormal.value).toBe(DETAIL_NORMAL);
-    scene.root.traverse((o) => { if (o instanceof Mesh) expect(o.material).toBe(before.get(o.uuid)); });
     scene.dispose();
   });
 });

@@ -45,7 +45,7 @@ export interface ViewerOptions {
   governor?: boolean;
   /** Enables GPU timestamp queries on the renderer (for measurement). */
   trackTimestamp?: boolean;
-  /** Uses Three.js ClusteredLighting on the renderer (for measurement). */
+  /** Three.js ClusteredLighting: on by default where WebGPU draws real lights (ADR-002 point 4); true or false forces it. */
   clustered?: boolean;
   /** Dev-only measurement hook: pads real lights up to this count at the anchors' positions. */
   padLights?: number;
@@ -62,7 +62,6 @@ export interface Viewer {
   readonly camera: PerspectiveCamera;
   readonly controls: OrbitControls;
   readonly scene: Scene;
-  readonly theme: Theme;
   readonly assembled: AssembledScene;
   readonly compiled: CompiledScene;
   readonly model: HouseModel;
@@ -118,16 +117,14 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     forceWebGL: options.forceWebGL === true || !('gpu' in navigator),
     trackTimestamp: options.trackTimestamp === true,
   });
-  if (options.clustered) renderer.lighting = new ClusteredLighting();
   await renderer.init();
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
-  const webgl2 = (renderer.backend as { isWebGLBackend?: boolean }).isWebGLBackend === true;
+  const webgl2 = backend === 'WebGL2';
   renderer.setPixelRatio(level ? level.pixelRatio : Math.min(deviceRatio, 2));
   Object.assign(renderer.domElement.style, { display: 'block', width: '100%', height: '100%', touchAction: 'none' });
   el.append(renderer.domElement);
 
   const theme = await themeOf(themeName, options, renderer);
-  if (level) theme.setDetail?.(level.detail);
   const compiled = compileScene(model, theme.compile);
   const assembled = assembleScene(compiled, theme);
   const scene = new Scene();
@@ -165,7 +162,10 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     }
     anchors = padded;
   }
-  const lights = createLightRig(anchors, { real: realLights, max: padLights ?? MAX_LIGHTS });
+  const maxLights = padLights ?? MAX_LIGHTS;
+  const lights = createLightRig(anchors, { real: realLights, max: maxLights });
+  // sized to the rig: the library's defaults (1024 lights, 64 per cluster) cost memory and compute per frame
+  if (options.clustered ?? (backend === 'WebGPU' && realLights)) renderer.lighting = new ClusteredLighting(maxLights, 32, 24, Math.max(4, maxLights));
   scene.add(lights.root);
 
   const levels = new Levels(assembled, compiled.bands, options.level ?? null);
@@ -246,7 +246,6 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     renderer.setPixelRatio(next.pixelRatio);
     renderer.setSize(el.clientWidth, el.clientHeight, false);
     if (lit) rig.setShadowMap(next.shadowMap);
-    theme.setDetail?.(next.detail);
     lights.setEnabled(next.lights);
     options.onQuality?.(next);
     invalidate();
@@ -349,7 +348,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   invalidate();
 
   return {
-    renderer, camera, controls, scene, theme, assembled, compiled, model, lights, levels, governor, backend,
+    renderer, camera, controls, scene, assembled, compiled, model, lights, levels, governor, backend,
     layers: () => [...layerOn].map(([id, on]) => ({ id, on })),
     setLayer(id, on) {
       // a group the scene has not, or 'static', is not switchable

@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'vitest';
-import { DETAIL_NORMAL, PhotoTheme, SURFACE_NORMAL } from '../../materials/index.js';
 import { Governor, levelTable, startLevel, type Level } from '../governor.js';
 
 interface Change {
@@ -32,14 +31,13 @@ const rng = (seed: number) => () => {
 describe('levelTable', () => {
   test('pixel ratio steps from the device ratio to 1, then the effects', () => {
     const t = levelTable(3);
-    expect(t.map((l) => l.pixelRatio)).toEqual([3, 2.5, 2, 1.5, 1, 1, 1, 1, 1]);
+    expect(t.map((l) => l.pixelRatio)).toEqual([3, 2.5, 2, 1.5, 1, 1, 1, 1]);
     expect(t.map((l) => l.index)).toEqual(t.map((_, i) => i));
-    expect(t.slice(4).map((l) => [l.shadowMap, l.detail, l.lights])).toEqual([
-      [2048, true, true],
-      [1024, true, true],
-      [512, true, true],
-      [512, false, true],
-      [512, false, false],
+    expect(t.slice(4).map((l) => [l.shadowMap, l.lights])).toEqual([
+      [2048, true],
+      [1024, true],
+      [512, true],
+      [512, false],
     ]);
   });
 
@@ -66,7 +64,7 @@ describe('startLevel', () => {
   test('is a level of the same table, with full effects', () => {
     const l = startLevel(3, { mobile: true });
     expect(levelTable(3)[l.index]).toEqual(l);
-    expect([l.shadowMap, l.detail, l.lights]).toEqual([2048, true, true]);
+    expect([l.shadowMap, l.lights]).toEqual([2048, true]);
   });
 });
 
@@ -174,30 +172,5 @@ describe('Governor', () => {
     g.reset();
     expect(g.level.index).toBe(1);
     expect(run(g, () => FRAME_60, 9)).toHaveLength(1);
-  });
-
-  test('dropping into detail: false zeroes Foto normal uniforms and rising one level restores them', () => {
-    const table = levelTable(1);
-    const detailOffIndex = table.findIndex((l) => !l.detail);
-    expect(detailOffIndex).toBeGreaterThan(0);
-    const g = new Governor({ deviceRatio: 1, startIndex: detailOffIndex - 1 });
-    const theme = new PhotoTheme();
-    const apply = (l: Level) => theme.setDetail(l.detail);
-    apply(g.level);
-    expect(theme.surfaceNormal.value).toBe(SURFACE_NORMAL);
-    expect(theme.detailNormal.value).toBe(DETAIL_NORMAL);
-
-    const drops = run(g, () => FRAME_30, 2);
-    expect(drops[0]?.level.detail).toBe(false);
-    apply(drops[0]!.level);
-    expect(theme.surfaceNormal.value).toBe(0);
-    expect(theme.detailNormal.value).toBe(0);
-
-    const rises = run(g, () => FRAME_60, 10, 2000);
-    expect(rises[0]?.level.detail).toBe(true);
-    apply(rises[0]!.level);
-    expect(theme.surfaceNormal.value).toBe(SURFACE_NORMAL);
-    expect(theme.detailNormal.value).toBe(DETAIL_NORMAL);
-    theme.dispose();
   });
 });

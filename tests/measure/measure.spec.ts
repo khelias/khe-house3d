@@ -3,14 +3,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import type { Level } from '../../src/runtime/governor.js';
 
 interface RuntimeHandle {
   viewer: {
     backend: string;
     lights: { lights: readonly unknown[] };
-    theme: { setDetail?(on: boolean): void };
     setLayer(id: string, on: boolean): void;
-    quality(): { level: { index: number; pixelRatio: number; shadowMap: number; detail: boolean; lights: boolean } | null; frameMs: number };
+    quality(): { level: Level | null; frameMs: number };
     invalidate(): void;
   } | null;
   measureFrames(count: number, warm?: number): Promise<{ medianRafMs: number | null; medianGpuMs: number | null }>;
@@ -46,26 +46,16 @@ interface GovernorSample {
   errors: string[];
 }
 
-interface DetailSample {
-  backend: string | null;
-  detailOn: { medianRafMs: number | null; medianGpuMs: number | null };
-  detailOff: { medianRafMs: number | null; medianGpuMs: number | null };
-  gpuSavedPct: number | null;
-  errors: string[];
-}
-
 const results: {
   timestamp: string;
   a_lights: LightsSample[];
   b_tulevik: TulevikSample[];
   c_governor: GovernorSample[];
-  d_detail: DetailSample | null;
 } = {
   timestamp: new Date().toISOString(),
   a_lights: [],
   b_tulevik: [],
   c_governor: [],
-  d_detail: null,
 };
 
 const round2 = (v: number | null): number | null => (v === null ? null : Math.round(v * 100) / 100);
@@ -211,30 +201,5 @@ test.describe.serial('real-window GPU measurements', () => {
       }
     }
     expect(results.c_governor).toHaveLength(2);
-  });
-
-  test('(d) Foto GPU time with detail normal maps on vs off', async ({ page }) => {
-    const errors = await openRuntime(page, 'theme=photo&fixture=fixture-demo&sun=40&governor=0&panel=0&timestamps=1');
-    const data = await page.evaluate(async () => {
-      const rt = (window as MeasureWin).runtime!;
-      const v = rt.viewer!;
-      v.theme.setDetail?.(true);
-      const on = await rt.measureFrames(60, 15);
-      v.theme.setDetail?.(false);
-      const off = await rt.measureFrames(60, 15);
-      v.theme.setDetail?.(true);
-      return { backend: v.backend, on, off };
-    });
-    const onGpu = round2(data.on.medianGpuMs);
-    const offGpu = round2(data.off.medianGpuMs);
-    const gpuSavedPct = onGpu && offGpu !== null ? round2(((onGpu - offGpu) / onGpu) * 100) : null;
-    results.d_detail = {
-      backend: data.backend,
-      detailOn: { medianRafMs: round2(data.on.medianRafMs), medianGpuMs: onGpu },
-      detailOff: { medianRafMs: round2(data.off.medianRafMs), medianGpuMs: offGpu },
-      gpuSavedPct,
-      errors,
-    };
-    expect(results.d_detail).not.toBeNull();
   });
 });

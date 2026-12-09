@@ -6,7 +6,6 @@ export interface Level {
   index: number;
   pixelRatio: number;
   shadowMap: number;
-  detail: boolean;
   lights: boolean;
 }
 
@@ -42,18 +41,17 @@ const LOW_RATIO_CAP = 1.5;
 const LOW_CORES = 4;
 const LOW_MEMORY = 4;
 
-/** Best to worst: pixel ratio steps down to 1, then smaller shadow maps, detail off, lights off. */
+/** Best to worst: pixel ratio steps down to 1, then smaller shadow maps, lights off. */
 export function levelTable(deviceRatio: number, maxShadowMap = 2048): Level[] {
   const dpr = deviceRatio > 1 ? deviceRatio : 1;
   const ratios: number[] = [];
   for (let r = dpr; r > 1; r -= PIXEL_STEP) ratios.push(r);
   ratios.push(1);
   const steps = [
-    ...ratios.map((pixelRatio) => ({ pixelRatio, shadowMap: maxShadowMap, detail: true, lights: true })),
-    { pixelRatio: 1, shadowMap: maxShadowMap / 2, detail: true, lights: true },
-    { pixelRatio: 1, shadowMap: maxShadowMap / 4, detail: true, lights: true },
-    { pixelRatio: 1, shadowMap: maxShadowMap / 4, detail: false, lights: true },
-    { pixelRatio: 1, shadowMap: maxShadowMap / 4, detail: false, lights: false },
+    ...ratios.map((pixelRatio) => ({ pixelRatio, shadowMap: maxShadowMap, lights: true })),
+    { pixelRatio: 1, shadowMap: maxShadowMap / 2, lights: true },
+    { pixelRatio: 1, shadowMap: maxShadowMap / 4, lights: true },
+    { pixelRatio: 1, shadowMap: maxShadowMap / 4, lights: false },
   ];
   return steps.map((s, index) => ({ index, ...s }));
 }

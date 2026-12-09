@@ -12,7 +12,7 @@ import { HAZE_BINS, SKIES, type SkyName } from './skies.js';
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
 /** How strongly a detail's normal map bends the face (v1 DETAIL_NORMAL). */
-export const DETAIL_NORMAL = 0.5;
+const DETAIL_NORMAL = 0.5;
 
 /** One over a photograph's mean: multiplies it back to the model's colour. */
 const gainOf = (mean: readonly number[]): Node<'vec3'> => vec3(1 / mean[0]!, 1 / mean[1]!, 1 / mean[2]!);
@@ -23,13 +23,7 @@ const gainOf = (mean: readonly number[]): Node<'vec3'> => vec3(1 / mean[0]!, 1 /
  * on a back face, so a wall's grain follows its boards and a roof's runs down its slope on any UVs.
  * `color` multiplies the surface's colour; `normal` is the view-space normal with the detail's map, when one is given.
  */
-export function detailNodes(
-  d: Detail,
-  angleDeg: number,
-  map: Texture,
-  normalMap?: Texture,
-  normalStrength: UniformNode<'float', number> | number = DETAIL_NORMAL,
-): { color: Node<'vec3'>; normal?: Node<'vec3'> } {
+export function detailNodes(d: Detail, angleDeg: number, map: Texture, normalMap?: Texture): { color: Node<'vec3'>; normal?: Node<'vec3'> } {
   const n = normalWorldGeometry.normalize();
   const up = select(abs(n.y).greaterThan(0.999), vec3(0, 0, -1), vec3(0, 1, 0).sub(n.mul(n.y)).normalize());
   const level = cross(up, n).normalize();
@@ -41,7 +35,7 @@ export function detailNodes(
   const t = texture(normalMap, at).xyz.mul(2).sub(1);
   const L = transformDirection(level, cameraViewMatrix).mul(faceDirection), U = transformDirection(up, cameraViewMatrix);
   const T = L.mul(ax).add(U.mul(ay)), B = U.mul(ax).sub(L.mul(ay));
-  const normal = T.mul(t.x.mul(normalStrength)).add(B.mul(t.y.mul(normalStrength))).add(normalView.mul(t.z)).normalize();
+  const normal = T.mul(t.x.mul(DETAIL_NORMAL)).add(B.mul(t.y.mul(DETAIL_NORMAL))).add(normalView.mul(t.z)).normalize();
   return { color, normal };
 }
 

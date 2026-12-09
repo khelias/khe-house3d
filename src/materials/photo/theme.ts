@@ -5,7 +5,7 @@
 // missing leaves its surface as Päris draws it, so the asset-free theme is Päris plus the haze.
 import { BackSide, type BufferGeometry, Color, EquirectangularReflectionMapping, Fog, Mesh, RepeatWrapping, Scene, SphereGeometry, type Texture } from 'three';
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, PMREMGenerator, type Material, type Node, type NodeBuilder, type WebGPURenderer } from 'three/webgpu';
-import { asin, cameraFar, cameraPosition, clamp, float, max, mix, normalMap, positionGeometry, positionLocal, positionView, positionWorld, reference, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { asin, cameraFar, cameraPosition, clamp, float, max, mix, normalMap, positionGeometry, positionLocal, positionView, positionWorld, reference, smoothstep, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { CompileOptions, Finish } from '../../compiler/index.js';
@@ -13,7 +13,7 @@ import { finishKey, LitTheme } from '../lit.js';
 import { patternFor } from '../tsl/index.js';
 import type { Fade, PropModel } from '../theme.js';
 import { DETAILS, SURFACES, isDetail, isSurface, photoClassOf, photoFiles, splitClass, type SurfaceName } from './details.js';
-import { DETAIL_NORMAL, Haze, detailNodes, lawnColor, meadowColor } from './nodes.js';
+import { Haze, detailNodes, lawnColor, meadowColor } from './nodes.js';
 import { SKIES, type SkyName } from './skies.js';
 import { MODELS, PROP_KINDS, mapFile, modelFile, modelMapFiles, modelMaterial, parseModels, propModel, wholeKinds } from './props.js';
 
@@ -52,9 +52,7 @@ export interface PhotoEnvironment {
 // v1's sky light: the panorama and haze at SKY, the environment at ENV, both dimmed with daylight
 // (the dusk's with its square); the backdrop at BACKDROP of the far plane, drawn up to BACKDROP_TOP
 // radians; the meadow fogs out to MEADOW_FOG of the way to it.
-const SKY = 0.75, ENV = 0.45, BACKDROP = 0.9, BACKDROP_TOP = 0.1, MEADOW_FOG = 0.8;
-/** How strongly a photographed surface's normal map bends the face (v1 NORMAL). */
-export const SURFACE_NORMAL = 0.6;
+const SKY = 0.75, ENV = 0.45, BACKDROP = 0.9, BACKDROP_TOP = 0.1, MEADOW_FOG = 0.8, NORMAL = 0.6;
 export const daylight = (alt: number): number => Math.min(1, Math.max(0.06, (alt + 6) / 14));
 
 /** The lit classes whose Päris pattern a surface photograph replaces. */
@@ -78,10 +76,6 @@ export class PhotoTheme extends LitTheme {
   override readonly compile: CompileOptions;
   readonly quality: Quality;
   readonly haze = new Haze();
-  /** Normal-map strength for photographed surfaces (lawn, road, paving); 0 when the governor drops detail. */
-  readonly surfaceNormal = uniform(SURFACE_NORMAL);
-  /** Normal-map strength for world-space detail photographs; 0 when the governor drops detail. */
-  readonly detailNormal = uniform(DETAIL_NORMAL);
   private readonly tex: Readonly<Record<string, Texture>>;
   private shell: Mesh | null = null;
   private readonly models: Readonly<Record<string, PropModel>>;
@@ -178,11 +172,6 @@ export class PhotoTheme extends LitTheme {
     return new PhotoTheme({ quality, textures, skies: sky, models });
   }
 
-  setDetail(on: boolean): void {
-    this.surfaceNormal.value = on ? SURFACE_NORMAL : 0;
-    this.detailNormal.value = on ? DETAIL_NORMAL : 0;
-  }
-
   prop(kind: string): PropModel | undefined {
     return this.compile.replace?.includes(kind) ? this.models[kind] : undefined;
   }
@@ -238,7 +227,7 @@ export class PhotoTheme extends LitTheme {
     const rough = 'rough' in s ? this.tex[s.rough] : undefined;
     if (rough) out.roughnessNode = float(out.roughness).mul(texture(rough, p).g);
     const normal = this.quality === 'high' && 'normal' in s ? this.tex[s.normal] : undefined;
-    if (normal) out.normalNode = normalMap(texture(normal, p), vec2(this.surfaceNormal, this.surfaceNormal));
+    if (normal) out.normalNode = normalMap(texture(normal, p), vec2(NORMAL, NORMAL));
     return out;
   }
 
@@ -248,7 +237,7 @@ export class PhotoTheme extends LitTheme {
     if (!map) return;
     const angle = d.grain === 'look' ? (finish.cladding.pattern === 'boards' ? finish.cladding.angle_deg : 0) : d.grain;
     const normal = this.quality === 'high' && 'normal' in d ? this.tex[d.normal] : undefined;
-    const nodes = detailNodes(d, angle, map, normal, this.detailNormal);
+    const nodes = detailNodes(d, angle, map, normal);
     const below = m.colorNode ? (m.colorNode as Node<'vec4'>).rgb : vec3(1);
     m.colorNode = vec4(below.mul(nodes.color), 1);
     if (nodes.normal && !m.normalNode) m.normalNode = nodes.normal;

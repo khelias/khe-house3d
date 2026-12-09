@@ -5,4 +5,4 @@ export { newFade, type Fade, type PropModel, type PropPart, type Theme } from '.
 export { LitTheme, MAX_DRIVERS, MAX_ROOMS } from './lit.js';
 export { RealTheme } from './real.js';
 export { LIT_CLASSES, LIT_CLASS_OF, litClassOf } from './classes.js';
-export { DETAIL_NORMAL, PROP_KINDS, PhotoTheme, SURFACE_NORMAL } from './photo/index.js';
+export { PROP_KINDS, PhotoTheme } from './photo/index.js';

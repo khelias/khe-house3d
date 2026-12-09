@@ -47,10 +47,12 @@ consumers have moved (estate ADR-053):
    (ESLint enforces it).
 4. **WebGPU first, WebGL2 as the fallback,** through three.js's
    `WebGPURenderer` and its node materials, which compile to both. Real
-   night lights target clustered lighting where WebGPU runs (keeping default
-   lighting until the laptop real-GPU measurement in `tests/measure/` confirms
-   `ClusteredLighting` is no slower and error-free); WebGL2 keeps baked and
-   emissive glows.
+   night lights use `ClusteredLighting`, sized to the light rig, where WebGPU
+   runs: on the laptop's real GPU (`tests/measure/`, 2026-12-09) eight lights
+   took 3.2 ms of GPU time against default lighting's 5.5 ms, without errors.
+   WebGL2 draws no real lights, only baked and emissive glows; there the sized
+   clustered path also measured faster (4.3 ms against 7.9), should it ever
+   draw them.
 5. **The styles are themes over the same compiled scene.** Geometry builders
    emit semantic roles and never branch on whether a style is lit; the
    simple wireframe is a theme of its own, and Foto builds its materials
@@ -70,10 +72,10 @@ consumers have moved (estate ADR-053):
    after a second over budget and rises one only after several seconds clearly
    under it, with a cooldown and a hold on a level it fell back from. The levels
    run from the device's pixel ratio down to 1 in half steps, then the shadow map
-   size, Foto's detail normal maps (driven by theme uniforms without material
-   rebuilds; kept pending laptop GPU measurement of the 5 % saving threshold),
-   and the real lights' intensity to zero (glow only); no level removes a light, which would recompile. The device guess only
-   sets the starting level.
+   size and the real lights' intensity to zero (glow only); no level removes a light, which would recompile. The device guess only
+   sets the starting level. Foto's detail normal maps are not a level:
+   switching them off saved 1.4 % of GPU time on the laptop (2026-12-09),
+   under the 5 % that would earn one.
 8. **Performance budgets fail CI** on the reference house: at most 100 draw
    calls, 150,000 triangles and 40 materials, and budgets of the same kind
    for shadow draws, transparent draws, grass, build time and recompiles.

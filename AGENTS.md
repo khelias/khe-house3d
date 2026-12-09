@@ -58,8 +58,7 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   -c tests/measure/playwright.measure.config.ts` runs the laptop-only headed
   real-GPU measurement suite (`tests/measure/`, not in CI or `check.sh`): 8 real
   lights default vs `ClusteredLighting` on WebGPU/WebGL2, Tulevik warm-up first
-  frame, governor under 4x/6x CPU throttling, and Foto detail normal-map GPU
-  time.
+  frame and the governor under 4x/6x CPU throttling.
 - `node scripts/house3d-v1-uvs.mjs --json > src/compiler/__tests__/v1-uvs.json`
   rewrites the UV densities per patterned role that the compiler's UV test reads.
 - `node scripts/house3d-haze.mjs SCRATCH` (laptop, network) downloads Foto's
@@ -194,8 +193,8 @@ src/runtime/       v2's runtime shell on top of the themes: `createViewer` (rend
                    switches, real night lights from the compiler's anchors, room
                    picking/hover/tinting (`setSelection`), glow drivers and door
                    alert ghost, the marker overlay and the adaptive quality
-                   governor (driving pixel ratio, shadows, Foto detail normals
-                   and lights); its own tsconfig has the DOM lib, and core,
+                   governor (driving pixel ratio, shadows and lights),
+                   ClusteredLighting on WebGPU; its own tsconfig has the DOM lib, and core,
                    compiler and materials never import it
 dev/               the laptop-only dev pages over the compiler, the themes and the
                    runtime (compiled, runtime, pictures for the picture tests, flip)
