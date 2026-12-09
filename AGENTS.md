@@ -28,7 +28,8 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   the Vitest parity suite, the library build), or each of `typecheck`, `lint`,
   `test` and `build` alone. `npm run gen:validator` rewrites the precompiled
   schema validator in `src/core/generated/` from `schema/house3d.schema.json`
-  (`-- --check` compares instead; a test does too). `check.sh` runs `npm run
+  (`-- --check` compares instead; a test does too); `npm run gen:types` writes
+  its `schema-types.ts` the same way. `check.sh` runs `npm run
   check` when `node_modules/` exists or `V2_CHECK=1`, else notes that it skipped.
 - `node scripts/house3d-v1-stats.mjs [--json]` counts what v1 draws per fixture,
   style and layer through the engine tests' harness (triangles, world area,
@@ -282,8 +283,9 @@ docs/decisions/    this repo's decisions
 7. **`src/runtime/` sits on top**: it imports the compiler and the themes
    through their indexes and three's addons, and nothing in `src/core/`,
    `src/compiler/` or `src/materials/` imports it (ESLint enforces it; the
-   runtime has its own `tsconfig.json` with the DOM lib and stays out of the
-   library build until M4).
+   runtime has its own `tsconfig.json` with the DOM lib; it ships as the
+   `./runtime` export, whose `.d.ts` come from `tsconfig.build.json`, and as the
+   standalone `dist/viewer/viewer.js` with three.js inside).
 
 ## CI and automated writers
 

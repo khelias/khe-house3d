@@ -1,7 +1,7 @@
 {
   "name": "@khelias/house3d",
-  "version": "0.1.0-alpha.0",
-  "description": "KHE house 3D engine: JSON Schema, framework-free domain and geometry core, the scene compiler and its themes",
+  "version": "0.1.0",
+  "description": "KHE house 3D engine: JSON Schema, framework-free domain and geometry core, the scene compiler, its themes, the three.js viewer runtime and the house3d CLI",
   "type": "module",
   "license": "MIT",
   "exports": {
@@ -21,6 +21,10 @@
       "types": "./dist/materials/index.d.ts",
       "default": "./dist/materials/index.js"
     },
+    "./runtime": {
+      "types": "./dist/runtime/index.d.ts",
+      "default": "./dist/runtime/index.js"
+    },
     "./schema": "./schema/house3d.schema.json"
   },
   "files": [
@@ -31,12 +35,13 @@
     "node": ">=26"
   },
   "scripts": {
-    "prepublishOnly": "npm run check",
     "gen:validator": "node scripts/gen-schema-validator.mjs",
+    "gen:types": "node scripts/gen-schema-types.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/runtime/tsconfig.json && tsc --noEmit -p dev/tsconfig.json && tsc --noEmit -p tests/tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.viewer.config.ts && tsc -p tsconfig.build.json && node scripts/pack-assets.mjs",
+    "prepack": "npm run build",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
     "dev:build": "vite build --config vite.dev.config.ts",
     "pictures:build": "vite build --config vite.dev.config.ts --outDir ../.pictures-build --emptyOutDir && node scripts/pictures-assets.mjs .pictures-build",
@@ -63,7 +68,13 @@
     "typescript": "npm:@typescript/typescript6@~6.0.2",
     "typescript-eslint": "^8.74.0",
     "vite": "^8.4.1",
-    "vite-plugin-dts": "^5.1.2",
     "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/khelias/khe-house3d.git"
+  },
+  "bin": {
+    "house3d": "dist/cli.js"
   }
 }

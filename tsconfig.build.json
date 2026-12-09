@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023", "DOM"], "noEmit": false, "declaration": true, "emitDeclarationOnly": true, "outDir": "dist", "rootDir": "src", "types": ["node"] },
+  "include": ["src"],
+  "exclude": ["src/**/__tests__", "src/runtime/page.ts", "src/cli"]
+}

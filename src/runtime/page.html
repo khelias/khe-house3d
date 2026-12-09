@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="et">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Maja 3D</title>
+<!-- The standalone house view `house3d viewer` writes: viewer.js (the engine, three.js inside), model.json
+     (the shareable layers only), assets/ (Foto's textures and the Basis transcoder). No script is inline. -->
+<link rel="stylesheet" href="viewer.css">
+</head>
+<body data-house3d-page>
+<div id="house3d"></div>
+<div class="bar" role="toolbar" aria-label="Vaade">
+  <div class="seg" id="themes"></div>
+  <div class="seg" id="modes"></div>
+  <button type="button" id="reset">Algvaade</button>
+</div>
+<p class="hint" id="hint"></p>
+<script type="module" src="viewer.js"></script>
+</body>
+</html>

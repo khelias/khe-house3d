@@ -1,0 +1,11 @@
+:root { --bg: #0d1424; --ink: #e4ecff; --muted: #8a9bc2; --panel: rgba(10, 18, 38, 0.86); --edge: rgba(111, 227, 255, 0.18); --accent: #6fe3ff; color-scheme: dark; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+#house3d { position: fixed; inset: 0; }
+.bar { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.seg { display: flex; padding: 3px; gap: 2px; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; }
+.bar button { font: inherit; color: var(--muted); background: transparent; border: 0; border-radius: 7px; padding: 9px 12px; cursor: pointer; }
+.bar > button { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; }
+.bar button[aria-pressed="true"] { color: var(--bg); background: var(--accent); }
+.bar button:focus-visible { outline: 2px solid #ffc56e; outline-offset: 2px; }
+.hint { position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); margin: 0; color: var(--muted); font-size: 12px; pointer-events: none; }
