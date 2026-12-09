@@ -9,9 +9,9 @@
   },
   "lawn-normal.ktx2": {
    "url": "https://ambientcg.com/view?id=Grass004",
-   "from": "Grass004 1K-JPG NormalGL, UASTC",
+   "from": "Grass004 1K-JPG NormalGL resized to 512, UASTC",
    "licence": "CC0-1.0",
-   "bytes": 1356967
+   "bytes": 338049
   },
   "road.ktx2": {
    "url": "https://ambientcg.com/view?id=Asphalt031",
@@ -21,9 +21,9 @@
   },
   "road-normal.ktx2": {
    "url": "https://ambientcg.com/view?id=Asphalt031",
-   "from": "Asphalt031 1K-JPG NormalGL, UASTC",
+   "from": "Asphalt031 1K-JPG NormalGL resized to 512, UASTC",
    "licence": "CC0-1.0",
-   "bytes": 1329092
+   "bytes": 328074
   },
   "road-rough.ktx2": {
    "url": "https://ambientcg.com/view?id=Asphalt031",
@@ -300,6 +300,12 @@
    "from": "geometry, built for khe-house3d by scripts/house3d_make_models.py on site.js THUJA, its needle cards cut from Poly Haven fir_tree_01 twig_diff and twig_alpha (https://polyhaven.com/a/fir_tree_01)",
    "licence": "CC0-1.0",
    "bytes": 93588
+  },
+  "tuft.ktx2": {
+   "url": "https://github.com/khelias/khe-house3d",
+   "from": "a grass tuft card drawn for khe-house3d by scripts/house3d-tuft.mjs (120 blades, seeded), 512, ETC1S",
+   "licence": "CC0-1.0",
+   "bytes": 28912
   }
  }
 }
