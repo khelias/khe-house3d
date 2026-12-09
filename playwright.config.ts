@@ -13,6 +13,8 @@ export default defineConfig({
   testDir: 'tests/pictures',
   // one baseline set for the laptop and CI: no platform in the path
   snapshotPathTemplate: '{testDir}/__snapshots__/{testFilePath}/{arg}{ext}',
+  // the runner's browser sometimes needs over 30 s to open a context after a heavy Foto page; a test body normally takes seconds
+  timeout: 120_000,
   retries: 0,
   workers: 1,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
