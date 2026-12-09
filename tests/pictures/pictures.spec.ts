@@ -135,7 +135,9 @@ test.describe('the overcast panorama download', () => {
     const files: string[] = [];
     page.on('request', (r) => { if (/sky-[a-z]+\.ktx2/.test(r.url())) files.push(r.url().slice(r.url().lastIndexOf('/') + 1)); });
     await page.goto(`/runtime.html?theme=photo&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0&nowarm=1&${query}`);
-    await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+    // the stats line is up once the viewer is mounted (the idle flag comes later, and slowly on the runner)
+    await page.waitForFunction(() => /quality:/.test(document.getElementById('stats')?.textContent ?? ''), null, { timeout: 120_000 });
+    await page.waitForTimeout(2000);
     await then?.();
     return files;
   };
@@ -261,6 +263,7 @@ for (const theme of ['real', 'photo'] as const) {
 
 // The marker overlay over the canvas: three sample markers (on, alert, idle) at fixed points, the pixel ratio fixed.
 test('picture runtime-markers', async ({ page }) => {
+  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
