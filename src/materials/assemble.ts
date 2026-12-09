@@ -4,7 +4,7 @@
 // while the fade is between 0 and 1. A theme that draws props gets the compiler's slots as one merged
 // geometry per (group, band, kind, part, shadow flags), or per class for parts drawn in a role's class.
 import { BufferAttribute, BufferGeometry, Color, Group, LineSegments, Matrix3, Matrix4, Mesh, Vector3, type Material, type Object3D } from 'three';
-import { GROUND_BAND, ROLES, bandIds, type CompiledScene, type GroupId, type MaterialRole, type Slot } from '../compiler/index.js';
+import { GROUND_BAND, ROLES, bandIds, inSeason, type CompiledScene, type GroupId, type MaterialRole, type Season, type Slot } from '../compiler/index.js';
 import { newFade, type Fade, type PropModel, type PropPart, type Theme } from './theme.js';
 
 /** How far the distant surfaces darken at night in the lit themes (v1 OUT_NIGHT, SUR_NIGHT). */
@@ -81,7 +81,7 @@ function bakeProps(d: PropDraw, colorOf: ((part: PropPart) => Color) | null): Bu
     indices += part.geometry.index ? part.geometry.index.count : part.geometry.attributes.position!.count;
   }
   const pos = new Float32Array(vertices * 3), nor = new Float32Array(vertices * 3), uvs = new Float32Array(vertices * 2);
-  const col = colorOf ? new Float32Array(vertices * 3) : null, index = new Uint32Array(indices);
+  const col = colorOf ? new Float32Array(vertices * 3) : null, rol = colorOf ? new Float32Array(vertices) : null, index = new Uint32Array(indices);
   const m = new Matrix4(), n = new Matrix3(), v = new Vector3(), size = new Vector3();
   let at = 0, ix = 0;
   for (const { slot, model, part } of d.items) {
@@ -102,6 +102,8 @@ function bakeProps(d: PropDraw, colorOf: ((part: PropPart) => Color) | null): Bu
       }
       if (col) color!.toArray(col, (at + i) * 3);
     }
+    // a class that tells its roles apart by this attribute (the cards' layers) reads the part's
+    if (rol && part.role) rol.fill(ROLES.indexOf(part.role), at, at + count);
     if (g.index) for (let i = 0; i < g.index.count; i++) index[ix++] = at + g.index.getX(i);
     else for (let i = 0; i < count; i++) index[ix++] = at + i;
     at += count;
@@ -113,6 +115,7 @@ function bakeProps(d: PropDraw, colorOf: ((part: PropPart) => Color) | null): Bu
   if (col) {
     out.setAttribute('color', new BufferAttribute(col, 3));
     out.setAttribute('night', new BufferAttribute(new Float32Array(vertices).fill(1), 1));
+    out.setAttribute('role', new BufferAttribute(rol!, 1));
     out.setAttribute('room', new BufferAttribute(new Float32Array(vertices).fill(-1), 1));
   }
   out.setIndex(new BufferAttribute(index, 1));
@@ -120,9 +123,9 @@ function bakeProps(d: PropDraw, colorOf: ((part: PropPart) => Color) | null): Bu
   return out;
 }
 
-/** What a theme draws of a compiled scene (the compiler already left out what the theme's options do not draw), with every band and group on. */
-export function themeStats(compiled: CompiledScene, theme: Theme): ThemeStats {
-  const fills = compiled.batches, edges = compiled.edges, props = propDraws(compiled, theme);
+/** What a theme draws of a compiled scene (the compiler already left out what the theme's options do not draw), with every band and group on and one season's batches shown. */
+export function themeStats(compiled: CompiledScene, theme: Theme, season: Season = 'summer'): ThemeStats {
+  const fills = compiled.batches.filter((b) => inSeason(b, season)), edges = compiled.edges, props = propDraws(compiled, theme);
   const keys = new Set([
     ...fills.map((b) => theme.materialKey(b.class, b.band, compiled.finish)), ...edges.map((e) => theme.edgeKey(e.band)), ...props.map((d) => d.materialKey),
   ]);
@@ -141,6 +144,10 @@ export interface AssembledScene {
   /** Fades lift band `band` (0 gone, 1 shown) and rises it; it casts shadows only while fully on. A band the scene has not is ignored. */
   setBandFade(band: number, fade: number): void;
   setGroup(id: GroupId, on: boolean): void;
+  /** Shows one season's batches (the other's are hidden, whatever a group switch says); summer when the scene is made. */
+  setSeason(season: Season): void;
+  /** The season shown. */
+  readonly season: Season;
   /** The shared fade uniform of a band (the one its materials read). */
   fade(band: number): Fade;
   /**
@@ -198,6 +205,22 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     }
     return g;
   };
+  // a season's batches hang under a wrapper of their band that setSeason switches; summer is shown at first
+  let shownSeason: Season = 'summer';
+  const seasonGroups = new Map<string, Group>();
+  const seasonRoot = (band: number, season: Season): Group => {
+    const key = `${band}|${season}`;
+    let g = seasonGroups.get(key);
+    if (!g) {
+      g = new Group();
+      g.name = season;
+      g.userData = { season };
+      g.visible = season === shownSeason;
+      seasonGroups.set(key, g);
+      bandRoot(band).add(g);
+    }
+    return g;
+  };
   const fadeOf = (band: number): Fade => {
     let f = fades.get(band);
     if (!f) fades.set(band, (f = newFade()));
@@ -219,8 +242,8 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     const mesh = new Mesh(geometry, m);
     mesh.castShadow = b.cast;
     mesh.receiveShadow = b.receive;
-    mesh.userData = { group: b.group, band: b.band, class: b.class, roles: b.roles, ranges: b.ranges, cast: b.cast };
-    bandRoot(b.band).add(mesh);
+    mesh.userData = { group: b.group, band: b.band, class: b.class, roles: b.roles, ranges: b.ranges, cast: b.cast, ...(b.season && { season: b.season }) };
+    (b.season ? seasonRoot(b.band, b.season) : bandRoot(b.band)).add(mesh);
   }
   for (const d of propDraws(compiled, theme)) {
     const geometry = bakeProps(d, d.cls === null ? null : (p) => (p.role && theme.roleColor?.(p.role, compiled.finish)) || WHITE);
@@ -262,6 +285,13 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
       root.traverse((o) => {
         if (o.userData.group === id) o.visible = on;
       });
+    },
+    setSeason(season) {
+      shownSeason = season;
+      seasonGroups.forEach((g) => { g.visible = g.userData.season === season; });
+    },
+    get season() {
+      return shownSeason;
     },
     async warmFades(compile) {
       const flipping = [...materials].flatMap(([band, set]) => [...set].map((m) => [band, m] as const)).filter(([band, m]) => band !== GROUND_BAND && !m.userData.alwaysTransparent && !m.transparent);

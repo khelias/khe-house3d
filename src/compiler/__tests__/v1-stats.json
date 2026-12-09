@@ -537,6 +537,148 @@
      "bbox": null
     }
    }
+  },
+  "foliage": {
+   "high": {
+    "crownCards": {
+     "count": 20320,
+     "triangles": 40640,
+     "area": 4674.503913,
+     "bbox": [
+      [
+       -0.162398,
+       1.056299,
+       -5.257583
+      ],
+      [
+       42.305078,
+       13.249005,
+       27.854017
+      ]
+     ]
+    },
+    "hedgeCards": {
+     "count": 4704,
+     "triangles": 9408,
+     "area": 1462.377821,
+     "bbox": [
+      [
+       -0.4236,
+       -0.464399,
+       27.178947
+      ],
+      [
+       42.391197,
+       1.934997,
+       28.807839
+      ]
+     ]
+    },
+    "twigCards": {
+     "count": 814,
+     "triangles": 1628,
+     "area": 2166.205225,
+     "bbox": [
+      [
+       -0.520905,
+       0.504325,
+       -5.768707
+      ],
+      [
+       42.319453,
+       13.449631,
+       28.265342
+      ]
+     ]
+    },
+    "branches": {
+     "count": 8,
+     "triangles": 9310,
+     "area": 66.984025,
+     "bbox": [
+      [
+       0.18517,
+       1.168098,
+       -4.79024
+      ],
+      [
+       41.805904,
+       12.22,
+       27.409399
+      ]
+     ]
+    }
+   },
+   "low": {
+    "crownCards": {
+     "count": 4470,
+     "triangles": 8940,
+     "area": 3409.224438,
+     "bbox": [
+      [
+       -0.327343,
+       0.985914,
+       -5.404032
+      ],
+      [
+       42.556245,
+       13.302777,
+       28.062212
+      ]
+     ]
+    },
+    "hedgeCards": {
+     "count": 2352,
+     "triangles": 4704,
+     "area": 728.186082,
+     "bbox": [
+      [
+       -0.4236,
+       -0.464345,
+       27.225213
+      ],
+      [
+       42.391197,
+       1.928816,
+       28.780216
+      ]
+     ]
+    },
+    "twigCards": {
+     "count": 406,
+     "triangles": 812,
+     "area": 1052.735882,
+     "bbox": [
+      [
+       -0.574488,
+       0.962279,
+       -5.052901
+      ],
+      [
+       42.295994,
+       13.148935,
+       28.135619
+      ]
+     ]
+    },
+    "branches": {
+     "count": 8,
+     "triangles": 3570,
+     "area": 55.151964,
+     "bbox": [
+      [
+       0.309286,
+       1.168098,
+       -4.773916
+      ],
+      [
+       41.628269,
+       12.22,
+       27.245712
+      ]
+     ]
+    }
+   }
   }
  },
  "fixture-twostorey.md": {
@@ -764,6 +906,60 @@
      "bbox": null
     }
    }
+  },
+  "foliage": {
+   "high": {
+    "crownCards": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "hedgeCards": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "twigCards": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "branches": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    }
+   },
+   "low": {
+    "crownCards": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "hedgeCards": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "twigCards": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "branches": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    }
+   }
   }
  },
  "fixture-storeys.md": {
@@ -986,6 +1182,60 @@
      "deferredTriangles": 36,
      "triangles": 0,
      "materials": 0,
+     "area": 0,
+     "bbox": null
+    }
+   }
+  },
+  "foliage": {
+   "high": {
+    "crownCards": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "hedgeCards": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "twigCards": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "branches": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    }
+   },
+   "low": {
+    "crownCards": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "hedgeCards": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "twigCards": {
+     "count": 0,
+     "triangles": 0,
+     "area": 0,
+     "bbox": null
+    },
+    "branches": {
+     "count": 0,
+     "triangles": 0,
      "area": 0,
      "bbox": null
     }
@@ -1528,6 +1778,148 @@
      "materials": 0,
      "area": 0,
      "bbox": null
+    }
+   }
+  },
+  "foliage": {
+   "high": {
+    "crownCards": {
+     "count": 15029,
+     "triangles": 30058,
+     "area": 3250.039744,
+     "bbox": [
+      [
+       -6.903281,
+       1.055645,
+       -6.746677
+      ],
+      [
+       25.804892,
+       11.113456,
+       18.123207
+      ]
+     ]
+    },
+    "hedgeCards": {
+     "count": 9609,
+     "triangles": 19218,
+     "area": 2961.993671,
+     "bbox": [
+      [
+       -7.079915,
+       -0.455907,
+       -8.682214
+      ],
+      [
+       27.090281,
+       1.931908,
+       19.122501
+      ]
+     ]
+    },
+    "twigCards": {
+     "count": 602,
+     "triangles": 1204,
+     "area": 1576.221026,
+     "bbox": [
+      [
+       -7.366,
+       0.569553,
+       -7.004359
+      ],
+      [
+       25.510998,
+       11.361567,
+       18.629068
+      ]
+     ]
+    },
+    "branches": {
+     "count": 7,
+     "triangles": 8110,
+     "area": 49.902844,
+     "bbox": [
+      [
+       -6.265025,
+       1.170411,
+       -6.196694
+      ],
+      [
+       24.991739,
+       10.34,
+       17.610561
+      ]
+     ]
+    }
+   },
+   "low": {
+    "crownCards": {
+     "count": 3307,
+     "triangles": 6614,
+     "area": 2372.366762,
+     "bbox": [
+      [
+       -6.847427,
+       0.946299,
+       -6.856136
+      ],
+      [
+       25.879013,
+       11.256518,
+       18.20825
+      ]
+     ]
+    },
+    "hedgeCards": {
+     "count": 4805,
+     "triangles": 9610,
+     "area": 1488.663122,
+     "bbox": [
+      [
+       -7.074898,
+       -0.455901,
+       -8.682214
+      ],
+      [
+       27.090281,
+       1.934932,
+       19.082168
+      ]
+     ]
+    },
+    "twigCards": {
+     "count": 299,
+     "triangles": 598,
+     "area": 798.488419,
+     "bbox": [
+      [
+       -7.140874,
+       0.759121,
+       -6.879915
+      ],
+      [
+       25.952533,
+       10.664105,
+       18.245929
+      ]
+     ]
+    },
+    "branches": {
+     "count": 7,
+     "triangles": 3170,
+     "area": 40.7922,
+     "bbox": [
+      [
+       -6.028724,
+       1.170411,
+       -6.036064
+      ],
+      [
+       24.207298,
+       10.34,
+       17.619059
+      ]
+     ]
     }
    }
   }

@@ -17,6 +17,12 @@ export function seeded(key: string): () => number {
   };
 }
 
+/** A closed range [from, to] of numbers. */
+export type Range = readonly [number, number];
+
+/** A point in a range at t, 0 to 1. */
+export const lerp = ([a, b]: Range, t: number): number => a + (b - a) * t;
+
 /** The geometry with a matrix baked in, in place (the same geometry back; normals and uvs kept). */
 export function bake(geo: BufferGeometry, m: Matrix4): BufferGeometry {
   return geo.applyMatrix4(m);

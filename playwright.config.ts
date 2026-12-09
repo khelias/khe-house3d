@@ -6,6 +6,9 @@ import { defineConfig } from '@playwright/test';
 const PORT = 4391;
 if (!existsSync('.pictures-build/pictures.html')) throw new Error('no .pictures-build: run `npm run test:pictures` (or `npm run pictures:build` first)');
 
+// python's http.server listens with a backlog of 5: the burst of card and texture requests of a Foto page got ERR_CONNECTION_RESET, so serve with a deep one
+const SERVE = `python3 -c "import functools, http.server as h; h.ThreadingHTTPServer.request_queue_size = 128; h.test(functools.partial(h.SimpleHTTPRequestHandler, directory='.pictures-build'), port=${PORT})"`;
+
 export default defineConfig({
   testDir: 'tests/pictures',
   // one baseline set for the laptop and CI: no platform in the path
@@ -13,7 +16,8 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
-  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.02, threshold: 0.2 } },
+  // 20 s an expectation: SwiftShader draws the foliage slowly, and the 5 s default timed out (no pixel diff) on a loaded laptop
+  expect: { timeout: 20_000, toHaveScreenshot: { maxDiffPixelRatio: 0.02, threshold: 0.2 } },
   use: {
     baseURL: `http://localhost:${PORT}`,
     deviceScaleFactor: 1,
@@ -21,5 +25,5 @@ export default defineConfig({
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
-  webServer: { command: `python3 -m http.server ${PORT} --directory .pictures-build`, url: `http://localhost:${PORT}/pictures.html`, reuseExistingServer: false, stdout: 'ignore' },
+  webServer: { command: SERVE, url: `http://localhost:${PORT}/pictures.html`, reuseExistingServer: false, stdout: 'ignore' },
 });

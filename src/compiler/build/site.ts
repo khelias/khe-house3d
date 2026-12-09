@@ -3,6 +3,7 @@
 // simple style's plank lines are lines, which a part has no form for, so they are not drawn.
 import { BoxGeometry, BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Matrix4, Path, PlaneGeometry, Shape, TorusGeometry, Vector2 } from 'three';
 import type { Rect2D, Vec2 } from '../../core/index.js';
+import { hedgeCards } from './foliage.js';
 import { box, flatShape, prism, seeded, shade, strut } from '../shapes.js';
 import { sink, type BuildContext, type LayerBuilder, type PartInit } from './context.js';
 import { placedBars } from './outdoor-bars.js';
@@ -58,8 +59,14 @@ export const buildSite: LayerBuilder = (ctx: BuildContext) => {
 
   (site.hedges ?? []).forEach(([[xa, za], [xb, zb]], k) => {
     const L = Math.hypot(xb - xa, zb - za);
-    const geometry = clipped(L, seeded(`hedge ${k}`)).rotateY(-Math.atan2(zb - za, xb - xa)).translate((xa + xb) / 2, HEDGE_H / 2, (za + zb) / 2);
-    add({ role: 'hedge', geometry, ...shadow(true), tag: 'hedge' });
+    const turn = -Math.atan2(zb - za, xb - xa), centre: P3 = [(xa + xb) / 2, HEDGE_H / 2, (za + zb) / 2];
+    const geometry = clipped(L, seeded(`hedge ${k}`)).rotateY(turn).translate(...centre);
+    add({ role: ctx.foliage ? 'hedgeUnder' : 'hedge', geometry, ...shadow(true), tag: 'hedge' });
+    if (ctx.foliage) {
+      // leaf cards on its sides and top, in the box's own frame (v1 look.hedge)
+      const { sides, top } = hedgeCards(ctx.foliage, L, HEDGE_H, HEDGE_W, new Matrix4().makeRotationY(turn).setPosition(...centre), seeded(`cards hedge ${k}`));
+      [sides, top].forEach((g) => add({ role: 'hedgeCard', geometry: g, cast: true, tag: 'cards' }));
+    }
   });
   fences();
   (site.outdoor_units ?? []).forEach((u) => add({ role: 'unit', geometry: box(u.rect, u.y), edges: 'solid', ...shadow(true), tag: 'unit' }));

@@ -2,7 +2,7 @@
 // and declarative flags; a theme decides what a role looks like.
 import type { HouseModel, ItemLike, PlanFrame, RoofFrame, Storeys, Vec2 } from '../../core/index.js';
 import type { Finish } from '../finish.js';
-import type { DoorRef, LayerId, Part, Slot } from '../types.js';
+import type { DoorRef, FoliageTier, LayerId, Part, Slot } from '../types.js';
 
 export interface BuildContext {
   model: HouseModel;
@@ -13,6 +13,8 @@ export interface BuildContext {
   /** The outlines of the pit under the ground (core pitOf), which ground-level surfaces leave open. */
   pit: Vec2[][];
   finish: Finish;
+  /** The theme's foliage tier: leaf and twig cards, bare crowns' branches and tufts are built only when it is set. */
+  foliage?: FoliageTier;
   /** Replaceable things (glTF props in a theme that draws them), one per item; the compiler keeps the kinds a theme replaces. */
   slots: Slot[];
   /** Exterior door openings collected by the doorglow builder, for the runtime's door-alert driver and ghost hook. */

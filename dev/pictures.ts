@@ -1,6 +1,6 @@
 // The picture tests' page (tests/pictures): one fixed frame of a fixture in a theme, drawn once
 // in a fixed rig, or one flat tile of a patterned class measured unlit. Not shipped.
-// ?fixture=fixture-demo|fixture-model|fixture-twostorey|fixture-storeys &theme=simple|real|photo
+// ?fixture=fixture-demo|fixture-model|fixture-twostorey|fixture-storeys &theme=simple|real|photo &view=iso|annex|edge (edge: a close look along the first deck's long edge, for the tufts) &season=summer|winter (default summer: a picture never reads the clock)
 // &sun=<altitude degrees, below 0 is night: the moon and the night sky, no real lights on WebGL2> &view=iso|annex (annex: fixture-model's low roofs beside the roof step at x = 31) &fade=0..1 (the top band's)  or  ?tile=<class>&pattern=on|off&theme=real
 import {
   AmbientLight, BufferAttribute, BufferGeometry, Box3, Color, FloatType, Mesh, NoToneMapping,
@@ -91,7 +91,7 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
   const name = params.get('fixture') ?? 'fixture-demo', text = FIXTURES[name];
   if (!text) throw new Error(`unknown fixture ${name}`);
   const view = params.get('view') ?? 'iso';
-  if (view !== 'iso' && view !== 'annex') throw new Error(`unknown view ${view}`);
+  if (view !== 'iso' && view !== 'annex' && view !== 'edge') throw new Error(`unknown view ${view}`);
   const theme = await themeOf(params.get('theme') ?? 'simple', true, renderer);
   const raw = loadModel(text);
   const outside = params.get('outside');
@@ -100,6 +100,8 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
     : raw;
   const compiled = compileScene(house, theme.compile);
   const assembled = assembleScene(compiled, theme);
+  const season = params.get('season') === 'winter' ? 'winter' : 'summer';
+  assembled.setSeason(season);
   const scene = new Scene();
   scene.background = new Color(BACKGROUND);
   scene.add(assembled.root);
@@ -126,11 +128,28 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
 
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h);
-  const camera = new PerspectiveCamera(VIEW.fov, w / h, 0.5, radius * 10);
+  const camera = new PerspectiveCamera(VIEW.fov, w / h, view === 'edge' ? 0.05 : 0.5, radius * 10);
   const half = Math.min(rad(VIEW.fov) / 2, Math.atan(Math.tan(rad(VIEW.fov) / 2) * (w / h)));
   if (view === 'annex') {
     camera.position.set(27, 8.5, 26.5);
     camera.lookAt(28, 4.1, 19.5);
+  } else if (view === 'edge') {
+    // 1.4 m out from the longest edge of the first deck that has lawn beside it, 0.7 m up, looking along it
+    const deck = house.site?.decks?.[0], ring = deck ? (Array.isArray(deck[0]) ? (deck as [number, number][]) : ([[deck[0], deck[1]], [deck[2], deck[1]], [deck[2], deck[3]], [deck[0], deck[3]]] as [number, number][])) : [[0, 0], [4, 0], [4, 4], [0, 4]] as [number, number][];
+    const inside = (x: number, z: number): boolean => ring.reduce((at, [xi, zi], i) => {
+      const [xj, zj] = ring[(i + ring.length - 1) % ring.length]!;
+      return zi > z !== zj > z && x < xi + ((z - zi) * (xj - xi)) / (zj - zi) ? !at : at;
+    }, false);
+    // either normal of an edge may face the lawn, whichever way the ring is wound
+    const edges = ring.flatMap((a, i) => {
+      const b = ring[(i + 1) % ring.length]!, len = Math.hypot(b[0] - a[0], b[1] - a[1]), along = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      return [1, -1].map((k) => ({ len, along, out: [along[1]! * k, -along[0]! * k], mid })).filter((e) => !inside(mid[0]! + e.out[0]! * 0.3, mid[1]! + e.out[1]! * 0.3) && inside(mid[0]! - e.out[0]! * 0.3, mid[1]! - e.out[1]! * 0.3));
+    }).sort((x, y) => y.len - x.len);
+    if (!edges.length) throw new Error('view=edge: the first deck has no edge with lawn beside it');
+    const { along, out, mid } = edges[0]!;
+    camera.position.set(mid[0]! + out[0]! * 1.4, 0.7, mid[1]! + out[1]! * 1.4);
+    camera.lookAt(mid[0]! + along[0]! * 2.4 + out[0]! * 0.1, 0, mid[1]! + along[1]! * 2.4 + out[1]! * 0.1);
   } else {
     camera.position.copy(mid).addScaledVector(dir(VIEW.elevation, VIEW.azimuth), (radius / Math.sin(half)) * 1.05);
     camera.lookAt(mid);
@@ -141,7 +160,7 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
   renderer.render(scene, camera);
   await new Promise((r) => requestAnimationFrame(r));
   const { render, memory } = renderer.info;
-  window.__stats = { theme: themeStats(compiled, theme), info: { render: { ...render }, memory: { ...memory } } };
+  window.__stats = { theme: themeStats(compiled, theme, season), info: { render: { ...render }, memory: { ...memory } } };
 }
 
 async function main(): Promise<void> {

@@ -39,6 +39,17 @@ describe('batchParts', () => {
     expect([...c.groups].sort()).toEqual(['static', 'trees']);
   });
 
+  test('the season splits a batch under its own key, and a key without one is as it was', () => {
+    const c = batchParts([part(), part({}, 2), part({ season: 'summer' }), part({ season: 'winter' }), part({ season: 'winter' }, 2)], 1, BY_ROLE, PLAIN_FINISH);
+    expect(c.batches).toHaveLength(3);
+    const key = (season?: string): string => c.batches.find((b) => b.season === season)!.key;
+    expect(key(undefined)).toBe('static|-1|cladding|11');
+    expect(key('summer')).toBe('static|-1|cladding|11|summer');
+    expect(key('winter')).toBe('static|-1|cladding|11|winter');
+    expect(c.batches.find((b) => b.season === 'winter')!.parts).toBe(2);
+    expect(c.batches.find((b) => b.season === undefined)).not.toHaveProperty('season');
+  });
+
   test('parts with different attribute sets still merge', () => {
     const plain = part({}, 0);
     const indexed = part({ geometry: new BoxGeometry(1, 1, 1) }, 0);

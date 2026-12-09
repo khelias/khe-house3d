@@ -11,7 +11,7 @@ export type LayerId = (typeof LAYER_IDS)[number];
 /**
  * Surface roles: what a theme colours alike. They are v1's surface names (kit.js REAL), so a lit
  * theme can take a model's `look.surfaces` by name; `splash` is the kitchen wall's tile role,
- * drawn in linen's colour, and `shade` the floor's soft gradient along the walls (a theme draws it translucent). `glow` is an emissive night light (a bulb, an LED line, the tub's water, a pool of light on the ground: its uv at (0.5, 0.5) is full, a plane's own 0 to 1 fades to its edge, its `color` attribute dims it); decor, drawn by lit themes and brought up by the night. Winter's, the car's and the door glow's surfaces are not here.
+ * drawn in linen's colour, and `shade` the floor's soft gradient along the walls (a theme draws it translucent). `crownUnder` and `hedgeUnder` are the dark bodies under a foliage tier's cards, `leafCard`, `hedgeCard`, `bareCard`, `birchCard` the cards on crowns, hedges and bare crowns, `tuft` a grass tuft, `needleCard` and `frondCard` the cut cards of a thuja's needles and a fern's fronds (a theme draws the last two on its prop parts). `glow` is an emissive night light (a bulb, an LED line, the tub's water, a pool of light on the ground: its uv at (0.5, 0.5) is full, a plane's own 0 to 1 fades to its edge, its `color` attribute dims it); decor, drawn by lit themes and brought up by the night. Winter's, the car's and the door glow's surfaces are not here.
  */
 export const ROLES = [
   'cladding', 'roof', 'frame', 'base', 'trim', 'chimney', 'unit', 'glass', 'interior', 'door', 'floor', 'tile', 'deck', 'paving',
@@ -24,12 +24,16 @@ export const ROLES = [
   'brushGround', 'brushA', 'brushB', 'brushC', 'brushD',
   'snow', 'water', 'tubWood', 'tubLiner', 'splash', 'rattan', 'car', 'shade',
   'glow',
+  'crownUnder', 'hedgeUnder', 'leafCard', 'hedgeCard', 'bareCard', 'birchCard', 'tuft', 'needleCard', 'frondCard',
 ] as const;
 export type MaterialRole = (typeof ROLES)[number];
 
 /** The groups a viewer switches as a whole; `static` is everything that is always on. */
 export const GROUP_IDS = ['static', 'surroundings', 'trees', 'future'] as const;
 export type GroupId = (typeof GROUP_IDS)[number];
+
+/** The season a part is drawn in; a part without one is drawn all year. */
+export type Season = 'summer' | 'winter';
 
 /** What a part's vertices stand for, kept through merging for later raycasts and per-room tints. */
 export type RefKind = 'wall' | 'room';
@@ -44,6 +48,8 @@ export interface Part {
   group: GroupId;
   cast: boolean;
   receive: boolean;
+  /** Drawn in this season only (a crown's cards in summer, a bare crown's twig cards in winter); absent: all year. */
+  season?: Season;
   /** `'solid'`: a theme that draws edges outlines it (EdgesGeometry at 15 degrees). */
   edges: 'solid' | 'none';
   /** A theme may leave it out: v1 draws it in a lit style only. */
@@ -95,6 +101,8 @@ export interface Batch {
   roles: MaterialRole[];
   cast: boolean;
   receive: boolean;
+  /** The season every part of the batch is drawn in; absent: all year. */
+  season?: Season;
   /** Non-indexed; position, normal, uv, room (-1 for none) and `role` (the role's index in ROLES) always, `color` when a part has it. */
   geometry: BufferGeometry;
   ranges: Range[];
@@ -125,6 +133,9 @@ export interface Slot {
   fit: readonly [number, number, number] | null;
 }
 
+/** How much foliage a theme asks for. */
+export type FoliageTier = 'low' | 'high';
+
 /** What a theme asks of the compiler: how it classes roles, and what it draws. */
 export interface CompileOptions {
   /** The class of a role under the model's finish. */
@@ -135,8 +146,11 @@ export interface CompileOptions {
   edges: boolean;
   /** Kinds the theme draws itself: their shapes are dropped and their slots emitted. */
   replace?: readonly string[];
+  /** The foliage tier the theme draws: leaf and twig cards, bare crowns' branches and edge tufts (`low` at half the cards); absent: none. */
+  foliage?: FoliageTier;
 }
 
+/** Counts of the scene as one season draws it: summer's (the default), the batches only winter draws left out; `sceneStats(batches, edges, ms, 'winter')` counts winter's. */
 export interface CompileStats {
   fillBatches: number;
   edgeBatches: number;
@@ -192,8 +206,11 @@ export interface CompiledScene {
   stats: CompileStats;
 }
 
-export const batchKey = (p: Pick<Part, 'group' | 'band' | 'cast' | 'receive'>, cls: MaterialClass): string =>
-  `${p.group}|${p.band}|${cls}|${p.cast ? 1 : 0}${p.receive ? 1 : 0}`;
+/** Whether a batch is drawn in the season: one without a season is drawn in both. */
+export const inSeason = (b: Pick<Batch, 'season'>, season: Season): boolean => b.season === undefined || b.season === season;
+
+export const batchKey = (p: Pick<Part, 'group' | 'band' | 'cast' | 'receive' | 'season'>, cls: MaterialClass): string =>
+  `${p.group}|${p.band}|${cls}|${p.cast ? 1 : 0}${p.receive ? 1 : 0}${p.season ? `|${p.season}` : ''}`;
 
 /** The lift band of the ground group, which never lifts. */
 export const GROUND_BAND = -1;

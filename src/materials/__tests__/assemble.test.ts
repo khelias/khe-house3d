@@ -5,7 +5,7 @@ import { batchParts } from '../../compiler/batch.js';
 import { box } from '../../compiler/shapes.js';
 import { BY_ROLE, PLAIN_FINISH } from '../../compiler/__tests__/options.js';
 import type { MaterialRole, Part } from '../../compiler/types.js';
-import { RISE, assembleScene, themeStats } from '../assemble.js';
+import { RISE, assembleScene, themeStats, type ThemeStats } from '../assemble.js';
 import { SimpleTheme } from '../simple.js';
 import type { Fade, Theme } from '../theme.js';
 
@@ -173,6 +173,43 @@ describe('an opaque-at-rest theme', () => {
       expect(inBand(0).every((m) => m.transparent === want), `fade ${f}`).toBe(true);
     }
     expect(inBand(1).every((m) => !m.transparent)).toBe(true);
+    scene.dispose();
+  });
+});
+
+describe('seasons', () => {
+  const seasonal = (): Part[] => [
+    part('cladding'), part('hedge', { group: 'trees', layer: 'trees', season: 'summer' }, 2), part('hedge', { group: 'trees', layer: 'trees', season: 'winter' }, 4),
+    part('lawn', { group: 'trees', layer: 'trees' }, 6),
+  ];
+  const meshes = (root: Mesh | { traverse: (f: (o: unknown) => void) => void }): Mesh[] => {
+    const out: Mesh[] = [];
+    root.traverse((o) => { if (o instanceof Mesh) out.push(o as Mesh); });
+    return out;
+  };
+  test('summer is shown at first, setSeason swaps the batches, stats() follows themeStats of the season', () => {
+    const compiled = batchParts(seasonal(), 1, BY_ROLE, PLAIN_FINISH), theme = new OpaqueTheme(), scene = assembleScene(compiled, theme);
+    const visible = (): string[] => meshes(scene.root).filter((m) => { for (let p: unknown = m; p; p = (p as Mesh).parent) if (!(p as Mesh).visible) return false; return true; }).map((m) => String(m.userData.season ?? 'all')).sort();
+    expect(scene.season).toBe('summer');
+    expect(visible()).toEqual(['all', 'all', 'summer']);
+    // (this theme makes a material per mesh, so its material count is not themeStats's)
+    const counts = (s: ThemeStats): Omit<ThemeStats, 'materials'> => ({ drawCalls: s.drawCalls, fills: s.fills, edges: s.edges, shadowDraws: s.shadowDraws, triangles: s.triangles });
+    expect(counts(scene.stats())).toEqual(counts(themeStats(compiled, theme, 'summer')));
+    scene.setSeason('winter');
+    expect(scene.season).toBe('winter');
+    expect(visible()).toEqual(['all', 'all', 'winter']);
+    expect(counts(scene.stats())).toEqual(counts(themeStats(compiled, theme, 'winter')));
+    scene.dispose();
+  });
+  test('a group switch never shows the off season', () => {
+    const scene = assembleScene(batchParts(seasonal(), 1, BY_ROLE, PLAIN_FINISH), new OpaqueTheme());
+    scene.setGroup('trees', false);
+    scene.setGroup('trees', true);
+    expect(scene.stats().fills).toBe(3);
+    scene.setSeason('winter');
+    scene.setGroup('trees', false);
+    scene.setGroup('trees', true);
+    expect(scene.stats().fills).toBe(3);
     scene.dispose();
   });
 });

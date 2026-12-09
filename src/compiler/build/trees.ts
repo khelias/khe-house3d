@@ -1,11 +1,14 @@
 // The trees layer (house3d/scene/layers/trees.js): each tree's crown as a clump of soft lobes,
-// its trunk and, for an apple or a maple, its forked branches. Leaf and twig cards, bare crowns
-// and the winter caps are not drawn here.
+// its trunk and, for an apple or a maple, its forked branches. With a foliage tier (a theme that
+// draws cards, v1's Foto) the crown is a dark body at CROWN_SHRINK under leaf cards in summer, and
+// forked branches (every season, in place of the struts) carry twig cards in winter. The winter
+// caps are not drawn here.
 import { CylinderGeometry, IcosahedronGeometry, Vector3, type BufferGeometry } from 'three';
 import { merge, seeded, shade, strut } from '../shapes.js';
 import type { Part } from '../types.js';
 import { sink, type BuildContext } from './context.js';
 import { bakeChain, matrixOf } from './garden-geo.js';
+import { bareCrown, CROWN_SHRINK, crownCards, type CrownSpec, type Lobe } from './foliage.js';
 
 const TRUNK: Record<string, number> = { apple: 0.3, birch: 0.4, maple: 0.3 };
 type Ring = readonly [count: number, height: number, out: number, radius: number];
@@ -18,7 +21,6 @@ const KINDS: Record<string, Habit> = {
 };
 const LOBE_DETAIL = 2, SHADE_LOW = 0.72, SHADE_INNER = 0.9, TRUNK_SIDES = 8, BODY_LIGHT = 0.6;
 
-type Lobe = readonly [centre: Vector3, radius: number];
 
 /** A kind's lobes in the crown's unit sphere, drawn from rand (the tree's seeded sequence). */
 function lobesOf({ rings, jitter }: Habit, rand: () => number): Lobe[] {
@@ -60,20 +62,25 @@ function clump(lobes: readonly Lobe[], rand: () => number): BufferGeometry {
 }
 
 export function buildTrees(ctx: BuildContext): Part[] {
-  const trees = ctx.model.site?.trees ?? [];
+  const trees = ctx.model.site?.trees ?? [], tier = ctx.foliage;
   const { parts, add } = sink('trees');
   if (!trees.length) return parts;
   const drawn = trees.map(({ id, kind }) => {
     const rand = seeded(id);
     return { rand, lobes: lobesOf(KINDS[kind] ?? MAPLE, rand) };
   });
-  trees.forEach(({ kind, pos: [x, z], height, crown }, i) => {
+  trees.forEach(({ id, kind, pos: [x, z], height, crown }, i) => {
     const top = height * (TRUNK[kind] ?? 0.3), w = Math.min(Math.max(height * 0.025, 0.1), 0.35);
     const habit = KINDS[kind] ?? MAPLE, { rand, lobes } = drawn[i]!, centreY = (top + height) / 2, ry = (height - top) / 2;
+    const spec: CrownSpec = { kind, lobes, centre: [x, centreY, z], radii: [crown / 2, ry] };
+    // the crown's body, under its cards a shrunk dark core that only summer shows
+    const shrink = tier ? CROWN_SHRINK : 1;
     add({
-      role: 'crown', geometry: bakeChain(clump(lobes, rand), matrixOf([x, centreY, z], [0, 0, 0], [crown / 2, ry, crown / 2])),
-      group: 'trees', cast: true, tag: 'crown',
+      role: tier ? 'crownUnder' : 'crown',
+      geometry: bakeChain(clump(lobes, rand), matrixOf([x, centreY, z], [0, 0, 0], [(crown / 2) * shrink, ry * shrink, (crown / 2) * shrink])),
+      group: 'trees', cast: true, tag: 'crown', ...(tier && { season: 'summer' as const }),
     });
+    if (tier) add({ role: 'leafCard', geometry: crownCards(tier, spec, crown, seeded(`cards ${id}`)), group: 'trees', cast: true, season: 'summer', tag: 'cards' });
     // the trunk runs a third of the way up into the crown, a birch's to its middle
     const birch = kind === 'birch', end = birch ? centreY : top + ry / 3;
     add({
@@ -81,6 +88,14 @@ export function buildTrees(ctx: BuildContext): Part[] {
       group: 'trees', cast: true, edges: 'solid', tag: 'trunk',
     });
     const turn = rand() * 2 * Math.PI;
+    if (tier) {
+      // forked branches in place of the struts, every season; in winter twig cards on them
+      const bare = bareCrown(tier, { ...spec, top, end, width: w }, seeded(`bare ${id}`));
+      if (bare.branches) add({ role: 'trunk', geometry: bare.branches, group: 'trees', cast: true, tag: 'branch' });
+      if (bare.leader) add({ role: 'bark', geometry: bare.leader, group: 'trees', cast: true, tag: 'branch' });
+      add({ role: birch ? 'birchCard' : 'bareCard', geometry: bare.twigs, group: 'trees', cast: true, season: 'winter', tag: 'twigs' });
+      return;
+    }
     for (let b = 0; b < habit.branches; b++) {
       const a = turn + (b * 2 * Math.PI) / habit.branches, r = (crown / 2) * 0.45;
       add({

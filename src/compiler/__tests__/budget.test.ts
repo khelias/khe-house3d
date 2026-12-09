@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { loadModel } from '../../core/index.js';
-import { compileScene } from '../index.js';
+import { compileScene, sceneStats } from '../index.js';
+import type { CompileOptions } from '../types.js';
 import { FIXTURES, modelOf } from './parity-helpers.js';
 import { WIREFRAME } from './options.js';
 
@@ -30,6 +31,38 @@ describe('compiled scene budgets (ADR-002 point 8, fixture-demo)', () => {
   });
   test('prints the counts', () => {
     console.info('fixture-demo', JSON.stringify(demo.stats));
+  });
+});
+
+// What a Foto-high theme asks for: the foliage tier (cards, branches, edge tufts) on top of the lit classes. The class per role
+// is the role itself here (the theme-free count of fills); a theme's own classes only merge more.
+const FOLIAGE: CompileOptions = { classOf: (role) => role, decor: true, edges: false, foliage: 'high' };
+describe('compiled scene budgets with a foliage tier (ADR-002 point 8, fixture-demo)', () => {
+  const foto = compileScene(modelOf('fixture-demo.md'), FOLIAGE);
+  const seasons = (['summer', 'winter'] as const).map((s) => [s, sceneStats(foto.batches, foto.edges, 0, s)] as const);
+  test.each(seasons)('%s: draw calls <= 100, shadow draws <= 60, triangles <= 150000', (_s, st) => {
+    expect(st.fillBatches + st.edgeBatches).toBeLessThanOrEqual(100);
+    expect(st.shadowBatches).toBeLessThanOrEqual(60);
+    expect(st.triangles).toBeLessThanOrEqual(150_000);
+  });
+  test('the grass (the tufts) is at most 15000 triangles', () => {
+    const grass = foto.batches.filter((b) => b.roles.includes('tuft')).reduce((n, b) => n + b.geometry.attributes.position!.count / 3, 0);
+    expect(grass).toBeGreaterThan(0);
+    expect(grass).toBeLessThanOrEqual(15_000);
+  });
+  // The Foto-high build with its cards, branches and tufts took 61 ms of CPU on the reference laptop (2026-12-09), so 92 ms
+  // (1.5 times) there; a runner's cores take several times as long, so CI holds three times that.
+  const FOTO_BUILD_CPU_MS = process.env.CI ? 280 : 92;
+  test(`build <= ${FOTO_BUILD_CPU_MS} ms of CPU (best of 5 warm samples)`, () => {
+    const model = modelOf('fixture-demo.md');
+    compileScene(model, FOLIAGE);
+    const cpu = (): number => {
+      const before = process.cpuUsage();
+      for (let i = 0; i < 4; i++) compileScene(model, FOLIAGE);
+      const used = process.cpuUsage(before);
+      return (used.user + used.system) / 4000;
+    };
+    expect(Math.min(...Array.from({ length: 5 }, cpu))).toBeLessThanOrEqual(FOTO_BUILD_CPU_MS);
   });
 });
 
@@ -64,5 +97,10 @@ describe.skipIf(!existsSync(REAL))('the real house, when at hand', () => {
     expect(c.bands).toBeGreaterThanOrEqual(1);
     expect(c.stats.triangles).toBeLessThanOrEqual(150_000);
     console.info('real house', JSON.stringify(c.stats));
+  });
+  test('with a foliage tier it stays within the triangle and grass budgets in both seasons', () => {
+    const c = compileScene(loadModel(readFileSync(REAL, 'utf-8')), FOLIAGE);
+    for (const season of ['summer', 'winter'] as const) expect(sceneStats(c.batches, c.edges, 0, season).triangles).toBeLessThanOrEqual(150_000);
+    expect(c.batches.filter((b) => b.roles.includes('tuft')).reduce((n, b) => n + b.geometry.attributes.position!.count / 3, 0)).toBeLessThanOrEqual(15_000);
   });
 });

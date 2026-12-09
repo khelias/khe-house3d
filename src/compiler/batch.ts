@@ -94,7 +94,7 @@ export function batchParts(
     const roles = [...new Set<MaterialRole>(list.map((p) => p.role))];
     batches.push({
       key, group: first.group, band: first.band, class: cls, roles,
-      cast: first.cast, receive: first.receive,
+      cast: first.cast, receive: first.receive, ...(first.season && { season: first.season }),
       geometry: merged(geos, key), ranges, parts: list.length,
     });
   }

@@ -32,7 +32,9 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   check` when `node_modules/` exists or `V2_CHECK=1`, else notes that it skipped.
 - `node scripts/house3d-v1-stats.mjs [--json]` counts what v1 draws per fixture,
   style and layer through the engine tests' harness (triangles, world area,
-  bounding box, objects, materials, parts v2 defers left out);
+  bounding box, objects, materials, parts v2 defers left out) and, in a
+  `foliage` block per fixture and tier, what v1's Foto draws as leaf, hedge and
+  twig cards and bare-crown branches (`foliage.test.ts` reads it);
   `src/compiler/__tests__/v1-stats.json` is its `--json` output, which the
   compiler's parity tests read: regenerate it when v1's geometry or the
   deferred lists change.
@@ -45,7 +47,9 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   (frame times around a band's opaque-to-fading flip on a real GPU) and
   `dev/runtime.html`, the runtime viewer (theme, storey, sun and night, the
   layers with Tulevik, markers, the governor's level and frame time; query
-  `?theme=real&fixture=fixture-demo&sun=-8&level=0`).
+  `?theme=real&fixture=fixture-demo&sun=-8&level=0`, and `&season=summer|winter`
+  for Foto's foliage, by the date when unset; the picture page takes `&season=`
+  too, summer by default, and `&view=edge` for a close look at a deck's edge).
 - `npm run test:pictures` builds the dev bundle and runs the Playwright picture
   tests: Simple, Päris and Foto on the made-up houses through WebGL2 on
   SwiftShader, one baseline set in `tests/pictures/__snapshots__` for laptop and
@@ -58,7 +62,8 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   -c tests/measure/playwright.measure.config.ts` runs the laptop-only headed
   real-GPU measurement suite (`tests/measure/`, not in CI or `check.sh`): 8 real
   lights default vs `ClusteredLighting` on WebGPU/WebGL2, Tulevik warm-up first
-  frame and the governor under 4x/6x CPU throttling.
+  frame, the governor under 4x/6x CPU throttling and Foto's foliage (GPU time
+  with the cards shown and hidden and with their shadows on and off, both seasons).
 - `node scripts/house3d-v1-uvs.mjs --json > src/compiler/__tests__/v1-uvs.json`
   rewrites the UV densities per patterned role that the compiler's UV test reads.
 - `node scripts/house3d-haze.mjs SCRATCH` (laptop, network) downloads Foto's
@@ -77,8 +82,11 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   addons its `ADDONS` lists (GLTFLoader among them).
 - `house3d/assets/` holds Foto's textures, encoded from the sources in its
   `sources.json` with `basisu` (Homebrew `basis_universal`): colour maps and
-  the leaf and twig cards ETC1S (the bare twig card is drawn for the repo, CC0),
-  normal maps UASTC with `-linear -normal_map` (the paving's and the house's at 512), all
+  the leaf and twig cards ETC1S (the bare twig card is drawn for the repo, CC0, and so is
+  `tuft.ktx2`, the grass tuft card, by the seeded `scripts/house3d-tuft.mjs`, which writes the
+  same bytes twice), normal maps UASTC with `-linear -normal_map` (the lawn's, road's, paving's
+  and the house's at 512 px; `src/materials/__tests__/assets.test.ts` holds that, every file's
+  `sources.json` bytes and the card layers' one size), all
   with `-mipmap`, the skies `-hdr -y_flip -ktx2_no_zstandard`: a device with HDR ASTC
   reads them on the main thread, where a zstd file needs zstddec's wasm from a `data:`
   URL that khe.ee's `connect-src` refuses. A new sky's `sunU` and horizon
@@ -175,8 +183,11 @@ src/compiler/      v2's scene compiler: a model becomes parts (a semantic role,
                    a `room` attribute on every batch (-1 for none) and a `drive`
                    attribute plus `drivers`/`doors` tables for glows, as a
                    theme's options ask (its class of each role, decor, edges,
-                   replaced props as slots), and edge batches; imports three's
-                   core classes only; __tests__/ holds the parity suite against
+                   replaced props as slots, and a foliage tier: leaf and twig
+                   cards, bare crowns' branches, hedge cards and edge tufts, in
+                   build/foliage.ts and build/tufts.ts), a season in the batch
+                   key for the parts one season draws, and edge batches; imports
+                   three's core classes only; __tests__/ holds the parity suite against
                    v1-stats.json, the budgets and a scan that keeps style out of
                    the builders
 src/materials/     the themes on three's node materials (`three/webgpu`,
@@ -186,7 +197,8 @@ src/materials/     the themes on three's node materials (`three/webgpu`,
                    which turns a compiled scene into a Group with a shared fade
                    per band; tsl/ the procedural patterns as node functions
                    (no textures), photo/ Foto's KTX2 materials, baked haze and
-                   glTF props
+                   glTF props, and the card array (cards.ts: the card files joined
+                   into one texture, one `card` class for every card and tuft)
 src/runtime/       v2's runtime shell on top of the themes: `createViewer` (renderer,
                    orbit camera and home view, render on demand), the shared
                    light rig (fog, sky gradient, sun/moon), storey fades, layer

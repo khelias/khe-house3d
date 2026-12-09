@@ -2,13 +2,15 @@
 // the card layers one size and level count (so they join into one array texture), the tuft card drawn
 // deterministically by scripts/house3d-tuft.mjs.
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
+import { CARD_FILES } from '../photo/cards.js';
 
 const ASSETS = new URL('../../../house3d/assets/', import.meta.url);
-const SCRIPT = new URL('../../../scripts/house3d-tuft.mjs', import.meta.url).pathname;
+const SCRIPT = fileURLToPath(new URL('../../../scripts/house3d-tuft.mjs', import.meta.url));
 const files = readdirSync(ASSETS).filter((f) => f.endsWith('.ktx2'));
 const sources = (JSON.parse(readFileSync(new URL('sources.json', ASSETS), 'utf-8')) as { files: Record<string, { bytes: number }> }).files;
 
@@ -18,9 +20,6 @@ function header(file: string): { width: number; height: number; levels: number }
   expect(b.toString('latin1', 1, 7), file).toBe('KTX 20');
   return { width: b.readUInt32LE(20), height: b.readUInt32LE(24), levels: b.readUInt32LE(40) };
 }
-
-/** The maps one card array joins, one layer each. */
-const CARD_FILES = ['twig.ktx2', 'hedge-twig.ktx2', 'bare-twig.ktx2', 'thuja-needles.ktx2', 'fern-fronds.ktx2', 'tuft.ktx2'];
 
 test('every normal map is at most 512 px', () => {
   const normals = files.filter((f) => f.endsWith('-normal.ktx2'));
@@ -44,7 +43,7 @@ test('house3d-tuft.mjs draws the same bytes twice', () => {
   const dir = mkdtempSync(join(tmpdir(), 'tuft-test-'));
   try {
     const run = (name: string): Buffer => {
-      execFileSync('node', [SCRIPT, '--png', join(dir, name)]);
+      execFileSync(process.execPath, [SCRIPT, '--png', join(dir, name)]);
       return readFileSync(join(dir, name));
     };
     const a = run('a.png');

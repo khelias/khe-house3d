@@ -8,7 +8,7 @@ import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { WebGPURenderer } from 'three/webgpu';
-import { compileScene, GROUND_BAND, GROUP_IDS, type CompiledScene, type GroupId } from '../compiler/index.js';
+import { compileScene, GROUND_BAND, GROUP_IDS, type CompiledScene, type GroupId, type Season } from '../compiler/index.js';
 import { homeBox, loadModel, modelFrame, storeysOf, type HouseModel } from '../core/index.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type Theme } from '../materials/index.js';
 import { frameStep, homeCamera, isTap, syncCamera } from './frame.js';
@@ -20,8 +20,10 @@ import { OVERLAY_STYLE, createOverlay, type Overlay, type OverlayChip, type Over
 import { pickRoom, tapAction, type Tap } from './picking.js';
 import { SKY_ALT, createRig } from './rig.js';
 import { RoomTints } from './rooms.js';
+import { seasonOf, type SeasonChoice } from './season.js';
 
 export type ThemeName = 'simple' | 'real' | 'photo';
+
 
 export interface ViewerOptions {
   theme?: ThemeName;
@@ -37,6 +39,8 @@ export interface ViewerOptions {
   reduceMotion?: boolean;
   /** Draws through WebGL2 even where WebGPU exists (the picture tests). */
   forceWebGL?: boolean;
+  /** The season a foliage theme draws (Foto: leaf cards in summer, bare crowns with twigs in winter); 'auto', the default, follows the date. */
+  season?: SeasonChoice;
   /** Layers that start switched off (Tulevik is `future`). */
   off?: readonly GroupId[];
   /** False skips the warm-up compile of the future group and the fades (to measure what it saves). Default true. */
@@ -77,6 +81,10 @@ export interface Viewer {
   setMode(mode: 'open' | 'roof', instant?: boolean): void;
   /** The sun's altitude in degrees; below the horizon the night lights come on. */
   setSun(altitude: number): void;
+  /** Shows a season's foliage ('auto' follows the date); a theme without seasonal parts draws the same. */
+  setSeason(season: SeasonChoice): void;
+  /** The season shown now. */
+  season(): Season;
   setMarkers(list: readonly OverlayMarker[]): void;
   setRoomChips(list: readonly OverlayChip[] | null): void;
   /** Selects a room floor or marker by id, or clears the selection with null (v1 setSelection). */
@@ -127,6 +135,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const theme = await themeOf(themeName, options, renderer);
   const compiled = compileScene(model, theme.compile);
   const assembled = assembleScene(compiled, theme);
+  assembled.setSeason(seasonOf(options.season ?? 'auto'));
   const scene = new Scene();
   scene.add(assembled.root);
   const lit = theme instanceof LitTheme || theme instanceof PhotoTheme;
@@ -339,6 +348,13 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   if (options.warmUp !== false) {
     if (compiled.groups.includes('future')) assembled.setGroup('future', true);
     lights.setGroup('future', true);
+    // both seasons' batches, so a season switch builds no pipeline (the materials are shared, the shadow passes are not)
+    if (compiled.batches.some((b) => b.season)) {
+      const shown = assembled.season;
+      assembled.setSeason(shown === 'summer' ? 'winter' : 'summer');
+      await renderer.compileAsync(scene, camera);
+      assembled.setSeason(shown);
+    }
     await renderer.compileAsync(scene, camera);
     if (lit) await assembled.warmFades(() => renderer.compileAsync(scene, camera));
   }
@@ -371,6 +387,11 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       invalidate();
     },
     setSun(alt) { applySun(alt); invalidate(); },
+    setSeason(choice) {
+      assembled.setSeason(seasonOf(choice));
+      invalidate();
+    },
+    season: () => assembled.season,
     setMarkers(list) {
       glowDrivers.setMarkers(list);
       overlay.setMarkers(list);

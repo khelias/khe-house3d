@@ -129,7 +129,8 @@ export class LitTheme implements Theme {
       m.emissiveNode = vec3(ROOM_GLOW.r, ROOM_GLOW.g, ROOM_GLOW.b).mul(st.w.mul(mask).mul(FLOOR_GLOW));
       return;
     }
-    m.colorNode = vec4(base.mul(factor), 1);
+    // a cut material (the cards) keeps the alpha its colour node gives
+    m.colorNode = vec4(base.mul(factor), m.colorNode && m.alphaTest > 0 ? (m.colorNode as Node<'vec4'>).a : float(1));
     if (litBase === 'glass') {
       const r = attribute('room', 'float');
       const mask = select(r.greaterThanEqual(-0.5), float(1), float(0));

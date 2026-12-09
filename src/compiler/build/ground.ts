@@ -1,11 +1,12 @@
 // The ground layer (house3d/scene/layers/ground.js): the lawn over the lot and the plane round it
-// ('outside'), both leaving the pit of the storeys below the ground open. No grass tufts, no night
-// or snow tint: those are a theme's.
+// ('outside'), both leaving the pit of the storeys below the ground open, and with the high foliage
+// tier the grass tufts along the edges of what stands on the lawn. No night or snow tint: those are a theme's.
 import { PlaneGeometry } from 'three';
 import { flatShape } from '../shapes.js';
 import { sink, type LayerBuilder } from './context.js';
+import { tuftGeometry, tuftPlaces } from './tufts.js';
 
-export const buildGround: LayerBuilder = ({ model, frame, pit }) => {
+export const buildGround: LayerBuilder = ({ model, frame, pit, foliage }) => {
   const { ext, lotCx, lotCz, lotBox } = frame;
   const { parts, add } = sink('ground');
   const lot = model.site?.lot;
@@ -29,5 +30,7 @@ export const buildGround: LayerBuilder = ({ model, frame, pit }) => {
     outside = plane.translate(lotCx, -0.1, lotCz);
   }
   add({ role: 'outside', geometry: outside, receive: true, tag: 'outside' });
+  // the low tier draws none (v1: no tufts); a tuft receives the house's shadow and casts none
+  if (foliage === 'high') add({ role: 'tuft', geometry: tuftGeometry(tuftPlaces(model, pit)), receive: true, tag: 'tuft' });
   return parts;
 };

@@ -9,10 +9,10 @@ export const FIXTURES = ['fixture-model.md', 'fixture-twostorey.md', 'fixture-st
 export const STYLES = ['simple', 'real'];
 
 // parts the compiler does not draw (or draws in the `glow` role, which expectLayerParity excludes
-// from body parity): grass tufts, leaf and hedge cards, glTF replacements ('model'), halos (quads in
+// from body parity): grass tufts, leaf, hedge and twig cards, glTF replacements ('model'), halos (quads in
 // v2, sprites in v1), lenses/washes/pools/caps/bulbs/doorglow (v2's `glow` role), pendant weave lines,
 // and winter snow/flakes/christmas trees. `doorglow` is all-glow (and starts hidden in v1).
-export const DEFERRED_PARTS = new Set(['tufts', 'model', 'halo', 'doorglow', 'bulbs', 'flakes', 'winter', 'christmas-tree', 'pool', 'cap', 'lens', 'wash', 'glow', 'weave', 'pv-snow']);
+export const DEFERRED_PARTS = new Set(['tufts', 'cards', 'twigs', 'model', 'halo', 'doorglow', 'bulbs', 'flakes', 'winter', 'christmas-tree', 'pool', 'cap', 'lens', 'wash', 'glow', 'weave', 'pv-snow']);
 export const DEFERRED_LAYERS = new Set(['winter', 'car', 'fans', 'doorglow']);
 
 const r = (v, d = 4) => Number(v.toFixed(d));
@@ -84,6 +84,40 @@ export function layerStats(L, id) {
   };
 }
 
+// What v1's Foto (style 'photo') draws as foliage, per tier: the instanced leaf cards on the crowns, the hedges' cards
+// and the winter twig cards (counts, triangles, area, box), and the bare crowns' branch meshes, which every season
+// draws. Hidden meshes count (v1 shows them by season); the compiler's foliage parity reads these.
+export const TIERS = ['high', 'low'];
+
+function partStats(roots, part) {
+  const out = { count: 0, triangles: 0, area: 0 }, box = new THREE.Box3();
+  roots.forEach(root => root.updateMatrixWorld(true));
+  roots.forEach(root => root.traverse(o => {
+    if (!o.isMesh || o.userData.part !== part) return;
+    const s = meshStats(o);
+    out.count += o.isInstancedMesh ? o.count : 1;
+    out.triangles += s.triangles;
+    out.area += s.area;
+    box.union(s.box);
+  }));
+  return { ...out, area: r(out.area, 6), bbox: box.isEmpty() ? null : [box.min, box.max].map(p => [r(p.x, 6), r(p.y, 6), r(p.z, 6)]) };
+}
+
+export function foliage(opts, m) {
+  const out = {};
+  for (const quality of TIERS) {
+    const { byId } = buildAll({ ...opts, style: 'photo', quality }, m);
+    const trees = byId.trees ? rootsOf(byId.trees) : [], site = byId.site ? rootsOf(byId.site) : [];
+    out[quality] = {
+      crownCards: partStats(trees, 'cards'),
+      hedgeCards: partStats(site, 'cards'),
+      twigCards: partStats(trees, 'twigs'),
+      branches: partStats(trees, 'branch')
+    };
+  }
+  return out;
+}
+
 export function collect() {
   const out = {};
   for (const fx of FIXTURES) {
@@ -107,6 +141,7 @@ export function collect() {
       }
       out[fx][style] = { total, layers };
     }
+    out[fx].foliage = foliage(opts, m);
   }
   return out;
 }

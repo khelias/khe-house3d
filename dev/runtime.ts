@@ -1,9 +1,9 @@
 // The runtime viewer on a page: theme, storey, sun and night, the layers (Tulevik is `future`), markers,
 // the governor's level and frame time. Laptop-only; `npm run dev:build` bundles it.
 // For the picture tests: &markers=1 (the sample markers on) &governor=0 (a fixed pixel ratio) &panel=0 (no panel); window.__ready is set at the first idle.
-// ?fixture=fixture-demo &theme=simple|real|photo &sun=<degrees> &level=<k|roof> &forcewebgl=1 &nowarm=1 (skip the warm-up compile) &off=future (Tulevik starts off)
+// ?fixture=fixture-demo &theme=simple|real|photo &season=auto|summer|winter (default auto: by the date) &sun=<degrees> &level=<k|roof> &forcewebgl=1 &nowarm=1 (skip the warm-up compile) &off=future (Tulevik starts off)
 import { TimestampQuery } from 'three/webgpu';
-import { createViewer, type Viewer } from '../src/runtime/index.js';
+import { createViewer, type SeasonChoice, type Viewer } from '../src/runtime/index.js';
 import demo from '../tests/house3d/fixture-demo.md?raw';
 import model from '../tests/house3d/fixture-model.md?raw';
 import storeys from '../tests/house3d/fixture-storeys.md?raw';
@@ -14,9 +14,12 @@ const el = <T extends HTMLElement>(id: string): T => document.getElementById(id)
 const query = new URLSearchParams(location.search);
 
 const fixtureSel = el<HTMLSelectElement>('fixture'), themeSel = el<HTMLSelectElement>('theme'), levelSel = el<HTMLSelectElement>('level');
-const sunIn = el<HTMLInputElement>('sun'), markers = el<HTMLInputElement>('markers');
+const sunIn = el<HTMLInputElement>('sun'), markers = el<HTMLInputElement>('markers'), seasonSel = el<HTMLSelectElement>('season');
 fixtureSel.append(...Object.keys(FIXTURES).map((n) => new Option(n, n)));
 themeSel.append(...[['simple', 'Simple'], ['real', 'Päris'], ['photo', 'Foto']].map(([v, l]) => new Option(l, v)));
+seasonSel.append(...['auto', 'summer', 'winter'].map((n) => new Option(n, n)));
+const wantSeason = query.get('season');
+seasonSel.value = wantSeason === 'summer' || wantSeason === 'winter' ? wantSeason : 'auto';
 fixtureSel.value = query.get('fixture') ?? 'fixture-demo';
 themeSel.value = query.get('theme') ?? 'real';
 sunIn.value = query.get('sun') ?? '40';
@@ -38,6 +41,7 @@ async function show(): Promise<void> {
     theme: themeSel.value as 'simple' | 'real' | 'photo',
     assets: 'house3d/assets/',
     sun: Number(sunIn.value),
+    season: seasonSel.value as SeasonChoice,
     forceWebGL: query.get('forcewebgl') === '1',
     warmUp: query.get('nowarm') !== '1',
     governor: query.get('governor') !== '0',
@@ -64,7 +68,7 @@ async function show(): Promise<void> {
   }));
   stats = window.setInterval(() => {
     const q = v.quality(), s = v.assembled.stats();
-    el('stats').textContent = `${s.drawCalls} draws, ${s.shadowDraws} shadow, ${s.triangles} tris, ${s.materials} materials, ${v.lights.lights.length} real lights\n` +
+    el('stats').textContent = `${v.season()}: ${s.drawCalls} draws, ${s.shadowDraws} shadow, ${s.triangles} tris, ${s.materials} materials, ${v.lights.lights.length} real lights\n` +
       `quality: ${q.level ? `level ${q.level.index}, pixel ratio ${q.level.pixelRatio}, shadow map ${q.level.shadowMap}, lights ${q.level.lights ? 'on' : 'off'}` : 'fixed'}; median frame ${q.frameMs.toFixed(1)} ms`;
   }, 500);
   setMarkers();
@@ -98,6 +102,7 @@ function setMarkers(): void {
 
 fixtureSel.addEventListener('change', () => void show());
 themeSel.addEventListener('change', () => void show());
+seasonSel.addEventListener('change', () => viewer?.setSeason(seasonSel.value as SeasonChoice));
 levelSel.addEventListener('change', () => viewer?.setLevel(levelSel.value === 'roof' ? null : Number(levelSel.value)));
 sunIn.addEventListener('input', () => {
   el('sunv').textContent = `${sunIn.value}°`;

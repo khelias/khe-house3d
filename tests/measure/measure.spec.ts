@@ -12,6 +12,8 @@ interface RuntimeHandle {
     setLayer(id: string, on: boolean): void;
     quality(): { level: Level | null; frameMs: number };
     invalidate(): void;
+    setSeason(season: 'summer' | 'winter' | 'auto'): void;
+    assembled: { root: { traverse(f: (o: { isMesh?: boolean; visible: boolean; castShadow: boolean; userData: Record<string, unknown> }) => void): void }; stats(): { triangles: number; drawCalls: number; shadowDraws: number } };
   } | null;
   measureFrames(count: number, warm?: number): Promise<{ medianRafMs: number | null; medianGpuMs: number | null }>;
   measureNextFrame(action?: () => void): Promise<{ frameMs: number; gpuMs: number | null }>;
@@ -36,6 +38,17 @@ interface TulevikSample {
   errors: string[];
 }
 
+interface FoliageSample {
+  season: string;
+  backend: string | null;
+  variant: string;
+  triangles: number | null;
+  shadowDraws: number | null;
+  medianRafMs: number | null;
+  medianGpuMs: number | null;
+  errors: string[];
+}
+
 interface GovernorSample {
   throttleRate: number;
   startLevel: number | null;
@@ -51,11 +64,13 @@ const results: {
   a_lights: LightsSample[];
   b_tulevik: TulevikSample[];
   c_governor: GovernorSample[];
+  e_foliage: FoliageSample[];
 } = {
   timestamp: new Date().toISOString(),
   a_lights: [],
   b_tulevik: [],
   c_governor: [],
+  e_foliage: [],
 };
 
 const round2 = (v: number | null): number | null => (v === null ? null : Math.round(v * 100) / 100);
@@ -142,6 +157,35 @@ test.describe.serial('real-window GPU measurements', () => {
       }
     }
     expect(results.b_tulevik).toHaveLength(2);
+  });
+
+  test('(e) Foto foliage: GPU time with the cards shown and hidden, and with their shadows on and off, in both seasons', async ({ context }) => {
+    for (const forcewebgl of [0, 1]) {
+      const page = await context.newPage();
+      try {
+        const errors = await openRuntime(page, `theme=photo&fixture=fixture-demo&sun=40&governor=0&panel=0&timestamps=1&instant=1&forcewebgl=${forcewebgl}`);
+        const data = await page.evaluate(async () => {
+          const rt = (window as MeasureWin).runtime!, v = rt.viewer!;
+          const cards = (f: (o: { visible: boolean; castShadow: boolean }) => void): void => v.assembled.root.traverse((o) => { if (o.isMesh && (o.userData.class === 'card' || o.userData.prop === 'card')) f(o); });
+          const out: { season: string; variant: string; triangles: number; shadowDraws: number; medianRafMs: number | null; medianGpuMs: number | null }[] = [];
+          for (const season of ['summer', 'winter'] as const) {
+            v.setSeason(season);
+            for (const variant of ['all', 'no-card-shadows', 'cards-hidden'] as const) {
+              cards((o) => { o.visible = variant !== 'cards-hidden'; o.castShadow = variant === 'all'; });
+              v.invalidate();
+              const m = await rt.measureFrames(60, 15), st = v.assembled.stats();
+              out.push({ season, variant, triangles: st.triangles, shadowDraws: st.shadowDraws, medianRafMs: m.medianRafMs, medianGpuMs: m.medianGpuMs });
+            }
+            cards((o) => { o.visible = true; o.castShadow = true; });
+          }
+          return { backend: v.backend, out };
+        });
+        for (const r of data.out) results.e_foliage.push({ ...r, backend: data.backend, medianRafMs: round2(r.medianRafMs), medianGpuMs: round2(r.medianGpuMs), errors });
+      } finally {
+        await page.close();
+      }
+    }
+    expect(results.e_foliage).toHaveLength(12);
   });
 
   test('(c) governor under CPU throttling 4x and 6x: level after 10 s and no double oscillation in 30 s', async ({ context }) => {

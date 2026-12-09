@@ -178,3 +178,69 @@ describe.skipIf(!existsSync(REAL))('the real house, when at hand', () => {
     within(s);
   });
 });
+
+describe('the card class', () => {
+  const textures = Object.fromEntries(photoFiles(true).map((f) => [f, new Texture()]));
+  const demo = modelOf('fixture-demo.md');
+  const withCards = (quality: 'high' | 'low' = 'high'): PhotoTheme => new PhotoTheme({ quality, textures, cards: new Texture() });
+  const cardMesh = (scene: ReturnType<typeof assembleScene>): Mesh[] => {
+    const out: Mesh[] = [];
+    scene.root.traverse((o) => { if (o instanceof Mesh && o.userData.class === 'card') out.push(o as Mesh); });
+    return out;
+  };
+  test('the theme asks for the foliage tier only with its card array, the light tier at low', () => {
+    expect(new PhotoTheme({ textures }).compile.foliage).toBeUndefined();
+    expect(withCards().compile.foliage).toBe('high');
+    expect(withCards('low').compile.foliage).toBe('low');
+    expect(new PhotoTheme({ foliage: true }).compile.foliage).toBe('high');
+  });
+  test('card, twig and tuft batches exist before any budget is read, in both seasons', () => {
+    const theme = withCards(), compiled = compile(demo, theme);
+    const roles = (season?: string): string[] => compiled.batches.filter((b) => b.season === season && b.class === 'card').flatMap((b) => b.roles);
+    expect(roles(undefined)).toEqual(expect.arrayContaining(['hedgeCard', 'tuft']));
+    expect(roles('summer')).toContain('leafCard');
+    expect(roles('winter')).toEqual(expect.arrayContaining(['bareCard', 'birchCard']));
+  });
+  test('stays within 40 materials in both seasons, the cards and the tufts and the needles in one material', () => {
+    const theme = withCards(), compiled = compile(demo, theme);
+    for (const season of ['summer', 'winter'] as const) within(themeStats(compiled, theme, season));
+    const scene = assembleScene(compiled, theme);
+    expect(new Set(cardMesh(scene).map((m) => m.material)).size).toBe(1);
+    for (const season of ['summer', 'winter'] as const) {
+      scene.setSeason(season);
+      expect(scene.stats().materials).toBeLessThanOrEqual(40);
+      expect(scene.stats()).toEqual(themeStats(compiled, theme, season));
+    }
+    scene.dispose();
+  });
+  test('the card material keeps its alpha, cuts at 0.5 with alpha to coverage on both faces; a tuft stays up', () => {
+    const theme = withCards(), scene = assembleScene(compile(demo, theme), theme), m = cardMesh(scene)[0]!.material as MeshStandardNodeMaterial;
+    expect(m).toBeInstanceOf(MeshStandardNodeMaterial);
+    expect([m.alphaTest, m.alphaToCoverage, m.side, m.vertexColors, m.roughness]).toEqual([0.5, true, 2, true, 0.85]);
+    expect(m.normalNode).not.toBeNull();
+    let reads = 0;
+    const walk = (n: unknown, seen = new Set<unknown>()): void => {
+      if (!n || typeof n !== 'object' || seen.has(n)) return;
+      seen.add(n);
+      if ((n as { _attributeName?: string })._attributeName === 'role') reads++;
+      for (const v of Object.values(n)) walk(v, seen);
+    };
+    walk(m.colorNode);
+    expect(reads).toBeGreaterThan(0);
+    // the colour node's alpha (its last component) is the cut alpha, cut by the role, not applyFinal's constant 1
+    reads = 0;
+    walk((m.colorNode as unknown as { nodes: unknown[] }).nodes.at(-1));
+    expect(reads, 'the alpha reads the role').toBeGreaterThan(0);
+    scene.dispose();
+  });
+  test('without the array a card is its tint, whole, and no card is asked for', () => {
+    const theme = new PhotoTheme({ textures, foliage: true }), scene = assembleScene(compile(demo, theme), theme), m = cardMesh(scene)[0]!.material as MeshStandardNodeMaterial;
+    expect(m.alphaTest).toBe(0);
+    scene.dispose();
+  });
+  test('a thuja\'s needles take the hedge colour with the map\'s mean divided out', () => {
+    const theme = new PhotoTheme(), finish = finishOf(demo), hedge = theme.roleColor('hedge', finish), c = theme.roleColor('needleCard', finish);
+    expect(c.r).toBeCloseTo(hedge.r / 0.0099, 4);
+    expect(theme.roleColor('leafCard', finish).getHexString()).toBe('738e5c');
+  });
+});

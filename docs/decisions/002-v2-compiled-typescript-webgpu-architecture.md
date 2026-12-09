@@ -38,9 +38,12 @@ consumers have moved (estate ADR-053):
    no three.js at all (walls, openings, roof planes, storeys, pits,
    chimneys, sun, solar yield, privacy scan), which the command-line
    interface also serves; a scene compiler that merges and batches static
-   geometry by lift band, material class and shadow flags (the theme names
-   each role's class, and the roles of one class are told apart by a vertex
-   colour on top of the builders' shade); a material and theme library of
+   geometry by lift band, material class, shadow flags and, for the foliage
+   a season draws, the season (the theme names each role's class, and the
+   roles of one class are told apart by a vertex colour on top of the
+   builders' shade, and the card class's by a `role` attribute that picks
+   each card's layer and cut; the assembler hangs a season's batches under a group of
+   their band that `setSeason` switches, so a season costs no recompile); a material and theme library of
    node materials, one cached material per class and band; and a runtime (`src/runtime/`) with the renderer, camera, markers, night lights and quality governor.
    The runtime imports the compiler and the themes through their indexes and
    three's addons; the domain layer, the compiler and the themes never import it
@@ -58,9 +61,11 @@ consumers have moved (estate ADR-053):
    simple wireframe is a theme of its own, and Foto builds its materials
    directly instead of patching Päris's. The themes share one compiler and
    declare its options (their class of each role, whether they draw decor
-   and edges, and which props they draw themselves, which the compiler then
-   emits as slots in place of the shapes), so "the same compiled scene"
-   means the same compiler run with each theme's options.
+   and edges, which props they draw themselves, which the compiler then
+   emits as slots in place of the shapes, and a foliage tier, `low` or
+   `high`, that asks for leaf and twig cards on the crowns and hedges, the
+   bare crowns' branches and tufts along the lawn's edges: Foto's), so "the
+   same compiled scene" means the same compiler run with each theme's options.
 6. **Transparency only while a band fades,** opaque at rest. This holds for
    the lit themes. SimpleTheme's fills stay translucent at rest, as the v1
    simple style's do, and a lit theme's glass and glows are translucent too:
@@ -79,6 +84,17 @@ consumers have moved (estate ADR-053):
 8. **Performance budgets fail CI** on the reference house: at most 100 draw
    calls, 150,000 triangles and 40 materials, and budgets of the same kind
    for shadow draws, transparent draws, grass, build time and recompiles.
+   Foto's foliage is counted in them, one season at a time: the leaf, twig,
+   needle, frond and tuft cards are layers of one texture array drawn by one
+   material class (a thuja's needles and a fern's fronds moved into it to
+   keep a house with no thuja at 40 materials); the grass is the edge tufts,
+   one static batch of at most 2,000 tufts (8,000 triangles) inside a 15,000
+   triangle budget, where v1 sows 900,000 over the whole lawn and the
+   programme once planned chunks with a distance level, which 8,000
+   triangles in one batch do not need; and the Foto-high build, cards and
+   tufts included, has its own CPU budget of 92 ms on the laptop (61 ms
+   measured on 2026-12-09, times 1.5) and 280 ms in CI, while the
+   wireframe's stays at 80 ms.
 
 When the consumers have moved, this supersedes only these clauses of
 ADR-001: the vendored three.js and no-bundler clause of point 3; WebGL2's

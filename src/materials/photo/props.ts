@@ -19,6 +19,8 @@ export interface ModelPart {
   map?: boolean;
   normal?: boolean;
   cut?: boolean;
+  /** Drawn by the card class in this role's layer of the card array instead of by a material of its own (the part's map is one of the array's layers, it has no normal map). */
+  card?: MaterialRole;
   /** The role whose colour the map is multiplied into, its mean divided out. */
   tint?: MaterialRole;
   mean?: readonly [number, number, number];
@@ -28,7 +30,7 @@ export const MODELS: Readonly<Record<string, Readonly<Record<string, ModelPart>>
   bin: { body: { surface: 'anthracite' }, trim: { surface: 'shell' } },
   mailbox: { box: { surface: 'anthracite' }, post: { surface: 'fence' } },
   'lamp-post': { metal: { surface: 'anthracite' } },
-  thuja: { core: { surface: 'hedge' }, needles: { map: true, cut: true, tint: 'hedge', mean: [0.0099, 0.0089, 0.0026] } },
+  thuja: { core: { surface: 'hedge' }, needles: { map: true, cut: true, card: 'needleCard', tint: 'hedge', mean: [0.0099, 0.0089, 0.0026] } },
   'garden-table': {
     table: { map: true, normal: true, tint: 'timber', mean: [0.2867, 0.1445, 0.0771] },
     chair: { map: true, normal: true, tint: 'timber', mean: [0.2881, 0.1319, 0.0609] },
@@ -36,7 +38,7 @@ export const MODELS: Readonly<Record<string, Readonly<Record<string, ModelPart>>
   pot: { pot: { map: true, normal: true }, leaves: { map: true, normal: true, cut: true } },
   plant: { pot: { map: true, normal: true }, leaves: { map: true, normal: true, cut: true } },
   'plant-bloom': { vase: { map: true, normal: true }, flowers: { map: true, normal: true, cut: true } },
-  fern: { fronds: { map: true, normal: true, cut: true } },
+  fern: { fronds: { map: true, cut: true, card: 'frondCard' } },
 };
 export const PROP_KINDS: readonly string[] = Object.keys(MODELS);
 
@@ -49,9 +51,9 @@ export function modelMapFiles(kinds: readonly string[], high: boolean): string[]
     .filter((f): f is string => typeof f === 'string');
 }
 
-/** The kinds drawn as models: the model in, and every part's colour map (v1 `whole`). */
-export function wholeKinds(models: Readonly<Record<string, PropModel>>, textures: Readonly<Record<string, Texture>>): string[] {
-  return Object.keys(models).filter((k) => MODELS[k] && Object.entries(MODELS[k]).every(([name, p]) => !p.map || textures[mapFile(k, name)]));
+/** The kinds drawn as models: the model in, and every part's colour map (v1 `whole`), a card part's being in the card array (`cards`). */
+export function wholeKinds(models: Readonly<Record<string, PropModel>>, textures: Readonly<Record<string, Texture>>, cards = false): string[] {
+  return Object.keys(models).filter((k) => MODELS[k] && Object.entries(MODELS[k]).every(([name, p]) => !p.map || (p.card ? cards : textures[mapFile(k, name)])));
 }
 
 /** A float copy of a (quantized) mesh's position, normal and uv, its world matrix baked in. */
@@ -85,7 +87,7 @@ export function propModel(kind: string, scene: Object3D): PropModel {
     if (geos.length > 1) geos.forEach((g) => g.dispose());
     geometry.computeBoundingBox();
     box.union(geometry.boundingBox!);
-    const role = MODELS[kind]?.[name]?.surface;
+    const role = MODELS[kind]?.[name]?.surface ?? MODELS[kind]?.[name]?.card;
     parts.push({ name, geometry, ...(role && { role }) });
   }
   return { parts, box };

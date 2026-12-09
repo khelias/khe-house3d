@@ -3,17 +3,18 @@
 // road and paving, the photographed sky as background and environment, and a backdrop and meadow fog in
 // the baked horizon haze. Built from loaded KTX2 maps (PhotoTheme.load) or from none: a map that is
 // missing leaves its surface as Päris draws it, so the asset-free theme is Päris plus the haze.
-import { BackSide, type BufferGeometry, Color, EquirectangularReflectionMapping, Fog, Mesh, RepeatWrapping, Scene, SphereGeometry, type Texture } from 'three';
+import { BackSide, type BufferGeometry, Color, DoubleSide, EquirectangularReflectionMapping, Fog, Mesh, RepeatWrapping, Scene, SphereGeometry, type Texture } from 'three';
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, PMREMGenerator, type Material, type Node, type NodeBuilder, type WebGPURenderer } from 'three/webgpu';
-import { asin, cameraFar, cameraPosition, clamp, float, max, mix, normalMap, positionGeometry, positionLocal, positionView, positionWorld, reference, smoothstep, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { asin, attribute, cameraFar, cameraPosition, clamp, float, max, mix, normalMap, normalView, positionGeometry, positionLocal, positionView, positionWorld, reference, select, smoothstep, texture, transformNormalToView, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import type { CompileOptions, Finish } from '../../compiler/index.js';
+import { ROLES, type CompileOptions, type Finish, type MaterialRole } from '../../compiler/index.js';
 import { finishKey, LitTheme } from '../lit.js';
 import { patternFor } from '../tsl/index.js';
 import type { Fade, PropModel } from '../theme.js';
 import { DETAILS, SURFACES, isDetail, isSurface, photoClassOf, photoFiles, splitClass, type SurfaceName } from './details.js';
-import { Haze, detailNodes, lawnColor, meadowColor } from './nodes.js';
+import { CARD_FILES, CARD_OF, CARD_ROLES, cardArray, type CardRole } from './cards.js';
+import { Haze, detailNodes, lawnColor, lawnNight, meadowColor } from './nodes.js';
 import { SKIES, type SkyName } from './skies.js';
 import { MODELS, PROP_KINDS, mapFile, modelFile, modelMapFiles, modelMaterial, parseModels, propModel, wholeKinds } from './props.js';
 
@@ -34,6 +35,10 @@ export interface PhotoAssets {
   models?: Readonly<Record<string, PropModel>>;
   /** Kinds drawn as models; by default those whose model and colour maps are all in (v1 `whole`). Only kinds with a model count. */
   replace?: readonly string[];
+  /** The card files joined into one array texture (cardArray): with it the theme asks the compiler for its foliage tier and draws the cards. */
+  cards?: Texture;
+  /** Asks for the foliage tier without the cards' texture (the asset-free layout the Node budgets count); defaults to whether `cards` is set. */
+  foliage?: boolean;
 }
 
 export interface PhotoEnvironment {
@@ -82,7 +87,7 @@ export class PhotoTheme extends LitTheme {
 
   constructor(private readonly assets: PhotoAssets = {}) {
     const tex = assets.textures ?? {}, models = assets.models ?? {};
-    const replace = (assets.replace ?? wholeKinds(models, tex)).filter((k) => models[k]);
+    const replace = (assets.replace ?? wholeKinds(models, tex, !!assets.cards)).filter((k) => models[k]);
     super({
       replace,
       ...(assets.roomCap !== undefined && { roomCap: assets.roomCap }),
@@ -95,16 +100,16 @@ export class PhotoTheme extends LitTheme {
     this.tex = tex;
     this.quality = assets.quality ?? 'high';
     this.models = models;
-    this.compile = { classOf: photoClassOf, decor: true, edges: false, replace };
+    this.compile = { classOf: photoClassOf, decor: true, edges: false, replace, ...((assets.foliage ?? !!assets.cards) && { foliage: this.quality === 'low' ? 'low' : 'high' }) };
   }
 
   /**
    * The asset-free layout with the props' geometry, for counting in Node: no textures, the models parsed
-   * from `.glb` bytes by kind, every parsed kind replaced (its parts then plain, in their tint or white).
+   * from `.glb` bytes by kind, every parsed kind replaced (its parts then plain, in their tint or white), the foliage tier asked for.
    */
   static async layout({ quality = 'high', glb }: { quality?: Quality; glb: Readonly<Record<string, ArrayBuffer>> }): Promise<PhotoTheme> {
     const models = await parseModels(glb);
-    return new PhotoTheme({ quality, models, replace: Object.keys(models) });
+    return new PhotoTheme({ quality, models, replace: Object.keys(models), foliage: true });
   }
 
   /**
@@ -127,10 +132,12 @@ export class PhotoTheme extends LitTheme {
     const get = (file: string): Promise<Texture | null> => loader.loadAsync(root + file).catch(() => null);
     const kinds = props.filter((k) => MODELS[k]), modelMaps = modelMapFiles(kinds, quality === 'high');
     const files = photoFiles(quality === 'high'), skyNames: SkyName[] = flatSky ? [] : ['day', 'dusk'];
+    // the card files, whichever props are asked for (a prop's needles and fronds are layers of the card array)
+    const cardFiles = CARD_FILES.filter((f) => !modelMaps.includes(f));
     const gltf = new GLTFLoader();
-    const [maps, skies, partMaps, gltfs] = await Promise.all([
+    const [maps, skies, partMaps, gltfs, cardMaps] = await Promise.all([
       Promise.all(files.map(get)), Promise.all(skyNames.map((s) => get(SKIES[s].file))), Promise.all(modelMaps.map(get)),
-      Promise.all(kinds.map((k) => gltf.loadAsync(root + modelFile(k)).catch(() => null))),
+      Promise.all(kinds.map((k) => gltf.loadAsync(root + modelFile(k)).catch(() => null))), Promise.all(cardFiles.map(get)),
     ]);
     loader.dispose();
     const textures: Record<string, Texture> = {};
@@ -147,6 +154,12 @@ export class PhotoTheme extends LitTheme {
       t.anisotropy = quality === 'low' ? 4 : 8;
       textures[f] = t;
     });
+    cardFiles.forEach((f, i) => {
+      const t = cardMaps[i];
+      if (t) textures[f] = t;
+    });
+    const cards = cardArray(textures);
+    if (cards) cards.anisotropy = quality === 'low' ? 4 : 8;
     const models: Record<string, PropModel> = {};
     kinds.forEach((k, i) => {
       const g = gltfs[i];
@@ -169,7 +182,7 @@ export class PhotoTheme extends LitTheme {
       t.mapping = EquirectangularReflectionMapping;
       sky[s] = t;
     });
-    return new PhotoTheme({ quality, textures, skies: sky, models });
+    return new PhotoTheme({ quality, textures, skies: sky, models, ...(cards && { cards }) });
   }
 
   prop(kind: string): PropModel | undefined {
@@ -199,12 +212,44 @@ export class PhotoTheme extends LitTheme {
     return `${cls}|${band}|${finishKey(splitClass(cls).lit, finish)}`;
   }
 
+  /** A card role's colour: the needles' is the hedge's with the map's mean divided out (as a thuja's needles were), the rest's their own. */
+  override roleColor(role: MaterialRole, finish: Finish): Color {
+    const c = super.roleColor(role, finish);
+    if (role !== 'needleCard') return c;
+    const mean = MODELS.thuja!.needles!.mean!;
+    return super.roleColor('hedge', finish).multiply(new Color(1 / mean[0], 1 / mean[1], 1 / mean[2]));
+  }
+
   protected override build(cls: string, fade: Fade, finish: Finish): Material {
     const { lit, photo } = splitClass(cls);
+    if (lit === 'card') return this.card(fade);
     const m = super.build(lit, fade, finish);
     if (!photo || !(m instanceof MeshStandardNodeMaterial)) return m;
     if (isSurface(photo)) return this.surface(m, photo);
     if (isDetail(photo)) this.detail(m, photo, finish);
+    return m;
+  }
+
+  /**
+   * The card class (v1's leaf, twig, needle and tuft materials as one): the card's layer of the array by its vertices' role,
+   * times the role's tint and the card's shade (the vertex colour), cut at the layer's alpha (the alpha scaled so the one
+   * alphaTest of 0.5 cuts there, which three's shadow pass reads too), alpha-to-coverage, both faces, matt. A tuft takes the
+   * lawn's night grade and a normal that stays up on both faces. Without the array a card is its tint, whole.
+   */
+  private card(fade: Fade): MeshStandardNodeMaterial {
+    const m = new MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0, side: DoubleSide });
+    m.vertexColors = true;
+    m.opacityNode = fade;
+    const array = this.assets.cards;
+    if (!array) return m;
+    m.alphaTest = 0.5;
+    m.alphaToCoverage = true;
+    const role = attribute('role', 'float').round(), index = (r: CardRole): number => ROLES.indexOf(r);
+    const by = (f: (r: CardRole) => number): Node<'float'> => CARD_ROLES.reduce<Node<'float'>>((acc, r) => select(role.equal(index(r)), float(f(r)), acc), float(f('leafCard')));
+    const tuft = role.equal(index('tuft'));
+    const sample = (texture(array, uv()) as unknown as { depth(layer: Node): Node<'vec4'> }).depth(by((r) => CARD_OF(r).layer).toInt());
+    m.colorNode = vec4(select(tuft, lawnNight(sample.rgb, this.night), sample.rgb), sample.a.mul(0.5).div(by((r) => CARD_OF(r).cut)));
+    m.normalNode = select(tuft, transformNormalToView(vec3(0, 1, 0)), normalView);
     return m;
   }
 

@@ -6,7 +6,7 @@ const PHONE = { width: 390, height: 844 }, DESKTOP = { width: 1280, height: 800 
 const THEMES = ['simple', 'real'] as const;
 
 interface Stats {
-  theme: { drawCalls: number; materials: number };
+  theme: { drawCalls: number; materials: number; shadowDraws: number; triangles: number };
   info: object;
 }
 type Win = { __ready?: boolean; __error?: string; __stats?: Stats; __tileMean?: [number, number, number] };
@@ -61,36 +61,57 @@ for (const theme of THEMES) {
   });
 }
 
-// Foto: the demo at phone and desktop width, day and dusk. The panoramas are KTX2 HDR; where SwiftShader
-// cannot decode them the page is opened with flat=1 (the baked haze for sky and environment).
+// Foto: the demo at phone and desktop width, day and dusk, in summer (every Foto shot names its season: the page never
+// reads the clock, so a picture does not flip with the calendar), and in winter (bare crowns with twig cards); a close view
+// of a deck's edge for the grass tufts. The panoramas are KTX2 HDR; where SwiftShader cannot decode them the page is
+// opened with flat=1 (the baked haze for sky and environment).
 const FLAT = process.env.PICTURES_FLAT === '1' ? '&flat=1' : '';
 test.describe('photo', () => {
   for (const [name, viewport, sky] of [['demo-phone-day', PHONE, 'day'], ['demo-desktop-day', DESKTOP, 'day'], ['demo-phone-dusk', PHONE, 'dusk'], ['demo-desktop-dusk', DESKTOP, 'dusk']] as const) {
     test(`picture ${name}`, async ({ page }) => {
       await page.setViewportSize(viewport);
-      const errors = await open(page, `theme=photo&fixture=fixture-demo&view=iso&sky=${sky}${FLAT}`);
+      const errors = await open(page, `theme=photo&fixture=fixture-demo&view=iso&sky=${sky}&season=summer${FLAT}`);
       await expect(page).toHaveScreenshot(`photo-${name}.png`);
       expect(errors, 'console errors').toEqual([]);
     });
   }
   test('picture demo-desktop-night', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
-    const errors = await open(page, `theme=photo&fixture=fixture-demo&view=iso&sky=dusk&sun=-8${FLAT}`);
+    const errors = await open(page, `theme=photo&fixture=fixture-demo&view=iso&sky=dusk&sun=-8&season=summer${FLAT}`);
     await expect(page).toHaveScreenshot('photo-demo-desktop-night.png');
     expect(errors, 'console errors').toEqual([]);
   });
   test('picture model-annex-day', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
-    const errors = await open(page, `theme=photo&fixture=fixture-model&view=annex&sky=day${FLAT}`);
+    const errors = await open(page, `theme=photo&fixture=fixture-model&view=annex&sky=day&season=summer${FLAT}`);
     await expect(page).toHaveScreenshot('photo-model-annex-day.png');
     expect(errors, 'console errors').toEqual([]);
   });
-  test('stats demo', async ({ page }) => {
-    await open(page, `theme=photo&fixture=fixture-demo&view=iso${FLAT}`);
-    const s = (await page.evaluate(() => (window as Win).__stats))!;
-    expect(s.theme.materials).toBeLessThanOrEqual(40);
-    expect(s.theme.drawCalls).toBeLessThanOrEqual(100);
+  for (const [name, viewport] of [['demo-phone-winter', PHONE], ['demo-desktop-winter', DESKTOP]] as const) {
+    test(`picture ${name}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const errors = await open(page, `theme=photo&fixture=fixture-demo&view=iso&sky=day&season=winter${FLAT}`);
+      await expect(page).toHaveScreenshot(`photo-${name}.png`);
+      expect(errors, 'console errors').toEqual([]);
+    });
+  }
+  test('picture demo-deck-edge (the tufts)', async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    const errors = await open(page, `theme=photo&fixture=fixture-demo&view=edge&sky=day&season=summer${FLAT}`);
+    await expect(page).toHaveScreenshot('photo-demo-deck-edge.png');
+    expect(errors, 'console errors').toEqual([]);
   });
+  // ADR-002 point 8's budgets, counted in the browser for what the season draws
+  for (const season of ['summer', 'winter']) {
+    test(`stats demo ${season}`, async ({ page }) => {
+      await open(page, `theme=photo&fixture=fixture-demo&view=iso&season=${season}${FLAT}`);
+      const s = (await page.evaluate(() => (window as Win).__stats))!;
+      expect(s.theme.materials).toBeLessThanOrEqual(40);
+      expect(s.theme.drawCalls).toBeLessThanOrEqual(100);
+      expect(s.theme.triangles).toBeLessThanOrEqual(150_000);
+      expect(s.theme.shadowDraws).toBeLessThanOrEqual(60);
+    });
+  }
 });
 
 // The runtime viewer's dev page (and so the governor's readout) only has to load and draw.

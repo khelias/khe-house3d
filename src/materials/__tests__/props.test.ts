@@ -67,13 +67,31 @@ describe.each(FIXTURES)('props on %s', (fixture) => {
   });
 });
 
+describe('a thuja\'s needles and a fern\'s fronds', () => {
+  test('are drawn by the card class, in the card material of the foliage, with the role attribute written', () => {
+    const demo = modelOf('fixture-demo.md'), compiled = compileScene(demo, theme.compile), scene = assembleScene(compiled, theme);
+    const cards: Mesh[] = [];
+    scene.root.traverse((o) => { if (o instanceof Mesh && (o.userData.prop === 'card' || o.userData.class === 'card')) cards.push(o as Mesh); });
+    const props = cards.filter((m) => m.userData.prop === 'card');
+    expect(props.length).toBeGreaterThan(0);
+    for (const m of props) expect(m.geometry.attributes.role).toBeDefined();
+    expect(new Set(cards.map((m) => m.material)).size).toBe(1);
+    // no prop material of their own: the thuja has only its core, the fern none
+    expect(compiled.slots.some((s) => s.kind === 'thuja')).toBe(true);
+    expect(themeStats(compiled, theme).materials).toBeLessThanOrEqual(39);
+    scene.dispose();
+  });
+});
+
 describe('which kinds are replaced', () => {
   test('a kind whose colour map is missing keeps its shapes; plain kinds need none (v1 whole)', () => {
     expect(new PhotoTheme({ models }).compile.replace!.slice().sort()).toEqual(['bin', 'lamp-post', 'mailbox']);
     const textures = Object.fromEntries(PROP_KINDS.flatMap((k) => Object.keys(MODELS[k]!).map((p) => [mapFile(k, p), new Texture()])));
-    expect(new PhotoTheme({ models, textures }).compile.replace!.slice().sort()).toEqual([...PROP_KINDS].sort());
-    delete textures[mapFile('fern', 'fronds')];
-    expect(new PhotoTheme({ models, textures }).compile.replace).not.toContain('fern');
+    // a thuja's needles and a fern's fronds are layers of the card array: without it those two kinds keep their shapes
+    expect(new PhotoTheme({ models, textures }).compile.replace!.slice().sort()).toEqual(PROP_KINDS.filter((k) => k !== 'thuja' && k !== 'fern').sort());
+    expect(new PhotoTheme({ models, textures, cards: new Texture() }).compile.replace!.slice().sort()).toEqual([...PROP_KINDS].sort());
+    delete textures[mapFile('plant', 'leaves')];
+    expect(new PhotoTheme({ models, textures, cards: new Texture() }).compile.replace).not.toContain('plant');
   });
   test('the maps dress the parts: colour times tint, cut by alpha, normal maps on the high tier', () => {
     const textures = Object.fromEntries(PROP_KINDS.flatMap((k) => Object.keys(MODELS[k]!).flatMap((p) => [mapFile(k, p), mapFile(k, p, '-normal')]).map((f) => [f, new Texture()])));
@@ -154,19 +172,20 @@ describe('per band', () => {
 
 describe('budgets with props counted', () => {
   const rows: string[] = [];
-  const check = (name: string, model: HouseModel): ThemeStats => {
-    const s = themeStats(compileScene(model, theme.compile), theme);
-    rows.push(`${name}: ${JSON.stringify(s)}`);
-    expect(s.drawCalls).toBeLessThanOrEqual(100);
-    expect(s.materials).toBeLessThanOrEqual(40);
-    expect(s.triangles).toBeLessThanOrEqual(150_000);
+  // the layout asks for the foliage tier, so the cards, branches and tufts are counted, in each season
+  const check = (name: string, model: HouseModel): ThemeStats[] => (['summer', 'winter'] as const).map((season) => {
+    const s = themeStats(compileScene(model, theme.compile), theme, season);
+    rows.push(`${name} ${season}: ${JSON.stringify(s)}`);
+    expect(s.drawCalls, `${name} ${season} draws`).toBeLessThanOrEqual(100);
+    expect(s.materials, `${name} ${season} materials`).toBeLessThanOrEqual(40);
+    expect(s.triangles, `${name} ${season} triangles`).toBeLessThanOrEqual(150_000);
     return s;
-  };
+  });
   test('fixture-demo', () => {
-    expect(check('fixture-demo', modelOf('fixture-demo.md')).shadowDraws).toBeLessThanOrEqual(60);
+    for (const s of check('fixture-demo', modelOf('fixture-demo.md'))) expect(s.shadowDraws).toBeLessThanOrEqual(60);
   });
   test.skipIf(!existsSync(REAL))('the real house, when at hand', () => {
-    check('real house', loadModel(readFileSync(REAL, 'utf-8')));
+    for (const s of check('real house', loadModel(readFileSync(REAL, 'utf-8')))) expect(s.shadowDraws).toBeLessThanOrEqual(60);
   });
   test('records them when asked', () => {
     if (!BUDGET_OUT) return;

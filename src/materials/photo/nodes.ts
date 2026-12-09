@@ -68,6 +68,11 @@ export function lawnColor(map: Texture, s: Surface, night: UniformNode<'float', 
   const dark = smoothstep(0.45, 0.85, mottle(p.div(GRADE.dark.scale).add(GRADE.dark.offset)));
   c = c.mul(mix(float(1), float(GRADE.dark.amount), dark));
   c = mix(vec3(dot(c, LUMA)), c, GRADE.saturation).mul(GRADE.value);
+  return lawnNight(c, night);
+}
+
+/** The lawn's night grade: toward a bluish grey and darker (v1 LAWN_GRADE.night), shared by the grass tufts. */
+export function lawnNight(c: Node<'vec3'>, night: UniformNode<'float', number>): Node<'vec3'> {
   const g = GRADE.night;
   return mix(c, vec3(...g.grey).mul(dot(c, LUMA)), night.mul(g.toward)).mul(float(1).sub(night.mul(g.darker)));
 }
