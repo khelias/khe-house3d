@@ -3,11 +3,12 @@
 // draws cards, v1's Foto) the crown is a dark body at CROWN_SHRINK under leaf cards in summer, and
 // forked branches (every season, in place of the struts) carry twig cards in winter. The winter
 // caps are not drawn here.
-import { CylinderGeometry, IcosahedronGeometry, Vector3, type BufferGeometry } from 'three';
+import { CylinderGeometry, IcosahedronGeometry, SphereGeometry, Vector3, type BufferGeometry } from 'three';
 import { merge, seeded, shade, strut } from '../shapes.js';
 import type { Part } from '../types.js';
 import { sink, type BuildContext } from './context.js';
 import { bakeChain, matrixOf } from './garden-geo.js';
+import { CAP_OUT } from './winter-snow.js';
 import { bareCrown, CROWN_SHRINK, crownCards, type CrownSpec, type Lobe } from './foliage.js';
 
 const TRUNK: Record<string, number> = { apple: 0.3, birch: 0.4, maple: 0.3 };
@@ -19,6 +20,8 @@ const KINDS: Record<string, Habit> = {
   apple: { rings: [[1, 0.36, 0, 0.62], [6, 0.1, 0.46, 0.5], [3, -0.38, 0.3, 0.5]], jitter: 0.1, branches: 3 },
   birch: { rings: [[1, 0.55, 0, 0.44], [4, 0.3, 0.5, 0.4], [4, -0.12, 0.52, 0.42], [3, -0.55, 0.38, 0.38]], jitter: 0.16, branches: 0 },
 };
+// winter's cap on each lobe that reaches into the crown's upper third (winter.js lobeCaps), a cap LOBE_CAP from its top
+const LOBE_CAP = 0.95;
 const LOBE_DETAIL = 2, SHADE_LOW = 0.72, SHADE_INNER = 0.9, TRUNK_SIDES = 8, BODY_LIGHT = 0.6;
 
 
@@ -87,6 +90,11 @@ export function buildTrees(ctx: BuildContext): Part[] {
       role: birch ? 'bark' : 'trunk', geometry: new CylinderGeometry(w * 0.3, w * 0.55, end, TRUNK_SIDES).translate(x, end / 2, z),
       group: 'trees', cast: true, edges: 'solid', tag: 'trunk',
     });
+    // a crown that keeps its leaves in winter (no foliage tier) wears snow on its upper lobes
+    if (!tier) {
+      const out = CAP_OUT / Math.min(crown / 2, ry), caps = lobes.filter(([c, r]) => c.y + r > 1 / 3).map(([c, r]) => new SphereGeometry(r + out, 12, 5, 0, 2 * Math.PI, 0, LOBE_CAP).translate(c.x, c.y, c.z));
+      if (caps.length) add({ role: 'snow', geometry: bakeChain(merge(caps), matrixOf([x, centreY, z], [0, 0, 0], [crown / 2, ry, crown / 2])), group: 'trees', receive: true, season: 'winter', decor: true, tag: 'cap' });
+    }
     const turn = rand() * 2 * Math.PI;
     if (tier) {
       // forked branches in place of the struts, every season; in winter twig cards on them

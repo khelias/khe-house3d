@@ -4,13 +4,15 @@
 // the pixel ratio when frames run slow. Rendering is on demand: it draws while something moves or after
 // `invalidate()`. The method names follow v1's `mount` result where they cost nothing (setLevel, setMode,
 // setLayer, reset, resize, dispose); the API is fixed at M4.
-import { PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three';
+import { Mesh, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { WebGPURenderer } from 'three/webgpu';
 import { compileScene, GROUND_BAND, GROUP_IDS, type CompiledScene, type GroupId, type Season } from '../compiler/index.js';
 import { homeBox, loadModel, modelFrame, storeysOf, type HouseModel } from '../core/index.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type Theme } from '../materials/index.js';
+import { CarRig } from './car.js';
+import { createSnowfall, type Snowfall } from './snowfall.js';
 import { frameLoop, frameStep, homeCamera, isTap, syncCamera } from './frame.js';
 import { GlowDrivers } from './glows.js';
 import { Governor, startLevel, type Level, type QualityHint } from './governor.js';
@@ -23,6 +25,9 @@ import { RoomTints } from './rooms.js';
 import { seasonOf, type SeasonChoice } from './season.js';
 
 export type ThemeName = 'simple' | 'real' | 'photo';
+/** A switchable layer: a compiled group (Tulevik is `future`; the car; the camera fans) or `winter`, which is the season. */
+export type LayerChoice = Exclude<GroupId, 'static' | 'icicles' | 'cuts'> | 'winter';
+const GROUPS_OFF_LIST: readonly GroupId[] = ['static', 'icicles', 'cuts'];
 
 
 export interface ViewerOptions {
@@ -42,7 +47,11 @@ export interface ViewerOptions {
   /** The season a foliage theme draws (Foto: leaf cards in summer, bare crowns with twigs in winter); 'auto', the default, follows the date. */
   season?: SeasonChoice;
   /** Layers that start switched off (Tulevik is `future`). */
-  off?: readonly GroupId[];
+  off?: readonly LayerChoice[];
+  /** Falling snow in winter, never with reduced motion; it keeps the frame loop drawing while it shows. Default false. */
+  snowfall?: boolean;
+  /** The car's state at the start (`away` by default). */
+  car?: 'away' | 'parked' | 'arrive';
   /** False skips the warm-up compile of the future group and the fades (to measure what it saves). Default true. */
   warmUp?: boolean;
   /** Turns the adaptive pixel ratio off: the device's ratio, capped at 2. */
@@ -75,8 +84,13 @@ export interface Viewer {
   /** 'WebGPU' or 'WebGL2'. */
   readonly backend: string;
   /** The switchable groups the scene has, and whether each is on. */
-  layers(): { id: GroupId; on: boolean }[];
-  setLayer(id: GroupId, on: boolean): void;
+  layers(): { id: LayerChoice; on: boolean }[];
+  setLayer(id: LayerChoice, on: boolean): void;
+  /** The car: out of sight, parked, or driving in through the gate (parked with reduced motion or its layer off); a model without a car ignores it. */
+  setCar(state: 'away' | 'parked' | 'arrive'): void;
+  carState(): 'away' | 'parked' | 'driving';
+  /** The car's place on the view in CSS pixels, or null when it is away, off, or behind the camera. */
+  carScreen(): { x: number; y: number } | null;
   setLevel(k: number | null, instant?: boolean): void;
   setMode(mode: 'open' | 'roof', instant?: boolean): void;
   /** The sun's altitude in degrees; below the horizon the night lights come on. */
@@ -178,17 +192,49 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   scene.add(lights.root);
 
   const levels = new Levels(assembled, compiled.bands, options.level ?? null);
-  const layerOn = new Map<GroupId, boolean>(GROUP_IDS.filter((g) => g !== 'static' && compiled.groups.includes(g)).map((g) => [g, true]));
+  const layerOn = new Map<LayerChoice, boolean>(GROUP_IDS.filter((g) => !GROUPS_OFF_LIST.includes(g) && compiled.groups.includes(g)).map((g) => [g as LayerChoice, g !== 'fans']));
+  // winter is the season, drawn by a lit theme; Simple has no winter part
+  const hasWinter = lit && compiled.batches.some((b) => b.season === 'winter');
   for (const id of options.off ?? []) if (layerOn.has(id)) layerOn.set(id, false);
   let sunAlt = options.sun ?? SKY_ALT[options.sky ?? 'day'], night = 0;
 
+  let snow: Snowfall | null = null;
   function applySun(alt: number): void {
     sunAlt = alt;
     night = rig.apply(alt);
     lights.setNight(night);
+    snow?.setNight(night);
   }
   applySun(sunAlt);
-  layerOn.forEach((on, id) => { if (!on) { assembled.setGroup(id, false); lights.setGroup(id, false); } });
+  layerOn.forEach((on, id) => { if (!on && id !== 'winter') { assembled.setGroup(id, false); lights.setGroup(id, false); } });
+
+  // the car and the drive gate; falling snow
+  const carRig = model.car && compiled.movers.some((m) => m.id === 'car') ? new CarRig(model, compiled, assembled) : null;
+  carRig?.setLot(frame.lotCx, frame.lotCz);
+  carRig?.setCar(options.car ?? 'away', reduceMotion);
+  if (carRig && layerOn.get('car') === false) carRig.setOn(false);
+  if (options.snowfall && lit && !reduceMotion) {
+    snow = createSnowfall(frame.lotBox);
+    snow.setNight(night);
+    scene.add(snow.mesh);
+  }
+  if (options.off?.includes('winter')) assembled.setSeason('summer');
+  const winterOn = (): boolean => hasWinter && assembled.season === 'winter' && layerOn.get('winter') !== false;
+  const syncSnow = (): void => { if (snow) snow.mesh.visible = winterOn(); };
+  syncSnow();
+  // the roof's icicles hang with the roof, and the cut walls' caps show while the band over the cut is lifted
+  let iciclesShown: boolean | null = null;
+  const capsShown: (boolean | null)[] = Array.from({ length: compiled.bands }, () => null);
+  function bandStates(): void {
+    const roofOn = levels.fade(compiled.bands - 1) > 0.99;
+    if (roofOn !== iciclesShown) { iciclesShown = roofOn; assembled.setGroup('icicles', roofOn); }
+    // storey s's cut caps sit in its own band and show while the band over its cut (v1 bands.above) is lifted
+    for (let k = 0; k < compiled.bands; k++) {
+      const show = levels.fade(Math.max(0, Math.min(k, compiled.bands - 1))) <= 0.99, own = k <= 0 ? GROUND_BAND : Math.min(k, compiled.bands) - 1;
+      if (show !== capsShown[k]) { capsShown[k] = show; assembled.setCuts(own, show); }
+    }
+  }
+  bandStates();
 
   // the overlay: markers and room chips over the canvas
   const rooms = model.rooms ?? [];
@@ -226,6 +272,9 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     let moving = false;
     if (syncCamera(controls, camera)) moving = true;
     if (levels.update(k)) moving = true;
+    bandStates();
+    if (carRig?.update(dt)) moving = true;
+    if (snow?.mesh.visible) moving = true;
     if (roomTints.update(k, night)) moving = true;
     if (glowDrivers.update(dt, k, night)) moving = true;
     if (overlay.frame(dt)) moving = true;
@@ -295,7 +344,14 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     ndc.set((x / (r.width || 1)) * 2 - 1, -(y / (r.height || 1)) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const room = levels.level === null ? null : pickRoom(assembled.root, ray, shownBand());
-    return tapAction(overlay.at({ clientX: x + r.left, clientY: y + r.top }), room === null ? null : { room });
+    // the car's body, not a box round it (it shows only while it is in the scene)
+    let car = false;
+    if (carRig && carRig.state !== 'away' && layerOn.get('car') !== false) {
+      const meshes: Mesh[] = [];
+      assembled.root.traverse((o) => { if ((o as Mesh).isMesh && o.userData.mover === 'car' && o.userData.class !== undefined && o.visible) meshes.push(o as Mesh); });
+      car = ray.intersectObjects(meshes, false).length > 0;
+    }
+    return tapAction(overlay.at({ clientX: x + r.left, clientY: y + r.top }), car ? { car: true } : room === null ? null : { room });
   }
   const onDown = (ev: PointerEvent): void => { down = local(ev); };
   const onMove = (ev: PointerEvent): void => {
@@ -339,6 +395,9 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const futureOn = layerOn.get('future') ?? false;
   if (options.warmUp !== false) {
     if (compiled.groups.includes('future')) assembled.setGroup('future', true);
+    // the car, and the flakes, are compiled before they first show
+    if (carRig && carRig.state === 'away') assembled.setGroup('car', true);
+    if (snow) snow.mesh.visible = true;
     lights.setGroup('future', true);
     // both seasons' batches, so a season switch builds no pipeline (the materials are shared, the shadow passes are not)
     if (compiled.batches.some((b) => b.season)) {
@@ -351,19 +410,42 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     if (lit) await assembled.warmFades(() => renderer.compileAsync(scene, camera));
   }
   if (compiled.groups.includes('future')) assembled.setGroup('future', futureOn);
+  if (carRig && carRig.state === 'away') assembled.setGroup('car', false);
+  syncSnow();
   lights.setGroup('future', futureOn);
   loop.start();
 
   return {
     renderer, camera, controls, scene, assembled, compiled, model, lights, levels, governor, backend,
-    layers: () => [...layerOn].map(([id, on]) => ({ id, on })),
+    layers: () => [...layerOn].map(([id, on]) => ({ id, on })).concat(hasWinter ? [{ id: 'winter', on: assembled.season === 'winter' }] : []),
     setLayer(id, on) {
+      if (id === 'winter') {
+        if (!hasWinter) return;
+        assembled.setSeason(on ? 'winter' : 'summer');
+        applySun(sunAlt);
+        syncSnow();
+        invalidate();
+        return;
+      }
       // a group the scene has not, or 'static', is not switchable
       if (!layerOn.has(id)) return;
       layerOn.set(id, on);
-      assembled.setGroup(id, on);
+      if (id === 'car' && carRig) carRig.setOn(on);
+      else assembled.setGroup(id, on);
       lights.setGroup(id, on);
       invalidate();
+    },
+    setCar(state) {
+      if (!carRig) return;
+      carRig.setCar(state, reduceMotion);
+      invalidate();
+    },
+    carState: () => carRig?.state ?? 'away',
+    carScreen() {
+      if (!carRig || carRig.state === 'away' || layerOn.get('car') === false) return null;
+      const p = carRig.anchor().project(camera);
+      if (p.z >= 1 || p.z <= -1) return null;
+      return { x: ((p.x + 1) / 2) * el.clientWidth, y: ((1 - p.y) / 2) * el.clientHeight };
     },
     setLevel(k, instant) {
       const prev = levels.level;
@@ -380,6 +462,9 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     setSun(alt) { applySun(alt); invalidate(); },
     setSeason(choice) {
       assembled.setSeason(seasonOf(choice));
+      // winter's sky and dusk follow the season
+      applySun(sunAlt);
+      syncSnow();
       invalidate();
     },
     season: () => assembled.season,
@@ -410,6 +495,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       canvas.removeEventListener('pointerleave', onLeave);
       canvas.removeEventListener('pointerup', onUp);
       overlay.dispose();
+      snow?.dispose();
       lights.dispose();
       rig.dispose();
       assembled.dispose();

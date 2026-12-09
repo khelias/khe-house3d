@@ -13,6 +13,8 @@ import { furnitureParts } from './interior-furniture.js';
 const SKIRT_H = 0.07, SKIRT_D = 0.012, FLOOR_Y = 0.02;
 const PROBE = 0.25, PROBE_OUT = 0.3; // how often and how far out a face is probed for a room
 const SHADE_W = 0.3, SHADE_Y = 0.024;
+// section caps: a thin slab on a wall's flat cut top, inset from each face and a free end
+const CAP_H = 0.01, CAP_LIFT = 0.002, CAP_INSET = 0.005;
 
 const Y = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1);
 type Pt = readonly [number, number];
@@ -50,9 +52,53 @@ export function buildInterior(ctx: BuildContext): Part[] {
   const inWall = (geo: BufferGeometry, f: WallFrame, x: number, y: number, z: number, sx: number, sy: number, sz: number, turn = 0): BufferGeometry =>
     bake(geo, f.m.clone().multiply(new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(Y, turn), new Vector3(sx, sy, sz))));
 
-  // v1's section caps (the walls' and chimneys' flat cut tops, part 'cap') are not emitted: the
-  // parity snapshot defers them (v1 shows the cut ones only while the band over the cut is lifted,
-  // band state for M3).
+  /* ---------- section caps ---------- */
+  // how far a cap runs on past end P of wall f (dir d points away from the wall) over the wall it meets: to that wall's far
+  // face, short of it by the inset; 0 where the wall already reaches the far face (an outer corner) or runs on in a straight
+  // line, minus the inset at a free end
+  function endReach(f: WallFrame, P: Pt, d: Pt): number {
+    let reach = -1;
+    frames.forEach((g) => {
+      if (g === f || g.w.finish === 'panel' || ctx.levelOf(g.w) !== ctx.levelOf(f.w)) return;
+      if (Math.abs(f.ux * g.ux + f.uz * g.uz) > 0.9) {
+        if ([g.w.a, g.w.b].some((Q) => Math.hypot(Q[0] - P[0], Q[1] - P[1]) < 0.01)) reach = Math.max(reach, 0);
+        return;
+      }
+      const n = [-g.uz, g.ux] as const, nd = n[0] * d[0] + n[1] * d[1];
+      const off = n[0] * (P[0] - g.w.a[0]) + n[1] * (P[1] - g.w.a[1]);
+      if (Math.abs(off) > (g.w.t + f.w.t) / 2 + 0.02) return;
+      const along = g.ux * (P[0] - g.w.a[0]) + g.uz * (P[1] - g.w.a[1]);
+      if (along < -f.w.t || along > g.L + f.w.t) return;
+      reach = Math.max(reach, -off / nd + g.w.t / 2 / Math.abs(nd) - CAP_INSET);
+    });
+    return reach < 0 ? -CAP_INSET : Math.min(reach, 1);
+  }
+  const unit = new BoxGeometry(1, 1, 1);
+  const capAt = (geometry: BufferGeometry, level: number, cut: boolean): void => {
+    // the cut ones stand in their storey's band as a group of their own, which the runtime shows while the band over the cut is lifted
+    add({ role: 'cut', geometry, band: bandOf(ctx, level), group: cut ? 'cuts' : 'static', receive: true, decor: true, tag: 'cap' });
+  };
+  const cutOf = (w: Wall): number => {
+    const cut = st.list[ctx.levelOf(w)]?.cut ?? ctx.ceiling;
+    return w.cut ?? (typeof w.top === 'string' || w.top > cut ? cut : 0);
+  };
+  frames.forEach((f) => {
+    const { w, L, ux, uz } = f;
+    if (w.finish === 'panel') return;
+    // a wall stands up to the lower of its top and its cut (building.js)
+    const cut = cutOf(w), wallTop = ctx.roof.topFn(w.top);
+    const top = (u: number): number => (cut ? Math.min(cut, wallTop(w.a[0] + ux * u, w.a[1] + uz * u)) : wallTop(w.a[0] + ux * u, w.a[1] + uz * u));
+    if (Math.abs(top(0) - top(L)) >= 0.005) return;
+    const y = top(0), lo = -endReach(f, w.a, [-ux, -uz]), hi = L + endReach(f, w.b, [ux, uz]);
+    const gaps = (w.openings ?? []).filter((o) => (o.sill ?? 0) + o.h > y - 0.01).map((o): Pt => [o.c - o.w / 2, o.c + o.w / 2]).sort((a, b) => a[0] - b[0]);
+    spans(lo, hi, gaps, 0.01).forEach(([a, b]) => capAt(inWall(unit.clone(), f, (a + b) / 2, y + CAP_LIFT + CAP_H / 2, 0, b - a, CAP_H, w.t - 2 * CAP_INSET), ctx.levelOf(w), cut !== 0));
+  });
+  // a chimney cut at its storey's cut is capped like a cut wall
+  ctx.roof.chimneys.forEach((c) => {
+    if (!c.cut) return;
+    const [x0, z0, x1, z1] = c.rect;
+    capAt(bake(unit.clone(), new Matrix4().compose(new Vector3((x0 + x1) / 2, c.cut + CAP_LIFT + CAP_H / 2, (z0 + z1) / 2), new Quaternion(), new Vector3(x1 - x0 - 2 * CAP_INSET, CAP_H, z1 - z0 - 2 * CAP_INSET))), c.level, true);
+  });
 
   /* ---------- skirting and floor shade ---------- */
   for (const f of frames) {

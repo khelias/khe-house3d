@@ -125,7 +125,7 @@ function bakeProps(d: PropDraw, colorOf: ((part: PropPart) => Color) | null): Bu
 
 /** What a theme draws of a compiled scene (the compiler already left out what the theme's options do not draw), with every band and group on and one season's batches shown. */
 export function themeStats(compiled: CompiledScene, theme: Theme, season: Season = 'summer'): ThemeStats {
-  const fills = compiled.batches.filter((b) => inSeason(b, season)), edges = compiled.edges, props = propDraws(compiled, theme);
+  const fills = compiled.batches.filter((b) => inSeason(b, season)), edges = compiled.edges.filter((e) => inSeason(e, season)), props = propDraws(compiled, theme);
   const keys = new Set([
     ...fills.map((b) => theme.materialKey(b.class, b.band, compiled.finish)), ...edges.map((e) => theme.edgeKey(e.band)), ...props.map((d) => d.materialKey),
   ]);
@@ -148,6 +148,10 @@ export interface AssembledScene {
   setSeason(season: Season): void;
   /** The season shown. */
   readonly season: Season;
+  /** Sets the matrix of a mover's batches (fills and edges): its geometry is in world space at rest, so the identity is where it stands; false when the scene has no such mover. */
+  setMover(id: string, matrix: Matrix4): boolean;
+  /** Shows or hides band `band`'s section caps of the walls cut at their storey's cut (the `cuts` group): shown while the band over the cut is lifted. */
+  setCuts(band: number, on: boolean): void;
   /** The shared fade uniform of a band (the one its materials read). */
   fade(band: number): Fade;
   /**
@@ -195,6 +199,13 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
   const fades = new Map<number, Fade>();
   const materials = new Map<number, Set<Material>>();
   const geometries = new Set<{ dispose(): void }>();
+  const moving = new Map<string, Object3D[]>();
+  const toMove = (id: string, o: Object3D): void => {
+    o.matrixAutoUpdate = false;
+    // the world-space geometry's bounds are where it rests, not where it is driven
+    o.frustumCulled = false;
+    moving.set(id, [...(moving.get(id) ?? []), o]);
+  };
   const bandRoot = (band: number): Group => {
     let g = bandGroups.get(band);
     if (!g) {
@@ -242,7 +253,8 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     const mesh = new Mesh(geometry, m);
     mesh.castShadow = b.cast;
     mesh.receiveShadow = b.receive;
-    mesh.userData = { group: b.group, band: b.band, class: b.class, roles: b.roles, ranges: b.ranges, cast: b.cast, ...(b.season && { season: b.season }) };
+    mesh.userData = { group: b.group, band: b.band, class: b.class, roles: b.roles, ranges: b.ranges, cast: b.cast, ...(b.season && { season: b.season }), ...(b.mover && { mover: b.mover }) };
+    if (b.mover) toMove(b.mover, mesh);
     (b.season ? seasonRoot(b.band, b.season) : bandRoot(b.band)).add(mesh);
   }
   for (const d of propDraws(compiled, theme)) {
@@ -261,8 +273,9 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     const m = theme.edgeMaterial(e.band, fadeOf(e.band));
     track(e.band, m);
     const lines = new LineSegments(e.geometry, m);
-    lines.userData = { group: e.group, band: e.band };
-    bandRoot(e.band).add(lines);
+    lines.userData = { group: e.group, band: e.band, ...(e.season && { season: e.season }), ...(e.mover && { mover: e.mover }) };
+    if (e.mover) toMove(e.mover, lines);
+    (e.season ? seasonRoot(e.band, e.season) : bandRoot(e.band)).add(lines);
   }
   return {
     root,
@@ -279,6 +292,20 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
         if (o instanceof Mesh && o.userData.cast !== undefined) o.castShadow = casts && (o.userData.cast as boolean);
       });
       if (theme.opaqueAtRest) for (const m of materials.get(band) ?? []) if (!m.userData.alwaysTransparent) m.transparent = f > 0 && f < 1;
+    },
+    setMover(id, matrix) {
+      const list = moving.get(id);
+      if (!list) return false;
+      for (const o of list) {
+        o.matrix.copy(matrix);
+        o.matrixWorldNeedsUpdate = true;
+      }
+      return true;
+    },
+    setCuts(band, on) {
+      root.traverse((o) => {
+        if (o.userData.group === 'cuts' && o.userData.band === band) o.visible = on;
+      });
     },
     fade: fadeOf,
     setGroup(id, on) {

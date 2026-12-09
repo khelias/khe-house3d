@@ -9,7 +9,8 @@ import {
 import { WebGPURenderer } from 'three/webgpu';
 import { loadModel, modelFrame } from '../src/core/index.js';
 import { compileScene, finishOf, type MaterialRole } from '../src/compiler/index.js';
-import { SKY_ALT, createRig } from '../src/runtime/index.js';
+import { CarRig, SKY_ALT, createRig } from '../src/runtime/index.js';
+import { nightGoal } from '../src/runtime/glows.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, newFade, themeStats, type Theme } from '../src/materials/index.js';
 import demo from '../tests/house3d/fixture-demo.md?raw';
 import model from '../tests/house3d/fixture-model.md?raw';
@@ -107,11 +108,24 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
   scene.add(assembled.root);
   const fade = params.get('fade');
   if (fade !== null) assembled.setBandFade(compiled.bands - 1, Number(fade));
+  // the layers as the viewer starts them: the camera fans off, the car away unless `car=parked|drive` (drive: `cartime` seconds into the arrival, default 3),
+  // the icicles with the roof and the cut walls' caps while the band over the cut is lifted
+  assembled.setGroup('fans', params.get('fans') === '1');
+  const carMode = params.get('car');
+  if (house.car && compiled.movers.some((m) => m.id === 'car')) {
+    const carRig = new CarRig(house, compiled, assembled);
+    carRig.setLot(modelFrame(house).frame.lotCx, modelFrame(house).frame.lotCz);
+    carRig.setCar(carMode === 'drive' ? 'arrive' : carMode === 'parked' ? 'parked' : 'away', false);
+    for (let t = 0, until = Number(params.get('cartime') ?? 3); carMode === 'drive' && t < until; t += 0.05) carRig.update(0.05);
+  }
+  assembled.setGroup('icicles', assembled.fade(compiled.bands - 1).value > 0.99);
+  for (let k = 0; k < compiled.bands; k++) assembled.setCuts(k <= 0 ? -1 : Math.min(k, compiled.bands) - 1, assembled.fade(Math.min(k, compiled.bands - 1)).value <= 0.99);
 
   // frame the lot and house: not the neighbours and the street, nor the batch holding the ground that runs out to the horizon
   const box = new Box3();
   assembled.root.traverse((o) => {
-    if (o instanceof Mesh && o.userData.group !== 'surroundings' && !(o.userData.roles as string[] | undefined)?.includes('outside')) box.expandByObject(o);
+    // (winter's snow batch holds the sheet over the land round the lot, which the frame leaves out like the land itself)
+    if (o instanceof Mesh && o.userData.group !== 'surroundings' && !(o.userData.season === 'winter' && (o.userData.roles as string[] | undefined)?.includes('snow')) && !(o.userData.roles as string[] | undefined)?.includes('outside')) box.expandByObject(o);
   });
   const mid = box.getCenter(new Vector3()), radius = box.getSize(new Vector3()).length() / 2;
 
@@ -123,6 +137,7 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
     const fixtureNight = new Map((house.fixtures ?? []).map((f) => [f.id, f.night !== false] as const));
     compiled.drivers.forEach((ref, i) => {
       if (ref.startsWith('fixture:') && fixtureNight.get(ref.slice('fixture:'.length)) !== false) theme.setDriver(i, night);
+      else if (ref.startsWith('festive:') || ref === 'car:lamp' || ref === 'on') theme.setDriver(i, nightGoal(ref, night));
     });
   }
 

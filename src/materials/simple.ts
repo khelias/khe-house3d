@@ -26,7 +26,8 @@ const SIMPLE_HOVER = new Color('#24407f');
 const SIMPLE_SEL = new Color('#2b5aa0');
 
 const TONE_OF: Record<MaterialRole, Tone> = {
-  cladding: 'wall', frame: 'wall', base: 'wall', trim: 'wall', chimney: 'wall', interior: 'wall', door: 'wall', floor: 'wall', tile: 'wall', deck: 'wall', paving: 'wall', fence: 'wall', neighbour: 'wall', road: 'wall', timber: 'wall', sand: 'wall', slide: 'wall', nest: 'wall', pad: 'wall', mat: 'wall', net: 'wall', mesh: 'wall', stone: 'wall', cut: 'wall', skirting: 'wall', snow: 'wall', water: 'wall', splash: 'wall', car: 'wall', shade: 'wall', glow: 'wall',
+  cladding: 'wall', frame: 'wall', base: 'wall', trim: 'wall', chimney: 'wall', interior: 'wall', door: 'wall', floor: 'wall', tile: 'wall', deck: 'wall', paving: 'wall', fence: 'wall', neighbour: 'wall', road: 'wall', timber: 'wall', sand: 'wall', slide: 'wall', nest: 'wall', pad: 'wall', mat: 'wall', net: 'wall', mesh: 'wall', stone: 'wall', cut: 'wall', skirting: 'wall', snow: 'wall', water: 'wall', splash: 'wall', car: 'wall', shade: 'wall', glow: 'wall', dust: 'wall', spruce: 'wall', tyre: 'wall', baubleRed: 'wall', baubleGold: 'wall', baubleSilver: 'wall', led: 'wall', wash: 'wall', carLamp: 'wall',
+  fanFill: 'glass',
   roof: 'roof', neighbourRoof: 'roof',
   glass: 'glass', blackGlass: 'glass', screen: 'glass', sheer: 'glass', mirror: 'glass',
   lawn: 'green', outside: 'green', hedge: 'green', crown: 'green', crownUnder: 'green', hedgeUnder: 'green', leafCard: 'green', hedgeCard: 'green', bareCard: 'green', birchCard: 'green', tuft: 'green', needleCard: 'green', frondCard: 'green', trunk: 'green', bark: 'green', pot: 'green', leaf: 'green', bloom: 'green',

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { loadModel } from '../../core/index.js';
 import { compileScene, sceneStats } from '../index.js';
-import type { CompileOptions } from '../types.js';
+import type { CompileOptions, MaterialRole } from '../types.js';
 import { FIXTURES, modelOf } from './parity-helpers.js';
 import { WIREFRAME } from './options.js';
 
@@ -36,7 +36,9 @@ describe('compiled scene budgets (ADR-002 point 8, fixture-demo)', () => {
 
 // What a Foto-high theme asks for: the foliage tier (cards, branches, edge tufts) on top of the lit classes. The class per role
 // is the role itself here (the theme-free count of fills); a theme's own classes only merge more.
-const FOLIAGE: CompileOptions = { classOf: (role) => role, decor: true, edges: false, foliage: 'high' };
+// M3c's roles take the class a lit theme gives them (the lit table puts snow, the tree, the tyres and the car in matt, the baubles in matt, the lights in glow and the dust in sheer).
+const M3C_CLASS: Partial<Record<MaterialRole, string>> = { snow: 'matt', spruce: 'matt', tyre: 'matt', car: 'matt', baubleRed: 'matt', baubleGold: 'matt', baubleSilver: 'matt', led: 'glow', wash: 'glow', carLamp: 'glow', fanFill: 'glow', dust: 'sheer', cut: 'matt', anthracite: 'matt', trunk: 'matt' };
+const FOLIAGE: CompileOptions = { classOf: (role) => M3C_CLASS[role] ?? role, decor: true, edges: false, foliage: 'high' };
 describe('compiled scene budgets with a foliage tier (ADR-002 point 8, fixture-demo)', () => {
   const foto = compileScene(modelOf('fixture-demo.md'), FOLIAGE);
   const seasons = (['summer', 'winter'] as const).map((s) => [s, sceneStats(foto.batches, foto.edges, 0, s)] as const);

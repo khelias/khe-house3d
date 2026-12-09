@@ -59,7 +59,8 @@ export function layerStats(L, id) {
     if (!o.isMesh && !o.isLine && !o.isPoints) return;
     if (o.visible === false) return;
     const s = meshStats(o);
-    const deferred = deferredLayer || DEFERRED_PARTS.has(o.userData.part) || o.isPoints;
+    // the interior's section caps (`cap`) are drawn by v2 (M3c); winter's own caps on hedges, thuja and crowns stay deferred
+    const deferred = deferredLayer || (DEFERRED_PARTS.has(o.userData.part) && !(o.userData.part === 'cap' && id === 'interior')) || o.isPoints;
     if (o.isLine) objects.line++;
     else if (o.isInstancedMesh) objects.instanced++;
     else if (o.isMesh) objects.mesh++;

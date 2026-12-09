@@ -2,7 +2,7 @@
 // and declarative flags; a theme decides what a role looks like.
 import type { HouseModel, ItemLike, PlanFrame, RoofFrame, Storeys, Vec2 } from '../../core/index.js';
 import type { Finish } from '../finish.js';
-import type { DoorRef, FoliageTier, LayerId, Part, Slot } from '../types.js';
+import type { DoorRef, FoliageTier, LayerId, Mover, Part, Slot } from '../types.js';
 
 export interface BuildContext {
   model: HouseModel;
@@ -19,6 +19,10 @@ export interface BuildContext {
   slots: Slot[];
   /** Exterior door openings collected by the doorglow builder, for the runtime's door-alert driver and ghost hook. */
   doors: DoorRef[];
+  /** The pieces the runtime moves (the car, the drive gate's leaves), collected by the builders that make them. */
+  movers: Mover[];
+  /** What the builders before this one emitted (the winter layer finds the walls behind its lights in it). */
+  built: Part[];
   /** A wall's, room's or chimney's storey: its level, else the ground's. */
   levelOf: (o: { level?: number }) => number;
   /** A piece of furniture's or a fixture's storey. */

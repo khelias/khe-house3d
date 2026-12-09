@@ -9,6 +9,16 @@ import type { OverlayMarker, Vec3 } from './overlay.js';
 export const DOOR_MATCH = 1.6;
 const DOOR_SHOWN = 0.99;
 const DOOR_EASE = 15;
+/** The festive LEDs' share by day (v1 LED_DAY_LEVEL) and the car's lamps' (v1 holds them at 0.6; M3c lets the night take them to 1). */
+export const LED_DAY_LEVEL = 0.35, LAMP_DAY_LEVEL = 0.6;
+
+/** What a driver ref aims at for a night grade (0 day, 1 night), for the refs the night alone sets: the festive lights, the car's lamps, a constant `on`. */
+export function nightGoal(ref: string, night: number): number {
+  if (ref === 'festive:led') return LED_DAY_LEVEL + (1 - LED_DAY_LEVEL) * night;
+  if (ref === 'car:lamp') return LAMP_DAY_LEVEL + (1 - LAMP_DAY_LEVEL) * night;
+  if (ref === 'on') return 1;
+  return night;
+}
 
 export interface DriverSink {
   setDriver?(index: number, value: number): void;
@@ -85,7 +95,7 @@ export class GlowDrivers {
     const doorStep = Math.max(k, 1 - Math.exp(-dt * DOOR_EASE));
     for (let i = 0; i < this.drivers.length; i++) {
       const ref = this.drivers[i]!;
-      let goal = night, step = k;
+      let goal = nightGoal(ref, night), step = k;
       if (ref.startsWith('fixture:')) {
         const id = ref.slice('fixture:'.length);
         goal = this.bound.has(id) ? this.bound.get(id)! : this.fixtureNight.get(id) === false ? 0 : night;

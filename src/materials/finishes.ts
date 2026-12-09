@@ -26,6 +26,8 @@ export const REAL_COLORS: Record<MaterialRole, string> = {
   splash: '#ecebe6', rattan: '#b89568', car: '#2f3336', shade: '#000000', glow: '#ffc27a',
   // v1's under-bodies and card tints (photo.js CROWN_UNDER, HEDGE_UNDER, LEAF, the bare twigs'); a tuft and a frond carry their own colours
   crownUnder: '#1f2a19', hedgeUnder: '#26331f', leafCard: '#738e5c', hedgeCard: '#738e5c', bareCard: '#8a7f76', birchCard: '#7a6566',
+  // M3c: v1's kit.js REAL for the tree and the snow's dust, the lights' warm tints (winter.js LED, WASH), the car's lamps and the fans' line colour (C.line)
+  dust: '#f1f4f7', spruce: '#2b4a2f', baubleRed: '#a8232c', baubleGold: '#d0a038', baubleSilver: '#c4c8cd', tyre: '#2f3336', led: '#ffd59a', wash: '#ffb466', carLamp: '#ffffff', fanFill: '#6fe3ff',
   tuft: '#ffffff', needleCard: '#44633d', frondCard: '#ffffff',
 };
 

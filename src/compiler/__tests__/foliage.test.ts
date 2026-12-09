@@ -30,7 +30,7 @@ describe.each(TIERS)('foliage tier %s', (tier) => {
   test.each(FIXTURES)('cards, twigs and branches match v1 on %s', (f) => {
     const all = parts(f, tier), want = v1(f, tier);
     matches('crown cards', all.filter((p) => p.role === 'leafCard'), want.crownCards, true);
-    matches('hedge cards', all.filter((p) => p.role === 'hedgeCard'), want.hedgeCards, true);
+    matches('hedge cards', all.filter((p) => p.role === 'hedgeCard' && p.tag !== 'cards-winter'), want.hedgeCards, true);
     matches('twig cards', all.filter((p) => p.role === 'bareCard' || p.role === 'birchCard'), want.twigCards, true);
     matches('branches', all.filter((p) => p.layer === 'trees' && p.tag === 'branch'), want.branches, false);
   });
@@ -48,7 +48,8 @@ describe('what the tier draws on fixture-demo', () => {
     expect([...of('bareCard'), ...of('birchCard')].every((p) => p.season === 'winter' && p.cast)).toBe(true);
     expect(of('birchCard')).toHaveLength(trees.filter((t) => t.kind === 'birch').length);
     expect(of('bareCard')).toHaveLength(trees.filter((t) => t.kind !== 'birch').length);
-    expect(of('hedgeCard').every((p) => p.season === undefined && p.cast)).toBe(true);
+    // a hedge's top is summer's, its sides come twice, in the leaf tint and in winter's (a colour attribute)
+    expect(of('hedgeCard').every((p) => p.cast && (p.tag === 'cards-winter' ? p.season === 'winter' : p.season === 'summer'))).toBe(true);
     expect(of('hedgeUnder').every((p) => p.season === undefined && p.cast)).toBe(true);
   });
   test('the dark body is the crown shrunk to 0.8 about its centre', () => {
@@ -75,9 +76,9 @@ describe('what the tier draws on fixture-demo', () => {
 });
 
 describe('without a tier', () => {
-  test('no card, twig, branch or tuft is built and no part has a season', () => {
+  test("no card, twig, branch or tuft is built and no part has a season but the winter layer's", () => {
     const all = collectParts(modelOf('fixture-demo.md'));
-    expect(all.some((p) => p.season !== undefined)).toBe(false);
+    expect(all.some((p) => p.season !== undefined && p.layer !== 'winter' && p.role !== 'snow')).toBe(false);
     expect(all.some((p) => ['leafCard', 'hedgeCard', 'bareCard', 'birchCard', 'crownUnder', 'hedgeUnder', 'tuft'].includes(p.role))).toBe(false);
   });
   test('the same model gives the same cards twice', () => {

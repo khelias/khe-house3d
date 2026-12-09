@@ -35,6 +35,8 @@ const shots: { name: string; fixture: string; viewport: { width: number; height:
   { name: 'storeys-desktop', fixture: 'fixture-storeys', viewport: DESKTOP },
   { name: 'demo-desktop-fade-half', fixture: 'fixture-demo', viewport: DESKTOP, fade: 0.5 },
   { name: 'demo-desktop-fade-off', fixture: 'fixture-demo', viewport: DESKTOP, fade: 0 },
+  // a lifted storey shows the section caps of its cut walls
+  { name: 'storeys-desktop-fade-off', fixture: 'fixture-storeys', viewport: DESKTOP, fade: 0 },
 ];
 
 // Night (the sun 8 degrees under the horizon): the moon, the night sky and hemisphere. Through WebGL2 there are no real
@@ -119,7 +121,7 @@ test('runtime page loads', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&sun=-8');
+  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&sun=-8&season=summer');
   await page.waitForFunction(() => /quality:/.test(document.getElementById('stats')?.textContent ?? ''), null, { timeout: 60_000 });
   expect(errors, 'console errors').toEqual([]);
 });
@@ -127,7 +129,7 @@ test('runtime page loads', async ({ page }) => {
 // An orbit draws once a frame: the controls' 'change' fires inside every moving frame, and once that
 // scheduled a second frame the draws doubled each frame (2, 3, 5, 9, ... 121). Simple has no shadow pass.
 test('an orbit draws once a frame', async ({ page }) => {
-  await page.goto('/runtime.html?theme=simple&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0');
+  await page.goto('/runtime.html?theme=simple&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0&season=summer');
   await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
   await page.evaluate(() => {
     const w = window as unknown as { runtime: { viewer: { renderer: { render: (...a: unknown[]) => unknown } } }; __draws: number; __perFrame: number[]; __count: boolean };
@@ -166,7 +168,7 @@ test('picture runtime-markers', async ({ page }) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize(DESKTOP);
-  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&markers=1&panel=0&level=0');
+  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&markers=1&panel=0&level=0&season=summer');
   await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
   await page.waitForTimeout(500);
   await expect(page).toHaveScreenshot('real-runtime-markers.png', { timeout: 15_000 });
@@ -180,7 +182,7 @@ for (const [name, sun] of [['real-runtime-rooms', 40], ['real-runtime-rooms-nigh
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize(DESKTOP);
-    await page.goto(`/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&level=0&warm=r1&select=r2&sun=${sun}`);
+    await page.goto(`/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&level=0&warm=r1&select=r2&sun=${sun}&season=summer`);
     await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
     const pt = await page.evaluate(() => {
       const w = window as unknown as {
@@ -218,7 +220,7 @@ test('picture real-runtime-door-alert', async ({ page }) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize(DESKTOP);
-  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&door=1&sun=-8');
+  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&door=1&sun=-8&season=summer');
   await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
   await expect(page).toHaveScreenshot('real-runtime-door-alert.png', { timeout: 15_000 });
   expect(errors, 'console errors').toEqual([]);
@@ -253,4 +255,26 @@ test.describe('pattern keeps the mean colour', () => {
       on.forEach((v, k) => expect(Math.abs(v - off[k]!) / off[k]!, `channel ${k}: ${v} vs ${off[k]}`).toBeLessThanOrEqual(0.06));
     });
   }
+});
+
+// M3c: winter (snow, icicles, the Christmas tree and the lawn's snow; the night's lights), the car arriving, the camera fans.
+// Every shot names its season, its sky and, for the car, its place in the drive: the page never reads the clock.
+test.describe('winter, the car and the fans', () => {
+  const shot = (name: string, query: string, viewport = DESKTOP): void => {
+    test(`picture ${name}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const errors = await open(page, `${query}${FLAT}`);
+      await expect(page).toHaveScreenshot(`${name}.png`);
+      expect(errors, 'console errors').toEqual([]);
+    });
+  };
+  shot('real-demo-winter-night', 'theme=real&fixture=fixture-demo&view=iso&sun=-8&season=winter');
+  shot('real-demo-winter-day', 'theme=real&fixture=fixture-demo&view=iso&season=winter');
+  shot('photo-demo-winter-day', 'theme=photo&fixture=fixture-demo&view=iso&sky=day&season=winter');
+  shot('photo-demo-winter-night-phone', 'theme=photo&fixture=fixture-demo&view=iso&sky=dusk&sun=-8&season=winter', PHONE);
+  // the car on its way in through the gate, 3 s into the arrival (the gate has opened, the car has moved)
+  shot('photo-demo-car-drive', 'theme=photo&fixture=fixture-demo&view=iso&sky=day&season=summer&car=drive&cartime=3');
+  shot('real-demo-car-parked-night', 'theme=real&fixture=fixture-demo&view=iso&sun=-8&season=summer&car=parked');
+  shot('simple-demo-car-fans', 'theme=simple&fixture=fixture-demo&view=iso&car=parked&fans=1');
+  shot('real-demo-fans', 'theme=real&fixture=fixture-model&view=iso&fans=1');
 });

@@ -21,14 +21,17 @@ describe('interior layer facts', () => {
       for (const p of parts) {
         expect(ROLES as readonly string[], `${fixture} role ${p.role}`).toContain(p.role);
         expect(p.layer).toBe('interior');
-        expect(p.group).toBe('static');
+        expect(['static', 'cuts']).toContain(p.group);
       }
     }
   });
 
-  test('skirting receives light, furniture only receives (the shadow budget), caps are deferred', () => {
+  test('skirting receives light, furniture only receives (the shadow budget), the section caps are lit decor on the cut role', () => {
     const parts = collectParts(modelOf('fixture-demo.md'), 'interior');
-    expect(parts.some((p) => p.tag === 'cap')).toBe(false);
+    const caps = parts.filter((p) => p.tag === 'cap');
+    expect(caps.length).toBeGreaterThan(0);
+    expect(caps.every((p) => p.role === 'cut' && p.decor && !p.cast && p.receive)).toBe(true);
+    expect(caps.every((p) => p.group === 'static' || p.group === 'cuts')).toBe(true);
     expect(parts.filter((p) => p.tag === 'skirting').every((p) => p.role === 'skirting' && p.receive && !p.cast)).toBe(true);
     expect(parts.filter((p) => p.tag === 'furniture').every((p) => !p.cast && p.receive)).toBe(true);
   });

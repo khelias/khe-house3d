@@ -35,7 +35,7 @@ describe('trees', () => {
   test('one crown and one trunk per tree, no cards or bare crowns', () => {
     expect(parts.filter((p) => p.tag === 'crown')).toHaveLength(trees.length);
     expect(parts.filter((p) => p.tag === 'trunk')).toHaveLength(trees.length);
-    expect(tagsOf(parts)).toEqual(['branch', 'crown', 'trunk']);
+    expect(tagsOf(parts)).toEqual(['branch', 'cap', 'crown', 'trunk']);
   });
   test('a birch has a bark trunk and no branches, the others a plain trunk and three', () => {
     const kinds = trees.map((t) => t.kind);

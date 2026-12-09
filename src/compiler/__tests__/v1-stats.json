@@ -241,7 +241,7 @@
    "total": {
     "objects": 877,
     "lines": 15,
-    "triangles": 36378
+    "triangles": 36474
    },
    "layers": {
     "ground": {
@@ -415,20 +415,20 @@
     "interior": {
      "objects": 13,
      "lines": 0,
-     "deferredObjects": 1,
-     "deferredTriangles": 96,
-     "triangles": 1230,
-     "materials": 11,
-     "area": 187.931261,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 1326,
+     "materials": 12,
+     "area": 200.889661,
      "bbox": [
       [
-       22.199999,
+       21.805,
        0,
-       2.2
+       1.805
       ],
       [
-       36.800002,
-       2.1,
+       37.194999,
+       2.712,
        21.800001
       ]
      ]
@@ -788,7 +788,7 @@
    "total": {
     "objects": 214,
     "lines": 1,
-    "triangles": 7682
+    "triangles": 7694
    },
    "layers": {
     "ground": {
@@ -857,20 +857,20 @@
     "interior": {
      "objects": 14,
      "lines": 0,
-     "deferredObjects": 2,
-     "deferredTriangles": 12,
-     "triangles": 1142,
-     "materials": 12,
-     "area": 199.40205,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 1154,
+     "materials": 14,
+     "area": 201.32185,
      "bbox": [
       [
-       0,
+       -0.195,
        0,
        0
       ],
       [
        21,
-       3.75,
+       5.612,
        14
       ]
      ]
@@ -1058,7 +1058,7 @@
    "total": {
     "objects": 186,
     "lines": 1,
-    "triangles": 8200
+    "triangles": 8224
    },
    "layers": {
     "ground": {
@@ -1116,21 +1116,21 @@
     "interior": {
      "objects": 26,
      "lines": 0,
-     "deferredObjects": 3,
-     "deferredTriangles": 24,
-     "triangles": 2244,
-     "materials": 23,
-     "area": 291.040662,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 2268,
+     "materials": 26,
+     "area": 294.842763,
      "bbox": [
       [
        0,
        -2.6,
-       0
+       -0.195
       ],
       [
-       10,
+       10.195,
        3.65,
-       8
+       8.195
       ]
      ]
     },
@@ -1484,7 +1484,7 @@
    "total": {
     "objects": 846,
     "lines": 13,
-    "triangles": 39432
+    "triangles": 39588
    },
    "layers": {
     "ground": {
@@ -1658,21 +1658,21 @@
     "interior": {
      "objects": 38,
      "lines": 0,
-     "deferredObjects": 1,
-     "deferredTriangles": 156,
-     "triangles": 6574,
-     "materials": 36,
-     "area": 437.517973,
+     "deferredObjects": 0,
+     "deferredTriangles": 0,
+     "triangles": 6730,
+     "materials": 37,
+     "area": 453.302873,
      "bbox": [
       [
-       0.2,
+       -0.195,
        0,
-       0.2
+       -0.195
       ],
       [
        15.8,
-       2.4,
-       9.8
+       2.712,
+       10.195
       ]
      ]
     },

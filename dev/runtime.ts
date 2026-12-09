@@ -1,7 +1,7 @@
 // The runtime viewer on a page: theme, storey, sun and night, the layers (Tulevik is `future`), markers,
 // the governor's level and frame time. Laptop-only; `npm run dev:build` bundles it.
 // For the picture tests: &markers=1 (the sample markers on) &governor=0 (a fixed pixel ratio) &panel=0 (no panel); window.__ready is set at the first idle.
-// ?fixture=fixture-demo &theme=simple|real|photo &season=auto|summer|winter (default auto: by the date) &sun=<degrees> &level=<k|roof> &forcewebgl=1 &nowarm=1 (skip the warm-up compile) &off=future (Tulevik starts off)
+// ?fixture=fixture-demo &car=away|parked|arrive &snowfall=1 &off=future,car,fans,winter &theme=simple|real|photo &season=auto|summer|winter (default auto: by the date) &sun=<degrees> &level=<k|roof> &forcewebgl=1 &nowarm=1 (skip the warm-up compile) &off=future (Tulevik starts off)
 import { TimestampQuery } from 'three/webgpu';
 import { createViewer, type SeasonChoice, type Viewer } from '../src/runtime/index.js';
 import demo from '../tests/house3d/fixture-demo.md?raw';
@@ -50,7 +50,9 @@ async function show(): Promise<void> {
     ...(query.has('clustered') && { clustered: query.get('clustered') === '1' }),
     ...(padLights !== undefined && { padLights }),
     onIdle: () => { if (mounted) (window as unknown as { __ready?: boolean }).__ready = true; },
-    off: query.get('off') === 'future' ? ['future'] : [],
+    off: (query.get('off') ?? '').split(',').filter((x): x is 'future' | 'car' | 'fans' | 'winter' => ['future', 'car', 'fans', 'winter'].includes(x)),
+    snowfall: query.get('snowfall') === '1',
+    ...(['away', 'parked', 'arrive'].includes(query.get('car') ?? '') && { car: query.get('car') as 'away' | 'parked' | 'arrive' }),
     level: level === null || level === 'roof' ? null : Number(level),
   });
   if (mine !== token) { v.dispose(); return; }
@@ -66,6 +68,12 @@ async function show(): Promise<void> {
     label.append(box, id === 'future' ? 'future (Tulevik)' : id);
     return label;
   }));
+  // the car: out of sight, parked, or driving in through the gate
+  for (const state of ['away', 'parked', 'arrive'] as const) {
+    const b = Object.assign(document.createElement('button'), { textContent: `car ${state}` });
+    b.addEventListener('click', () => v.setCar(state));
+    layers.append(b);
+  }
   stats = window.setInterval(() => {
     const q = v.quality(), s = v.assembled.stats();
     el('stats').textContent = `${v.season()}: ${s.drawCalls} draws, ${s.shadowDraws} shadow, ${s.triangles} tris, ${s.materials} materials, ${v.lights.lights.length} real lights\n` +

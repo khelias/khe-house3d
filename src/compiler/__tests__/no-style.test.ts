@@ -26,7 +26,8 @@ describe('src/compiler holds no style switch', () => {
     expect(sources.filter(([, c]) => re.test(c)).map(([n]) => n)).toEqual([]);
   });
   test('`look` is read as model.look in finish.ts only', () => {
-    const offenders = sources.filter(([n, c]) => /\blook\b/.test(n === 'finish.ts' ? c.replace(/\bmodel\.look\b/g, '') : c)).map(([n]) => n);
+    // (fans.ts reads a device's `look`, the direction a camera faces: data, not style)
+    const offenders = sources.filter(([n, c]) => !n.endsWith('fans.ts') && /\blook\b/.test(n === 'finish.ts' ? c.replace(/\bmodel\.look\b/g, '') : c)).map(([n]) => n);
     expect(offenders).toEqual([]);
     expect(sources.find(([n]) => n === 'finish.ts')![1]).toMatch(/\bmodel\.look\b/);
   });

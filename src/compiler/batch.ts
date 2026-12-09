@@ -6,7 +6,7 @@ import { BufferAttribute, BufferGeometry, EdgesGeometry, Float32BufferAttribute 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Finish } from './finish.js';
 import { sceneStats } from './stats.js';
-import { ROLES, batchKey, type Batch, type CompileOptions, type CompiledScene, type DoorRef, type EdgeBatch, type GroupId, type LightAnchor, type MaterialRole, type Part, type Range, type Slot } from './types.js';
+import { ROLES, batchKey, edgeKey, type Batch, type CompileOptions, type CompiledScene, type DoorRef, type EdgeBatch, type GroupId, type LightAnchor, type MaterialRole, type Mover, type Part, type Range, type Season, type Slot } from './types.js';
 
 /** Where v1's `EdgesGeometry` threshold sits: faces turning less than this draw no line. */
 export const EDGE_THRESHOLD_DEG = 15;
@@ -50,7 +50,7 @@ export const drawn = (p: Pick<Part, 'decor' | 'plain' | 'replaces'>, o: Pick<Com
   (o.decor || !p.decor) && (!o.decor || !p.plain) && !(p.replaces !== undefined && o.replace?.includes(p.replaces));
 
 export function batchParts(
-  all: readonly Part[], bands: number, options: CompileOptions, finish: Finish, slots: readonly Slot[] = [], started = performance.now(), anchors: readonly LightAnchor[] = [], rooms = 0, doors: readonly DoorRef[] = [],
+  all: readonly Part[], bands: number, options: CompileOptions, finish: Finish, slots: readonly Slot[] = [], started = performance.now(), anchors: readonly LightAnchor[] = [], rooms = 0, doors: readonly DoorRef[] = [], movers: readonly Mover[] = [],
 ): CompiledScene {
   const parts = all.filter((p) => drawn(p, options));
   const byKey = new Map<string, Part[]>(), classes = new Map<MaterialRole, string>();
@@ -94,26 +94,26 @@ export function batchParts(
     const roles = [...new Set<MaterialRole>(list.map((p) => p.role))];
     batches.push({
       key, group: first.group, band: first.band, class: cls, roles,
-      cast: first.cast, receive: first.receive, ...(first.season && { season: first.season }),
+      cast: first.cast, receive: first.receive, ...(first.season && { season: first.season }), ...(first.mover && { mover: first.mover }),
       geometry: merged(geos, key), ranges, parts: list.length,
     });
   }
   const edges: EdgeBatch[] = [];
   if (options.edges) {
-    const outlines = new Map<string, { group: GroupId; band: number; geos: BufferGeometry[] }>();
+    const outlines = new Map<string, { group: GroupId; band: number; season?: Season; mover?: string; geos: BufferGeometry[] }>();
     for (const p of parts) {
       if (p.edges !== 'solid' || !p.geometry.attributes.position || vertices(p.geometry) === 0) continue;
-      const key = `${p.group}|${p.band}`;
-      const e = outlines.get(key) ?? { group: p.group, band: p.band, geos: [] };
+      const key = edgeKey(p);
+      const e = outlines.get(key) ?? { group: p.group, band: p.band, ...(p.season && { season: p.season }), ...(p.mover && { mover: p.mover }), geos: [] };
       const lines = new EdgesGeometry(p.geometry, EDGE_THRESHOLD_DEG);
       if (vertices(lines)) e.geos.push(lines);
       outlines.set(key, e);
     }
-    for (const [key, e] of outlines) if (e.geos.length) edges.push({ key, group: e.group, band: e.band, geometry: merged(e.geos, key) });
+    for (const [key, e] of outlines) if (e.geos.length) edges.push({ key, group: e.group, band: e.band, ...(e.season && { season: e.season }), ...(e.mover && { mover: e.mover }), geometry: merged(e.geos, key) });
   }
   for (const p of all) p.geometry.dispose();
   const kept = slots.filter((s) => options.replace?.includes(s.kind));
   const groups = [...new Set([...batches.map((b) => b.group), ...edges.map((e) => e.group), ...kept.map((s) => s.group)])];
   const keptDoors = doors.filter((d) => driverIndex.has(d.ref));
-  return { batches, edges, bands, rooms: maxRoom + 1, finish, slots: kept, anchors: [...anchors], drivers, doors: keptDoors, groups, stats: sceneStats(batches, edges, performance.now() - started) };
+  return { batches, edges, bands, rooms: maxRoom + 1, finish, slots: kept, anchors: [...anchors], drivers, doors: keptDoors, movers: movers.filter((m) => batches.some((b) => b.mover === m.id) || edges.some((e) => e.mover === m.id)), groups, stats: sceneStats(batches, edges, performance.now() - started) };
 }

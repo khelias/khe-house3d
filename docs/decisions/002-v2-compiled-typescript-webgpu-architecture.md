@@ -47,7 +47,17 @@ consumers have moved (estate ADR-053):
    node materials, one cached material per class and band; and a runtime (`src/runtime/`) with the renderer, camera, markers, night lights and quality governor.
    The runtime imports the compiler and the themes through their indexes and
    three's addons; the domain layer, the compiler and the themes never import it
-   (ESLint enforces it).
+   (ESLint enforces it). Amended 2026-12-09 (M3c): a few batches are **movers**:
+   a part with a `mover` id compiles into a batch of its own (fills and edges
+   alike, the key carrying the mover and the season), its geometry in world
+   space at rest, and the runtime sets that mesh's matrix (the car, and the
+   drive gate's leaves: a sliding leaf by a translation, a swing leaf by a
+   turn about its hinge). They stand in the ground band's materials and do not
+   fade: the car shows and hides with its group, so it adds no material to the
+   Foto budget of 40. The one thing the compiler does not build is the
+   **snowfall**, a runtime mesh whose flakes fall in the vertex stage; it is
+   drawn in winter only, never with reduced motion, and keeps the frame loop
+   drawing while it shows.
 4. **WebGPU first, WebGL2 as the fallback,** through three.js's
    `WebGPURenderer` and its node materials, which compile to both. Real
    night lights use `ClusteredLighting`, sized to the light rig, where WebGPU
@@ -70,7 +80,10 @@ consumers have moved (estate ADR-053):
    the lit themes. SimpleTheme's fills stay translucent at rest, as the v1
    simple style's do, and a lit theme's glass and glows are translucent too:
    those are the exceptions, and the budget on permanently transparent
-   draws (at most 25) is asserted for the lit themes only.
+   draws (at most 25) is asserted for the lit themes only. Amended 2026-12-09
+   (M3c): the snow's dust over paving and decks (class `sheer`), the camera fans'
+   fill and outline (`glow`) and the snowfall are translucent at rest too, and
+   count against the 25.
 7. **An adaptive quality governor** scales pixel ratio and effects from the
    measured frame time instead of guessing a tier from the device. Its input is
    a rolling median of about 30 frames against a 45 fps budget: it drops a level

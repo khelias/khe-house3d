@@ -35,7 +35,7 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   bounding box, objects, materials, parts v2 defers left out) and, in a
   `foliage` block per fixture and tier, what v1's Foto draws as leaf, hedge and
   twig cards and bare-crown branches (`foliage.test.ts` reads it);
-  `src/compiler/__tests__/v1-stats.json` is its `--json` output, which the
+  `src/compiler/__tests__/v1-stats.json` is its `--json` output (the interior's section caps are counted since M3c; winter, car, fans, flakes and the Points tally are still deferred), which the
   compiler's parity tests read: regenerate it when v1's geometry or the
   deferred lists change.
 - `npm run dev:build -- --outDir DIR --emptyOutDir` bundles `dev/compiled.html`,
@@ -186,7 +186,13 @@ src/compiler/      v2's scene compiler: a model becomes parts (a semantic role,
                    replaced props as slots, and a foliage tier: leaf and twig
                    cards, bare crowns' branches, hedge cards and edge tufts, in
                    build/foliage.ts and build/tufts.ts), a season in the batch
-                   key for the parts one season draws, and edge batches; imports
+                   key for the parts one season draws, movers (build/car.ts and
+                   the drive gate in build/gates.ts: a mover id in the key, the
+                   geometry in world space at rest, the runtime sets the matrix),
+                   winter (build/winter.ts with winter-snow.ts and winter-lights.ts:
+                   snow, icicle LEDs and halos as glow quads, the Christmas tree),
+                   build/fans.ts (a camera fan per device with a look) and the
+                   interior's section caps (group `cuts`, one batch per band), and edge batches; imports
                    three's core classes only; __tests__/ holds the parity suite against
                    v1-stats.json, the budgets and a scan that keeps style out of
                    the builders
@@ -206,6 +212,9 @@ src/runtime/       v2's runtime shell on top of the themes: `createViewer` (rend
                    picking/hover/tinting (`setSelection`), glow drivers and door
                    alert ghost, the marker overlay and the adaptive quality
                    governor (driving pixel ratio, shadows and lights),
+                   the car and the drive gate in motion (car.ts: setCar,
+                   carState, carScreen), the snowfall (snowfall.ts: an option,
+                   winter only, never with reduced motion),
                    ClusteredLighting on WebGPU; its own tsconfig has the DOM lib, and core,
                    compiler and materials never import it
 dev/               the laptop-only dev pages over the compiler, the themes and the

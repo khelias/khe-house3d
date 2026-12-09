@@ -4,14 +4,14 @@
 import type { BufferGeometry } from 'three';
 import type { Finish } from './finish.js';
 
-/** The layers the compiler draws (v1's layer ids, minus the animated ones, which move in M3c). */
-export const LAYER_IDS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'fixtures', 'lights', 'future', 'doorglow'] as const;
+/** The layers the compiler draws (v1's layer ids; `winter`, `car` and `fans` are M3c's). */
+export const LAYER_IDS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'fixtures', 'lights', 'future', 'winter', 'car', 'fans', 'doorglow'] as const;
 export type LayerId = (typeof LAYER_IDS)[number];
 
 /**
  * Surface roles: what a theme colours alike. They are v1's surface names (kit.js REAL), so a lit
  * theme can take a model's `look.surfaces` by name; `splash` is the kitchen wall's tile role,
- * drawn in linen's colour, and `shade` the floor's soft gradient along the walls (a theme draws it translucent). `crownUnder` and `hedgeUnder` are the dark bodies under a foliage tier's cards, `leafCard`, `hedgeCard`, `bareCard`, `birchCard` the cards on crowns, hedges and bare crowns, `tuft` a grass tuft, `needleCard` and `frondCard` the cut cards of a thuja's needles and a fern's fronds (a theme draws the last two on its prop parts). `glow` is an emissive night light (a bulb, an LED line, the tub's water, a pool of light on the ground: its uv at (0.5, 0.5) is full, a plane's own 0 to 1 fades to its edge, its `color` attribute dims it); decor, drawn by lit themes and brought up by the night. Winter's, the car's and the door glow's surfaces are not here.
+ * drawn in linen's colour, and `shade` the floor's soft gradient along the walls (a theme draws it translucent). `crownUnder` and `hedgeUnder` are the dark bodies under a foliage tier's cards, `leafCard`, `hedgeCard`, `bareCard`, `birchCard` the cards on crowns, hedges and bare crowns, `tuft` a grass tuft, `needleCard` and `frondCard` the cut cards of a thuja's needles and a fern's fronds (a theme draws the last two on its prop parts). `glow` is an emissive night light (a bulb, an LED line, the tub's water, a pool of light on the ground: its uv at (0.5, 0.5) is full, a plane's own 0 to 1 fades to its edge, its `color` attribute dims it); decor, drawn by lit themes and brought up by the night. `dust` is the snow's translucent dusting over paving and decks; `spruce`, `baubleRed`, `baubleGold` and `baubleSilver` dress the Christmas tree; `led` is a festive LED or its halo and `wash` the light it throws on a wall; `tyre`, `carLamp` are the car's, `fanFill` a camera fan (fill and outline). The door glow's surface is not here.
  */
 export const ROLES = [
   'cladding', 'roof', 'frame', 'base', 'trim', 'chimney', 'unit', 'glass', 'interior', 'door', 'floor', 'tile', 'deck', 'paving',
@@ -23,13 +23,13 @@ export const ROLES = [
   'pot', 'leaf', 'bloom', 'canvas', 'artA', 'artB', 'artC', 'artD',
   'brushGround', 'brushA', 'brushB', 'brushC', 'brushD',
   'snow', 'water', 'tubWood', 'tubLiner', 'splash', 'rattan', 'car', 'shade',
-  'glow',
+  'glow', 'dust', 'spruce', 'baubleRed', 'baubleGold', 'baubleSilver', 'tyre', 'led', 'wash', 'carLamp', 'fanFill',
   'crownUnder', 'hedgeUnder', 'leafCard', 'hedgeCard', 'bareCard', 'birchCard', 'tuft', 'needleCard', 'frondCard',
 ] as const;
 export type MaterialRole = (typeof ROLES)[number];
 
-/** The groups a viewer switches as a whole; `static` is everything that is always on. */
-export const GROUP_IDS = ['static', 'surroundings', 'trees', 'future'] as const;
+/** The groups a viewer switches as a whole; `static` is everything that is always on. `icicles` is the roof-height festive lights, which the runtime hides while the roof is not fully shown (they are not a layer a user switches). `cuts` is the section caps of the walls cut at a storey's cut, one batch per band: the runtime shows them while the band over the cut is lifted. */
+export const GROUP_IDS = ['static', 'surroundings', 'trees', 'future', 'car', 'fans', 'icicles', 'cuts'] as const;
 export type GroupId = (typeof GROUP_IDS)[number];
 
 /** The season a part is drawn in; a part without one is drawn all year. */
@@ -50,6 +50,8 @@ export interface Part {
   receive: boolean;
   /** Drawn in this season only (a crown's cards in summer, a bare crown's twig cards in winter); absent: all year. */
   season?: Season;
+  /** Moves as one piece: the id of a mover (`Scene.movers`), which the runtime sets a matrix on; its geometry is in world space at rest (matrix identity). */
+  mover?: string;
   /** `'solid'`: a theme that draws edges outlines it (EdgesGeometry at 15 degrees). */
   edges: 'solid' | 'none';
   /** A theme may leave it out: v1 draws it in a lit style only. */
@@ -103,6 +105,8 @@ export interface Batch {
   receive: boolean;
   /** The season every part of the batch is drawn in; absent: all year. */
   season?: Season;
+  /** The mover every part of the batch belongs to; absent: it stands still. */
+  mover?: string;
   /** Non-indexed; position, normal, uv, room (-1 for none) and `role` (the role's index in ROLES) always, `color` when a part has it. */
   geometry: BufferGeometry;
   ranges: Range[];
@@ -114,6 +118,9 @@ export interface EdgeBatch {
   key: string;
   group: GroupId;
   band: number;
+  /** As the fill batch's: the season it is drawn in and the mover it moves with. */
+  season?: Season;
+  mover?: string;
   geometry: BufferGeometry;
 }
 
@@ -184,6 +191,23 @@ export interface LightAnchor {
   penumbra?: number;
 }
 
+/** A piece the runtime moves: a matrix set on every batch with its id (the geometry is in world space at rest). */
+export interface Mover {
+  id: string;
+  /** `car`: the matrix takes the car from its parked pose; `slide` and `swing`: a gate leaf. */
+  kind: 'car' | 'slide' | 'swing';
+  /** The point it turns about at rest: the parked car's foot (x, 0, z), a swing leaf's hinge. */
+  pivot: readonly [number, number, number];
+  /** The car's heading at rest, radians about y (v1's `atan2(-tz, tx)`). */
+  yaw?: number;
+  /** A sliding leaf's travel when fully open, metres [x, z]. */
+  travel?: readonly [number, number];
+  /** A swing leaf's turn about its hinge when fully open, radians. */
+  turn?: number;
+  /** The gate the leaf belongs to (its index in `site.gates`). */
+  gate?: number;
+}
+
 export interface CompiledScene {
   batches: Batch[];
   edges: EdgeBatch[];
@@ -201,6 +225,8 @@ export interface CompiledScene {
   drivers: string[];
   /** Exterior door openings with their driver refs and ghost points for door-alert markers. */
   doors: DoorRef[];
+  /** The pieces the runtime moves, by id. */
+  movers: Mover[];
   /** The groups that hold at least one batch. */
   groups: GroupId[];
   stats: CompileStats;
@@ -209,8 +235,11 @@ export interface CompiledScene {
 /** Whether a batch is drawn in the season: one without a season is drawn in both. */
 export const inSeason = (b: Pick<Batch, 'season'>, season: Season): boolean => b.season === undefined || b.season === season;
 
-export const batchKey = (p: Pick<Part, 'group' | 'band' | 'cast' | 'receive' | 'season'>, cls: MaterialClass): string =>
-  `${p.group}|${p.band}|${cls}|${p.cast ? 1 : 0}${p.receive ? 1 : 0}${p.season ? `|${p.season}` : ''}`;
+export const batchKey = (p: Pick<Part, 'group' | 'band' | 'cast' | 'receive' | 'season' | 'mover'>, cls: MaterialClass): string =>
+  `${p.group}|${p.band}|${cls}|${p.cast ? 1 : 0}${p.receive ? 1 : 0}${p.season ? `|${p.season}` : ''}${p.mover ? `|@${p.mover}` : ''}`;
+
+/** The key of the outlines of one (group, band, season, mover): none of the last two for a part that has neither. */
+export const edgeKey = (p: Pick<Part, 'group' | 'band' | 'season' | 'mover'>): string => `${p.group}|${p.band}${p.season ? `|${p.season}` : ''}${p.mover ? `|@${p.mover}` : ''}`;
 
 /** The lift band of the ground group, which never lifts. */
 export const GROUND_BAND = -1;
