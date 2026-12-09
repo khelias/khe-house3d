@@ -32,6 +32,35 @@ export function pickRoom(root: Object3D, ray: Raycaster, band?: number): number 
 }
 
 /**
+ * The nearest shown future item under the ray, as its index in model.future.items; items in `skip` (a house room's, while the
+ * roof is on) take no tap, and the ray goes on to what is behind them.
+ */
+export function pickFeature(root: Object3D, ray: Raycaster, skip: ReadonlySet<number> = new Set()): number | null {
+  const meshes: Mesh[] = [];
+  root.traverse((o) => {
+    const ranges = o.userData.ranges as Range[] | undefined;
+    if (o instanceof Mesh && ranges?.some((r) => r.kind === 'feature') && shown(o)) meshes.push(o as Mesh);
+  });
+  for (const h of ray.intersectObjects(meshes, false)) {
+    const face = h.faceIndex;
+    if (face == null) continue;
+    const r = (h.object.userData.ranges as Range[]).find((q) => q.kind === 'feature' && face * 3 >= q.start && face * 3 < q.start + q.count);
+    if (!r || skip.has(r.id)) continue;
+    // a wall or a roof nearer than the item hides it
+    const blockers: Mesh[] = [];
+    root.traverse((o) => {
+      if (o instanceof Mesh && o.userData.class !== undefined && !(o.userData.ranges as Range[] | undefined)?.some((q) => q.kind === 'feature') && !(o.material as Material).transparent && (o.material as Material).alphaTest === 0 && shown(o)) blockers.push(o as Mesh);
+    });
+    const far = ray.far;
+    ray.far = h.distance - 0.01;
+    const hidden = ray.intersectObjects(blockers, false).length > 0;
+    ray.far = far;
+    return hidden ? null : r.id;
+  }
+  return null;
+}
+
+/**
  * Whether the car is what a tap's ray meets first: it hits one of `carMeshes` and no shown opaque mesh of the scene (walls and
  * roofs included, the car's own pieces and whatever is transparent or cut out, a fading band, glass or foliage cards, aside) is nearer. v1's car wins by
  * layer order whatever stands in front; here the nearest surface wins.

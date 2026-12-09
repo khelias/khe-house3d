@@ -34,6 +34,15 @@ consumers have moved (estate ADR-053):
    package estate ADR-053 names, with its own types.
 2. **One JSON Schema is the model format's single source.** The validator,
    the types and the Python consumers' checks read it, not a copy.
+   Amended 2026-12-09 (M4a): the validator is precompiled from the schema
+   (`npm run gen:validator`) and the schema's types are generated
+   (`npm run gen:types`, `src/core/generated/schema-types.ts`), each with a test
+   that fails when it is stale. The hand-written `src/core/types.ts` keeps the
+   shapes the code reads (a roof is a union by kind there, one open object in
+   the schema); a compile-time check holds its model, roof, opening and wall keys
+   to the schema's. The command-line interface (`house3d`) serves the domain
+   layer to the Python consumers, with the parity tests against the Python
+   scripts until they are retired.
 3. **Four layers, each a module boundary:** a domain and geometry layer with
    no three.js at all (walls, openings, roof planes, storeys, pits,
    chimneys, sun, solar yield, privacy scan), which the command-line
@@ -57,7 +66,18 @@ consumers have moved (estate ADR-053):
    Foto budget of 40. The one thing the compiler does not build is the
    **snowfall**, a runtime mesh whose flakes fall in the vertex stage; it is
    drawn in winter only, never with reduced motion, and keeps the frame loop
-   drawing while it shows.
+   drawing while it shows. Amended 2026-12-09 (M4a): the runtime ships as the
+   package's `./runtime` export (three.js a peer dependency there, none for
+   `.` and `./core`) and as a standalone bundle with three.js inside, which
+   `house3d viewer` writes beside a model's shareable layers. There is **one
+   compiled scene per stage**: the garden (the default) and the studio, the
+   house alone (pergola, building, interior) on a white base in soft light,
+   always drawn as Päris, with the sun's clock not moving it. The viewer's
+   API is v2's own (`docs/viewer-api.md` maps each v1 call to it): `setSun` takes a place
+   and a time, a picture can stand in for the live scene (`setPicture`,
+   `homeCamera`, `onHome`, `onBusy`), and `ao` and `bake` are accepted and
+   ignored. The home view's default margin is 0.15 (v1's 0.12); the home camera
+   equals v1's for the same margin, and whoever renders stills passes `homeMargin`.
 4. **WebGPU first, WebGL2 as the fallback,** through three.js's
    `WebGPURenderer` and its node materials, which compile to both. Real
    night lights use `ClusteredLighting`, sized to the light rig, where WebGPU
@@ -113,8 +133,12 @@ When the consumers have moved, this supersedes only these clauses of
 ADR-001: the vendored three.js and no-bundler clause of point 3; WebGL2's
 real-light limit and its accepted recompiles in point 4; the vendored copy
 of point 5, which estate ADR-053 replaces; and the look hooks, the
-lit-or-not branch and the unchunked tufts of point 6. ADR-001 points 1, 2
-and 7, the rest of point 4, point 3's no-CDN rule and its CC0 KTX2 and glTF
+lit-or-not branch and the unchunked tufts of point 6; and, amended 2026-12-09
+(M4a), the bake half of point 7: v2 reads no bake and draws its own shadows,
+and the Blender contact-shadow bake goes with v1. The stills half of point 7
+stays: the HA card's tablet hero shows Blender stills rendered from the scene
+the card mounts, now v2's (`setPicture`, `homeCamera`, `onHome`, `onBusy`; the
+stills tools move to v2 in M4b). ADR-001 points 1 and 2, the rest of point 4, point 3's no-CDN rule and its CC0 KTX2 and glTF
 assets kept as files for khe.ee's CSP, point 5's repo ownership and point
 6's look as model data, its neutral default and its Maa- ja Ruumiamet,
 never-Google-Maps sources all stay.

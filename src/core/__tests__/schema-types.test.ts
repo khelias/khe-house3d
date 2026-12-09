@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import type { SchemaHouseModel, SchemaOpening, SchemaRoof, SchemaWall } from '../generated/schema-types.js';
 import type { HouseModel, Opening, Roof, Wall } from '../types.js';
@@ -17,7 +16,7 @@ export const wallKeys: Same<keyof Wall, keyof SchemaWall> = true;
 
 describe('the generated schema types', () => {
   test('are what gen:types makes of the schema now', async () => {
-    const gen = (await import(/* @vite-ignore */ pathToFileURL(new URL('scripts/gen-schema-types.mjs', ROOT).pathname).href)) as { generate: () => string };
+    const gen = (await import(/* @vite-ignore */ new URL('scripts/gen-schema-types.mjs', ROOT).href)) as { generate: () => string };
     const file = readFileSync(new URL('../generated/schema-types.ts', import.meta.url), 'utf-8');
     expect(gen.generate() === file, 'schema-types.ts is stale: run npm run gen:types').toBe(true);
   });

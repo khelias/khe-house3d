@@ -318,7 +318,7 @@ test('(f) moving in winter at night: orbit, wheel zoom and a drive, against v1',
     await openRuntime(page, 'theme=photo&fixture=fixture-demo&season=winter&sun=40&panel=0&governor=0&instant=1');
     await page.waitForTimeout(1500);
     await page.screenshot({ path: resolve(SHOTS, 'foto-overcast-winter-day.png') });
-    await page.evaluate(() => { const v = (window as MeasureWin).runtime!.viewer! as unknown as { setSun(a: number): void; setSky(s: string | null): void }; v.setSky('clear'); });
+    await page.evaluate(() => { const v = (window as MeasureWin).runtime!.viewer! as unknown as { setSunAltitude(a: number): void; setSky(s: string | null): void }; v.setSky('clear'); });
     await page.waitForTimeout(1000);
     await page.screenshot({ path: resolve(SHOTS, 'foto-clear-winter-day.png') });
     await page.goto('/runtime.html?theme=real&fixture=fixture-demo&season=winter&sun=-8&panel=0&governor=0&instant=1');

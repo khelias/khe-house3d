@@ -34,6 +34,42 @@ function wingFaces(r: WingRoof, q: Rect2D): WingFace[] {
   }));
 }
 
+/** A roof's plan rects: a wing roof's own, a shed roof's outline box as one (house3d_model.roof_rects). */
+export function roofRects(r: Roof): Rect2D[] {
+  return isShed(r) ? [roofBbox(r)] : r.rects.map((q): Rect2D => [q[0], q[1], q[2], q[3]]);
+}
+
+/** [x0, z0, x1, z1] round a roof's outline or wings (house3d_model.roof_bbox). */
+export function roofBbox(r: Roof): Rect2D {
+  if (isShed(r)) {
+    const xs = r.outline.map((p) => p[0]), zs = r.outline.map((p) => p[1]);
+    return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+  }
+  const q = r.rects;
+  return [Math.min(...q.map((w) => w[0])), Math.min(...q.map((w) => w[1])), Math.max(...q.map((w) => w[2])), Math.max(...q.map((w) => w[3]))];
+}
+
+/**
+ * Per-wing plane equations (A, B, C) for y = A x + B z + C, aligned with roofRects (house3d_model.roof_planes):
+ * a shed's one plane, a flat wing's level one, a hip wing's four (x0, x1, z0, z1 edges) and a gable wing's two.
+ */
+export function roofPlanes(r: Roof): PlaneEq[][] {
+  if (isShed(r)) {
+    const s = roofSlope(r);
+    if (r.falls === 'west') return [[[s, 0, r.high_y - s * (r.high_x ?? 0)]]];
+    if (r.falls === 'east') return [[[-s, 0, r.high_y + s * (r.high_x ?? 0)]]];
+    if (r.falls === 'north') return [[[0, s, r.high_y - s * (r.high_z ?? 0)]]];
+    return [[[0, -s, r.high_y + s * (r.high_z ?? 0)]]];
+  }
+  if (r.kind === 'flat') return r.rects.map(() => [[0, 0, r.y]]);
+  const s = roofSlope(r), e = r.eave_y;
+  return r.rects.map(([x0, z0, x1, z1]) => {
+    const ds: Half[] = [[1, 0, -x0], [-1, 0, x1], [0, 1, -z0], [0, -1, z1]];
+    const across = r.kind === 'gable' ? (r.ridge === 'x' ? ds.slice(2) : ds.slice(0, 2)) : ds;
+    return across.map(([a, b, c]): PlaneEq => [s * a, s * b, e + s * c]);
+  });
+}
+
 const atPlane = ([a, b, c]: PlaneEq, x: number, z: number): number => a * x + b * z + c;
 
 /** The roof line of roof r as (x, z) -> y, for every kind. */
@@ -62,6 +98,31 @@ export function roofHeight(r: Roof): (x: number, z: number) => number {
     if (best > -Infinity || near === null) return best;
     return wing(near[0], near[1], near[2]);
   };
+}
+
+/**
+ * The roof line's height at plan point (x, z) as house3d_model.roof_height reads it: a wing's eave (or a flat
+ * roof's y) plus the slope times its distance to the nearest edge across the ridge, so a negative slope
+ * gives what Python gives, where roofHeight (the min of the planes, as v1 has it) gives the other side.
+ */
+export function roofHeightAt(r: Roof, x: number, z: number): number {
+  if (isShed(r)) return roofHeight(r)(x, z);
+  const wing = (q: Rect2D, px: number, pz: number): number => {
+    if (r.kind === 'flat') return r.y;
+    const [x0, z0, x1, z1] = q;
+    const ds = [px - x0, x1 - px, pz - z0, z1 - pz];
+    return r.eave_y + roofSlope(r) * Math.min(...(r.kind === 'gable' ? (r.ridge === 'x' ? ds.slice(2) : ds.slice(0, 2)) : ds));
+  };
+  const inside = r.rects.filter(([x0, z0, x1, z1]) => x0 <= x && x <= x1 && z0 <= z && z <= z1);
+  if (inside.length) return Math.max(...inside.map((q) => wing(q, x, z)));
+  const at = (q: Rect2D): Vec2 => [Math.min(Math.max(x, q[0]), q[2]), Math.min(Math.max(z, q[1]), q[3])];
+  let best = nth(r.rects, 0), bestD = Infinity;
+  for (const q of r.rects) {
+    const [cx, cz] = at(q), d = Math.hypot(x - cx, z - cz);
+    if (d < bestD) { bestD = d; best = q; }
+  }
+  const [cx, cz] = at(best);
+  return wing(best, cx, cz);
 }
 
 /** A convex plan polygon cut to where a x + b z + c <= 0. */

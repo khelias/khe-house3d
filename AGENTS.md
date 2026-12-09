@@ -4,8 +4,8 @@ Workspace-wide rules (push, review, docs, estate ADRs) are in [khe-workspace
 `AGENTS.md`](https://github.com/khelias/khe-workspace/blob/main/AGENTS.md).
 
 The 3D house engine: a three.js scene drawn from a parametric house model, the
-model format and its validator, the standalone viewer build with its privacy
-scan, the device and tree placement page, three made-up test houses and the
+model format and its validator, the `house3d` command line (validate, scan, model,
+roofs, assets, viewer) and the standalone viewer build with its privacy scan, the device and tree placement page, three made-up test houses and the
 made-up house the khe.ee/ha demo shows. Why the engine is its own and how it
 is built: [ADR-001](docs/decisions/001-own-3d-engine.md).
 Why it has a repo of its own and why its consumers, khe-home-assistant and
@@ -54,6 +54,19 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   for Foto's foliage and sky, by the date when unset, `&weather=clear|overcast` for Foto's sky (the
   season's when unset: overcast in winter); the picture page takes `&season=` and `&weather=`
   too, summer by default, and `&view=edge` for a close look at a deck's edge).
+- `npm run build` is the package build: the library (`dist/`, the core, the compiler,
+  the themes, the runtime and `cli.js`), the `.d.ts` from `tsconfig.build.json`, the
+  standalone viewer (`vite.viewer.config.ts`: `dist/viewer/viewer.js` with three.js
+  inside, its `index.html` and `viewer.css`) and `scripts/pack-assets.mjs`, which puts
+  Foto's assets with the Basis transcoder (`dist/assets/`) and the four made-up houses
+  (`dist/fixtures/`) beside them. `npm pack` runs it through `prepack`.
+- `house3d` (`node dist/cli.js` from a checkout) is the command line the Python scripts'
+  consumers use: `validate FILE`, `scan [--count] [--allow-devices-key FILE]
+  [--allow-device-name ENTITY FILE] MODEL PATH...`, `model --layers SET FILE` (and the
+  card model and its hash), `roofs FILE` and `roofs height FILE` (points on stdin),
+  `assets DIR` and `viewer MODEL DIR` (the public layers only, `georef` cut to its
+  bearing, scanned, exit 1 on a hit). Python stays the reference and the parity tests
+  run both until khe-makett and khe-home-assistant have moved.
 - `npm run test:pictures` builds the dev bundle and runs the Playwright picture
   tests: Simple, Päris and Foto on the made-up houses through WebGL2 on
   SwiftShader, one baseline set in `tests/pictures/__snapshots__` for laptop and
@@ -211,6 +224,8 @@ src/materials/     the themes on three's node materials (`three/webgpu`,
                    (no textures), photo/ Foto's KTX2 materials, baked haze and
                    glTF props, and the card array (cards.ts: the card files joined
                    into one texture, one `card` class for every card and tuft)
+src/cli/           the `house3d` command line over the core (no three.js): the
+                   subcommands, the Python-compatible JSON and the parity tests
 src/runtime/       v2's runtime shell on top of the themes: `createViewer` (renderer,
                    orbit camera and home view, render on demand), the shared
                    light rig (fog, sky gradient, sun/moon), storey fades, layer
@@ -223,8 +238,11 @@ src/runtime/       v2's runtime shell on top of the themes: `createViewer` (rend
                    winter only, never with reduced motion), Foto's sky and light by
                    season and weather (sky.ts, `setSky`, the overcast panorama fetched
                    only when winter or the weather can show it),
-                   ClusteredLighting on WebGPU; its own tsconfig has the DOM lib, and core,
-                   compiler and materials never import it
+                   ClusteredLighting on WebGPU; the viewer API (`docs/viewer-api.md`: the real
+                   sun by place and time, room focus, snapshot, `setPicture` and the home
+                   camera for the stills, the studio stage in studio.ts, the failed stub);
+                   its own tsconfig has the DOM lib, and core, compiler and materials never
+                   import it
 dev/               the laptop-only dev pages over the compiler, the themes and the
                    runtime (compiled, runtime, pictures for the picture tests, flip)
 tests/pictures/    Playwright picture tests of the themes on the made-up
@@ -286,6 +304,24 @@ docs/decisions/    this repo's decisions
    runtime has its own `tsconfig.json` with the DOM lib; it ships as the
    `./runtime` export, whose `.d.ts` come from `tsconfig.build.json`, and as the
    standalone `dist/viewer/viewer.js` with three.js inside).
+
+## Release
+
+The package `@khelias/house3d` is published to npmjs on a pushed tag `v<version>`
+by `.github/workflows/release.yml`, through trusted publishing and with
+provenance, as khe-ui's is (its
+[ADR-002](https://github.com/khelias/khe-ui/blob/main/docs/decisions/002-release-through-trusted-publishing.md),
+estate ADR-053 points 3 and 4): the workflow runs `ci.yml` (`workflow_call`), then
+a `publish` job in the GitHub environment `npm` with `id-token: write` and
+`contents: read` only, which checks the tag against `package.json`, installs
+with `npm ci --ignore-scripts`, and runs `npm publish` (`--tag next` for a
+prerelease). `prepack` builds, so no dev toolchain runs in the job beside the
+credential. Setup by the operator: on npmjs the trusted publisher (owner
+`khelias`, repo `khe-house3d`, workflow `release.yml`, environment `npm`) and
+publishing access "require two-factor authentication and disallow tokens"; on
+GitHub the environment `npm` (tags `v*` only) and a tag ruleset for the owner.
+0.1.0 is published by hand (`npm login`, `npm publish --access public`) and
+its tag `v0.1.0` is never pushed; Renovate never automerges the package.
 
 ## CI and automated writers
 

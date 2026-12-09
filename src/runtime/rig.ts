@@ -53,7 +53,7 @@ export interface Rig {
    * follows the season (winter: the dusk at 0 degrees, the overcast sky above it) and the weather (null: the season's);
    * Päris and Simple ignore both.
    */
-  apply(altitude: number, look?: { winter?: boolean; weather?: Weather | null }): number;
+  apply(altitude: number, look?: { winter?: boolean; weather?: Weather | null; dir?: readonly [number, number, number] | null }): number;
   /** Refits lit scene fog near/far from the camera position against the lot box. */
   fitFog(cameraPosition: { readonly x: number; readonly y: number; readonly z: number } | readonly [number, number, number], lotBox?: readonly [number, number, number, number]): void;
   /** The sun's shadow map side; the old map is disposed so the next frame builds the new one. */
@@ -121,7 +121,7 @@ export function createRig(renderer: WebGPURenderer, scene: Scene, { theme, mid, 
       const photoSky = fotoSky(alt, look.winter === true, look.weather), shares = theme instanceof PhotoTheme ? fotoShares(photoSky) : { key: 1, hemi: 1 };
       if (theme instanceof LitTheme) theme.night.value = L.night;
       if (!lit) return L.night;
-      const sunDir = sunVector(alt), dir = L.key.dir ? new Vector3(...L.key.dir).normalize() : sunDir;
+      const sunDir = look.dir ? new Vector3(...look.dir).normalize() : sunVector(alt), dir = L.key.dir ? new Vector3(...L.key.dir).normalize() : sunDir;
       sun.color.copy(linear(L.key.color));
       sun.intensity = L.key.intensity * shares.key;
       sun.visible = L.key.intensity > 0;

@@ -84,8 +84,11 @@ interface FPost { it: FutureItem; dx: number; dz: number; h: number; at: Vec2; u
 
 export function buildFuture(ctx: BuildContext): Part[] {
   const items = (ctx.model.future?.items ?? []).filter((it) => it && Array.isArray(it.pos));
-  const { parts, add } = sink('future');
+  const { parts, add: addPart } = sink('future');
   if (!items.length) return parts;
+  // every part of an item carries the item's index in model.future.items, so a tap on it can name the item
+  let current = -1;
+  const add: typeof addPart = (p) => addPart(current < 0 ? p : { ...p, ref: { kind: 'feature', id: current } });
   const { roof, storeys } = ctx;
   const groundBand = bandOf(ctx, storeys.ground), topBand = Math.max(0, storeys.list.length - 1);
   const rooms = ctx.model.rooms ?? [];
@@ -350,6 +353,7 @@ export function buildFuture(ctx: BuildContext): Part[] {
 
   // the tubs first, so a festoon knows which of its posts a screen already stands on
   [...items.filter((it) => it.kind !== 'festoon'), ...items.filter((it) => it.kind === 'festoon')].forEach((it) => {
+    current = (ctx.model.future?.items ?? []).indexOf(it);
     if (it.kind === 'pv') return pv(it);
     // rot turns the item's front from the street side (-z) towards +x
     const frame = matrixOf([it.pos[0], 0, it.pos[1]], [0, -(it.rot || 0) * D2R, 0]);

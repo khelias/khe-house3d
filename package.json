@@ -44,7 +44,7 @@
     "prepack": "npm run build",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
     "dev:build": "vite build --config vite.dev.config.ts",
-    "pictures:build": "vite build --config vite.dev.config.ts --outDir ../.pictures-build --emptyOutDir && node scripts/pictures-assets.mjs .pictures-build",
+    "pictures:build": "vite build --config vite.dev.config.ts --outDir ../.pictures-build --emptyOutDir && node scripts/pictures-assets.mjs .pictures-build && node scripts/viewer-bundle.mjs .pictures-build",
     "test:pictures": "npm run pictures:build && playwright test"
   },
   "peerDependencies": {
@@ -73,6 +73,9 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/khelias/khe-house3d.git"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "bin": {
     "house3d": "dist/cli.js"

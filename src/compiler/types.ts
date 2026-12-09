@@ -5,7 +5,7 @@ import type { BufferGeometry } from 'three';
 import type { Finish } from './finish.js';
 
 /** The layers the compiler draws (v1's layer ids). */
-export const LAYER_IDS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'fixtures', 'lights', 'future', 'winter', 'car', 'fans', 'doorglow'] as const;
+export const LAYER_IDS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'fixtures', 'lights', 'future', 'winter', 'car', 'fans', 'doorglow', 'studio'] as const;
 export type LayerId = (typeof LAYER_IDS)[number];
 
 /**
@@ -24,7 +24,7 @@ export const ROLES = [
   'brushGround', 'brushA', 'brushB', 'brushC', 'brushD',
   'snow', 'farSnow', 'water', 'tubWood', 'tubLiner', 'splash', 'rattan', 'car', 'shade',
   'glow', 'dust', 'spruce', 'baubleRed', 'baubleGold', 'baubleSilver', 'tyre', 'led', 'wash', 'cable', 'carLamp', 'carLampRear', 'fanFill',
-  'crownUnder', 'hedgeUnder', 'leafCard', 'hedgeCard', 'bareCard', 'birchCard', 'hedgeWinter', 'tuft', 'needleCard', 'frondCard',
+  'studioBase', 'crownUnder', 'hedgeUnder', 'leafCard', 'hedgeCard', 'bareCard', 'birchCard', 'hedgeWinter', 'tuft', 'needleCard', 'frondCard',
 ] as const;
 export type MaterialRole = (typeof ROLES)[number];
 
@@ -36,7 +36,7 @@ export type GroupId = (typeof GROUP_IDS)[number];
 export type Season = 'summer' | 'winter';
 
 /** What a part's vertices stand for, kept through merging for later raycasts and per-room tints. */
-export type RefKind = 'wall' | 'room';
+export type RefKind = 'wall' | 'room' | 'feature';
 
 /** One drawn piece, geometry in world space (transforms baked), straight from a builder. */
 export interface Part {
@@ -155,6 +155,10 @@ export interface CompileOptions {
   replace?: readonly string[];
   /** The foliage tier the theme draws: leaf and twig cards, bare crowns' branches and edge tufts (`low` at half the cards); absent: none. */
   foliage?: FoliageTier;
+  /** False leaves the lawn's grass tufts out (the foliage tier's other cards stay). */
+  tufts?: boolean;
+  /** `'studio'` builds the house alone (pergola, building, interior) on a base, and records its box in the scene; the default is the garden. */
+  stage?: 'garden' | 'studio';
 }
 
 /** Counts of the scene as one season draws it: summer's (the default), the batches only winter draws left out; `sceneStats(batches, edges, ms, 'winter')` counts winter's. */
@@ -230,6 +234,8 @@ export interface CompiledScene {
   /** The groups that hold at least one batch. */
   groups: GroupId[];
   stats: CompileStats;
+  /** The studio stage: the plan box [x0, z0, x1, z1, top] of what stands on the base, before the base's margin. */
+  studio?: readonly [number, number, number, number, number];
 }
 
 /** Whether a batch is drawn in the season: one without a season is drawn in both. */

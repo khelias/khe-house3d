@@ -42,7 +42,35 @@ python3 -m http.server 8000 --directory /tmp/house
 The first runs every test. The second builds the viewer for a test house,
 which the third serves at <http://localhost:8000>.
 
+## Use it as a package
+
+`@khelias/house3d` (npm, published by the release workflow on a `v*` tag) holds the
+model's JSON Schema, the framework-free core (`.`, `./core`: validation, roofs, storeys, the
+sun, the privacy scan; no three.js needed), the scene compiler (`./compiler`), the themes
+(`./materials`) and the browser viewer (`./runtime`, with three.js as a peer
+dependency). `npm install @khelias/house3d three` and
+`createViewer(el, model, { theme: 'photo', assets: './assets/' })`; the API, with
+each v1 call beside its v2 form, is in [docs/viewer-api.md](docs/viewer-api.md).
+
+The `house3d` command answers what the Python scripts answer, as JSON:
+
+```bash
+npx house3d validate model.md
+npx house3d scan --count model.md dist/
+npx house3d model --layers card model.md
+npx house3d roofs model.md
+npx house3d viewer model.md out/     # a static folder: the public layers only, scanned
+npx house3d assets out/assets        # Foto's textures and the Basis transcoder
+```
+
+`house3d viewer` writes `index.html`, `viewer.js` (three.js inside), `model.json` and
+`assets/`; the folder can be served as it is. Its page needs a CSP of at least `script-src
+'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src
+'self' data: blob:; connect-src 'self'`.
+
 ## More
+
+- [docs/viewer-api.md](docs/viewer-api.md) - the viewer API against v1's
 
 - [AGENTS.md](AGENTS.md) - layout, commands and rules for working on the engine
 - [docs/decisions/](docs/decisions/) - this repo's decisions, first why it

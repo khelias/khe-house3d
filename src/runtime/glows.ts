@@ -90,6 +90,11 @@ export class GlowDrivers {
     return d.at;
   }
 
+  /** Whether any glow driver is lit (a door's, a fixture's, the night's): what a still picture of the scene would not show. */
+  lit(): boolean {
+    return this.cur.some((v) => v > 0.01);
+  }
+
   /** Eases every glow driver slot toward its goal; returns true while any slot is still moving. */
   update(dt: number, k: number, night: number): boolean {
     let moving = false;

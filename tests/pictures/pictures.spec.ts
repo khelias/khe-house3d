@@ -383,3 +383,38 @@ test.describe('winter, the car and the fans', () => {
   shot('simple-demo-car-fans', 'theme=simple&fixture=fixture-demo&view=iso&car=parked&fans=1');
   shot('real-demo-fans', 'theme=real&fixture=fixture-model&view=iso&fans=1');
 });
+
+// The studio stage: the house alone on a white base in soft light, as Päris, at phone and desktop width.
+for (const [name, viewport] of [['real-studio-desktop', DESKTOP], ['real-studio-phone', PHONE]] as const) {
+  test(`picture ${name}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.setViewportSize(viewport);
+    await page.goto('/runtime.html?theme=real&stage=studio&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&season=summer');
+    await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+    await page.waitForTimeout(500);
+    await expect(page).toHaveScreenshot(`${name}.png`, { timeout: 15_000 });
+    expect(errors, 'console errors').toEqual([]);
+  });
+}
+
+// A still over the live scene (v1's hero): the viewer's own snapshot at night shown over the day scene covers it whole.
+test('picture real-runtime-hero', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&season=summer&sun=-8');
+  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  const ok = await page.evaluate(async () => {
+    const v = (window as unknown as { runtime: { viewer: { snapshot(w: number): string | null; setSunAltitude(a: number): void; setPicture(u: string | null): Promise<boolean> } } }).runtime.viewer;
+    const still = v.snapshot(1280);
+    v.setSunAltitude(40);
+    return still ? v.setPicture(still) : false;
+  });
+  expect(ok).toBe(true);
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveScreenshot('real-runtime-hero.png', { timeout: 15_000 });
+  expect(errors, 'console errors').toEqual([]);
+});

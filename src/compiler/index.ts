@@ -6,12 +6,14 @@ import { lightAnchors } from './anchors.js';
 import { batchParts } from './batch.js';
 import type { BuildContext } from './build/context.js';
 import { finishOf } from './finish.js';
-import { BUILDERS } from './layers.js';
+import { BUILDERS, STUDIO_LAYERS } from './layers.js';
+import { studioBox } from './build/studio.js';
 import type { CompileOptions, CompiledScene, DoorRef, FoliageTier, LayerId, Mover, Part, Slot } from './types.js';
 
 export * from './types.js';
 export { batchParts, drawn, EDGE_THRESHOLD_DEG } from './batch.js';
 export { lightAnchors } from './anchors.js';
+export { STUDIO_BASE } from './build/studio.js';
 export { sceneStats } from './stats.js';
 export { finishOf, type Finish } from './finish.js';
 export { mulberry } from './build/winter-lights.js';
@@ -30,9 +32,11 @@ export function contextOf(model: HouseModel, foliage?: FoliageTier): BuildContex
 }
 
 /** Every part the builders emit (or one layer's), before batching, with a foliage tier's parts when `foliage` is set; `slots`, `doors` and `movers` collect the replaceable things and exterior door refs. */
-export function collectParts(model: HouseModel, only?: LayerId, slots: Slot[] = [], doors: DoorRef[] = [], foliage?: FoliageTier, movers: Mover[] = []): Part[] {
+export function collectParts(model: HouseModel, only?: LayerId | readonly LayerId[], slots: Slot[] = [], doors: DoorRef[] = [], foliage?: FoliageTier, movers: Mover[] = []): Part[] {
   const ctx = { ...contextOf(model, foliage), slots, doors, movers };
-  for (const [id, build] of BUILDERS) if (only === undefined || id === only) ctx.built.push(...build(ctx));
+  const wanted = only === undefined ? null : typeof only === 'string' ? [only] : only;
+  // without a list every layer builds but the studio's base
+  for (const [id, build] of BUILDERS) if (wanted ? wanted.includes(id) : id !== 'studio') ctx.built.push(...build(ctx));
   return ctx.built;
 }
 
@@ -40,5 +44,9 @@ export function collectParts(model: HouseModel, only?: LayerId, slots: Slot[] = 
 export function compileScene(model: HouseModel, options: CompileOptions): CompiledScene {
   const started = performance.now();
   const bands = storeysOf(model).list.length, slots: Slot[] = [], doors: DoorRef[] = [], movers: Mover[] = [];
-  return batchParts(collectParts(model, undefined, slots, doors, options.foliage, movers), bands, options, finishOf(model), slots, started, lightAnchors(model), (model.rooms ?? []).length, doors, movers);
+  const studio = options.stage === 'studio';
+  const parts = collectParts(model, studio ? STUDIO_LAYERS : undefined, slots, doors, options.foliage, movers).filter((p) => options.tufts !== false || p.role !== 'tuft');
+  const box = studio ? studioBox(parts) : null;
+  const scene = batchParts(parts, bands, options, finishOf(model), slots, started, studio ? [] : lightAnchors(model), (model.rooms ?? []).length, doors, movers);
+  return box ? { ...scene, studio: box } : scene;
 }

@@ -2,8 +2,9 @@
 // the governor's level and frame time. Laptop-only; `npm run dev:build` bundles it.
 // For the picture tests: &markers=1 (the sample markers on) &governor=0 (a fixed pixel ratio) &panel=0 (no panel); window.__ready is set at the first idle.
 // ?fixture=fixture-demo &weather=clear|overcast (Foto's sky; the season's when unset) &car=away|parked|arrive &snowfall=1 &off=future,car,fans,winter &theme=simple|real|photo &season=auto|summer|winter (default auto: by the date) &sun=<degrees> &level=<k|roof> &forcewebgl=1 &nowarm=1 (skip the warm-up compile) &off=future (Tulevik starts off)
+import { Raycaster, Vector2, type Mesh } from 'three';
 import { TimestampQuery } from 'three/webgpu';
-import { createViewer, type SeasonChoice, type Viewer } from '../src/runtime/index.js';
+import { createViewer, type LiveViewer, type SeasonChoice } from '../src/runtime/index.js';
 import demo from '../tests/house3d/fixture-demo.md?raw';
 import model from '../tests/house3d/fixture-model.md?raw';
 import storeys from '../tests/house3d/fixture-storeys.md?raw';
@@ -28,7 +29,9 @@ sunIn.value = query.get('sun') ?? '40';
 markers.checked = query.get('markers') === '1';
 if (query.get('panel') === '0') el('panel').style.display = 'none';
 
-let viewer: Viewer | null = null, token = 0, stats = 0;
+const events: string[] = [];
+const log = (e: string): void => { events.push(e); };
+let viewer: LiveViewer | null = null, token = 0, stats = 0;
 
 async function show(): Promise<void> {
   const mine = ++token;
@@ -53,12 +56,24 @@ async function show(): Promise<void> {
     ...(query.has('clustered') && { clustered: query.get('clustered') === '1' }),
     ...(padLights !== undefined && { padLights }),
     onIdle: () => { if (mounted) (window as unknown as { __ready?: boolean }).__ready = true; },
+    // the callbacks the browser tests read: tests/pictures/runtime-api.spec.ts
+    onRoom: (id) => log(`room:${String(id)}`),
+    onMarker: (id) => log(`marker:${id}`),
+    onFeature: (id) => log(`feature:${id}`),
+    onCar: () => log('car'),
+    onMode: (m, k) => log(`mode:${m}:${String(k)}`),
+    onHome: (h) => log(`home:${String(h)}`),
+    onBusy: (b) => log(`busy:${String(b)}`),
+    ...(query.get('legacy') === '1' && { ao: true, bake: 'bake.json' }),
+    ...(query.get('stage') === 'studio' && { stage: 'studio' as const }),
+    ...(query.get('level') !== null || query.get('mode') === null ? {} : { mode: query.get('mode') as 'roof' | 'open' }),
     off: (query.get('off') ?? '').split(',').filter((x): x is 'future' | 'car' | 'fans' | 'winter' => ['future', 'car', 'fans', 'winter'].includes(x)),
     snowfall: query.get('snowfall') === '1',
     ...(['away', 'parked', 'arrive'].includes(query.get('car') ?? '') && { car: query.get('car') as 'away' | 'parked' | 'arrive' }),
     level: level === null || level === 'roof' ? null : Number(level),
   });
   if (mine !== token) { v.dispose(); return; }
+  if (v.failed) { el('status').textContent = 'no graphics'; return; }
   viewer = v;
   el('status').textContent = v.backend;
   levelSel.replaceChildren(new Option('roof on', 'roof'), ...Array.from({ length: v.compiled.bands }, (_, k) => new Option(`storey ${k}`, String(k))));
@@ -118,7 +133,7 @@ weatherSel.addEventListener('change', () => viewer?.setSky(weatherSel.value === 
 levelSel.addEventListener('change', () => viewer?.setLevel(levelSel.value === 'roof' ? null : Number(levelSel.value)));
 sunIn.addEventListener('input', () => {
   el('sunv').textContent = `${sunIn.value}°`;
-  viewer?.setSun(Number(sunIn.value));
+  viewer?.setSunAltitude(Number(sunIn.value));
 });
 markers.addEventListener('change', setMarkers);
 el('home').addEventListener('click', () => viewer?.reset());
@@ -168,4 +183,17 @@ async function measureNextFrame(action?: () => void): Promise<{ frameMs: number;
   return { frameMs, gpuMs: typeof gpu === 'number' && Number.isFinite(gpu) ? gpu : null };
 }
 
-Object.assign(window, { runtime: { get viewer() { return viewer; }, measureFrames, measureNextFrame } });
+// what is under a screen point (CSS px of the view): the compiled batch's class and the hit's height, for the studio comparison
+function classAt(x: number, y: number): { cls: string; y: number } | null {
+  const v = viewer;
+  if (!v) return null;
+  const r = v.renderer.domElement.getBoundingClientRect(), ray = new Raycaster();
+  ray.setFromCamera(new Vector2((x / r.width) * 2 - 1, -(y / r.height) * 2 + 1), v.camera);
+  for (const h of ray.intersectObjects(v.scene.children, true)) {
+    const o = h.object as Mesh, cls = o.userData.class as string | undefined;
+    if (cls && o.visible && !(o.material as { transparent?: boolean }).transparent) return { cls, y: h.point.y };
+  }
+  return null;
+}
+
+Object.assign(window, { runtime: { classAt, get viewer() { return viewer; }, events, measureFrames, measureNextFrame } });

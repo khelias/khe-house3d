@@ -3,14 +3,21 @@
 // scripts/house3d_model.py's validate(), and the Python validator stays the reference for every
 // check here. What a kind needs or may not carry (a window's sill, a gate's slide or opens, a
 // wall fixture's face, a PV item's fields, a fitted item's along and fronts and so on) is if/then
-// rules in the schema. Not ported yet: the geometry checks (fronts summing to the item's size, a
-// wall fixture's back near a wall face, its position inside a room, a wall's top above its
-// level's floor, a PV item's roof being a roof, a car's path against the gate) and the
-// per-surface and per-device detail Python checks beyond the schema's shape.
+// rules in the schema; geometry-rules.ts holds the cheap geometric ones (rects, y pairs, a wall's top
+// over its floor, a point in the lot, an outline crossing itself, the references between layers).
+// storey-rules.ts has the storeys' cuts, a room below ground and the fixtures' places. Not ported:
+// the heavier geometry checks (fronts summing to the item's size, a PV item's rectangle on its roof
+// and its panels fitting, a car's path against its room and the gate, the festive items, the
+// surroundings' areas); src/cli/__tests__/validate-mutations.test.ts lists them with the mutation run.
 import schemaValidator from './generated/schema-validator.js';
+import { geometryRules } from './geometry-rules.js';
+import { storeyRules } from './storey-rules.js';
 import { mergeLayers, REQUIRED } from './markdown.js';
-import type { Layers } from './types.js';
+import { roofHeightAt } from './roofs.js';
+import type { Layers, Roof } from './types.js';
 import { LAYER_NAMES } from './types.js';
+import { isObj, isRect, list } from './rule-util.js';
+import type { Obj } from './rule-util.js';
 import { isNum, isPoint } from './util.js';
 
 export interface Problem {
@@ -21,10 +28,6 @@ export interface Problem {
   message: string;
 }
 
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const isRect = (v: unknown): boolean => isPoint(v, 4) && (v[0] ?? 0) < (v[2] ?? 0) && (v[1] ?? 0) < (v[3] ?? 0);
 
 /** A merged model against the schema and the cross-field rules; no problems means usable. */
 export function validateModel(model: unknown): Problem[] {
@@ -154,4 +157,16 @@ function semantic(model: Obj, bad: (path: string, message: string) => void): voi
       if (!(/^\d+$/.test(k) && Number(k) < n)) bad(`/showcase/level_names/${k}`, `${JSON.stringify(k)} is not a level index (0..${n - 1})`);
     }
   }
+
+  const heightAt = (id: string, x: number, z: number): number | null => {
+    try {
+      const h = roofHeightAt(roofs[id] as Roof, x, z);
+      return Number.isFinite(h) ? h : null;
+    } catch {
+      return null;
+    }
+  };
+  const floors: number[] = ascending ? levels : [0];
+  geometryRules(model, { floors, ground, roofs, roofHeight: heightAt }, bad);
+  storeyRules(model, { floors, roofs, roofHeight: heightAt }, bad);
 }

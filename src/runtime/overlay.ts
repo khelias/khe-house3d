@@ -174,7 +174,7 @@ export interface OverlayDeps {
   options?: {
     labels?: (roomId: string) => string | undefined;
     onMarker?: (id: string) => void;
-    onRoom?: (id: string) => void;
+    onRoom?: (id: string | null) => void;
   };
   reduceMotion?: boolean;
   /** Fraction of the roof faded out, 0 (roof on) to 1. */

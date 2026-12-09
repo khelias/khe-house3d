@@ -2,48 +2,86 @@
 // (the compiler's scene dressed by a theme), with orbit controls, a home view, the storey view, layer
 // switches, the sun and the night, real night lights, markers and taps, and a quality governor that lowers
 // the pixel ratio when frames run slow. Rendering is on demand: it draws while something moves or after
-// `invalidate()`. The method names follow v1's `mount` result where they cost nothing (setLevel, setMode,
-// setLayer, reset, resize, dispose); the API is not final.
+// `invalidate()`. The method names follow v1's `mount` result where they say the same thing; v1's getters are
+// methods here, and the README maps each v1 call to its v2 form.
 import { Mesh, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { WebGPURenderer } from 'three/webgpu';
 import { compileScene, GROUND_BAND, GROUP_IDS, type CompiledScene, type GroupId, type Season } from '../compiler/index.js';
-import { homeBox, loadModel, modelFrame, storeysOf, type HouseModel } from '../core/index.js';
+import { gridBearing, homeBox, inRects, levelOf, loadModel, modelFrame, storeyName, storeysOf, sunDirection, sunPosition, type HouseModel, type Vec3 } from '../core/index.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type Theme } from '../materials/index.js';
 import { CarRig } from './car.js';
 import { createSnowfall, type Snowfall } from './snowfall.js';
-import { frameLoop, frameStep, homeCamera, isTap, syncCamera } from './frame.js';
+import { frameLoop, frameStep, homeCamera, homeView, isTap, syncCamera, type HomeBox } from './frame.js';
 import { GlowDrivers } from './glows.js';
 import { Governor, startLevel, type Level, type QualityHint } from './governor.js';
 import { Levels } from './levels.js';
 import { MAX_LIGHTS, createLightRig, type LightRig } from './lights.js';
 import { OVERLAY_STYLE, createOverlay, type Overlay, type OverlayChip, type OverlayDeps, type OverlayElement, type OverlayMarker } from './overlay.js';
-import { carWins, pickRoom, tapAction, type Tap } from './picking.js';
-import { SKY_ALT, createRig, sunVector } from './rig.js';
+import { icon } from './icons.js';
+import { carWins, pickFeature, pickRoom, tapAction, type Tap } from './picking.js';
+import { SKY_ALT, createRig, sunVector, type Rig } from './rig.js';
+import { createStudioRig, type StudioRig } from './studio.js';
 import { RoomTints } from './rooms.js';
 import { seasonOf, type SeasonChoice } from './season.js';
 import { fotoSky, loadOvercastLate, needsOvercast, type Weather } from './sky.js';
 
 export type ThemeName = 'simple' | 'real' | 'photo';
-/** A switchable layer: a compiled group (Tulevik is `future`; the car; the camera fans) or `winter`, which is the season. */
-export type LayerChoice = Exclude<GroupId, 'static' | 'icicles' | 'cuts'> | 'winter';
+/** A switchable layer: a compiled group (Tulevik is `future`; the car; the camera fans), `markers` (the overlay's markers and chips) or `winter`, which is the season. */
+export type LayerChoice = Exclude<GroupId, 'static' | 'icicles' | 'cuts'> | 'winter' | 'markers';
+type GroupLayer = Exclude<LayerChoice, 'markers' | 'winter'>;
 const GROUPS_OFF_LIST: readonly GroupId[] = ['static', 'icicles', 'cuts'];
 
+/** Whether a theme draws light: Päris and Foto do, Simple's wireframe does not. */
+export const isLit = (theme: ThemeName): boolean => theme !== 'simple';
+
+/** A place for the real sun: latitude and longitude in degrees, and `bearing`, the grid azimuth of the model's +x axis. */
+export interface SunPlace {
+  lat: number;
+  lon: number;
+  bearing: number;
+}
+/** The sun at a place and time: altitude in degrees, the unit direction towards it in the model's axes, and the time. */
+export interface SunNow {
+  alt: number;
+  dir: Vec3;
+  time: Date;
+}
+/** The camera's place: where it is and what it looks at, model metres. */
+export interface ViewState {
+  position: [number, number, number];
+  target: [number, number, number];
+}
+/** The home view's camera for the current size. */
+export interface HomeCameraInfo extends ViewState {
+  fov: number;
+  aspect: number;
+}
+
+/** The sun at `time` over `place`, as v1's `setSun` works it out (NOAA's position, the grid bearing of the azimuth, the model's turn). */
+export function sunAt(place: SunPlace, time: Date): SunNow {
+  const p = sunPosition(time, place.lat, place.lon);
+  return { alt: p.altitude, dir: sunDirection(p.altitude, gridBearing(p.azimuth, place.lon), place.bearing), time };
+}
 
 export interface ViewerOptions {
   theme?: ThemeName;
   /** Foto's assets base URL (its textures, models and skies). */
   assets?: string;
   quality?: 'low' | 'high';
-  /** With `sun`'s altitude unset: the day or dusk sun (a preset altitude); the weather is `weather`. */
-  sky?: 'day' | 'dusk';
   /** Foto's sky above the dusk: 'clear' or 'overcast', else (the default) the season's, overcast in winter as v1 shows it. Päris and Simple ignore it. */
   weather?: Weather;
-  /** The sun's altitude in degrees; below the horizon is night (the real lights and the glows come on). */
+  /** The sun's altitude in degrees at the start (a fixed azimuth, until `setSun(place)` gives a place); below the horizon is night (the real lights and the glows come on). Default 40. */
   sun?: number;
-  /** The storey seen from inside, or null with the roof on (default). */
+  /** The storey seen from inside, or null with the roof on (default); wins over `mode`. */
   level?: number | null;
+  /** 'open' is the top storey from inside, 'roof' (default) the roof on. */
+  mode?: 'roof' | 'open';
+  /** The camera to start from (a remount keeps the view): `view()`'s result. */
+  view?: ViewState;
+  /** The home view's margin, a share of the view's width and height kept clear round the house, 0 to 0.4 (default 0.15). */
+  homeMargin?: number;
   reduceMotion?: boolean;
   /** Draws through WebGL2 even where WebGPU exists (the picture tests). */
   forceWebGL?: boolean;
@@ -55,6 +93,22 @@ export interface ViewerOptions {
   snowfall?: boolean;
   /** The car's state at the start (`away` by default). */
   car?: 'away' | 'parked' | 'arrive';
+  /** 'glow' keeps the yard's lights as glows even where real lights would draw (the card's `lights`); the default is real where the theme and the backend can. */
+  lights?: 'real' | 'glow';
+  /** False leaves the lawn's grass tufts out (Foto's full view). Default true. */
+  tufts?: boolean;
+  /** 'studio' draws the house alone on a white base in soft studio light, always as Päris (a lit theme's), with no lot, trees or yard and the sun's clock not moving it; the default is the garden. */
+  stage?: 'garden' | 'studio';
+  /** The surroundings layer to draw, in place of the model's own. */
+  surroundings?: HouseModel['surroundings'];
+  /** A room's name on its marker chip and label, by id; the model's own name when it answers nothing. */
+  labels?: (roomId: string) => string | undefined;
+  /** What the no-graphics message says when neither WebGPU nor WebGL2 starts. */
+  noWebGL?: string;
+  /** Accepted and ignored: v2 draws its own contact shadows (v1's screen-space occlusion pass). */
+  ao?: unknown;
+  /** Accepted and ignored: v2 reads no bake (v1's Blender contact-shadow atlas). */
+  bake?: unknown;
   /** False skips the warm-up compile of the future group and the fades (to measure what it saves). Default true. */
   warmUp?: boolean;
   /** Turns the adaptive pixel ratio off: the device's ratio, capped at 2. */
@@ -70,10 +124,89 @@ export interface ViewerOptions {
   onTap?: (tap: Tap) => void;
   onQuality?: (level: Level) => void;
   onMarker?: (id: string) => void;
-  onRoom?: (id: string) => void;
+  /** A room tapped (its id), or null for a tap on nothing. */
+  onRoom?: (id: string | null) => void;
+  /** A future item tapped (its id). */
+  onFeature?: (id: string) => void;
+  /** The car tapped. */
+  onCar?: () => void;
+  /** Foto's textures and models are in (the first frame is drawn right after). */
+  onLook?: () => void;
+  /** The storey view changed: the mode and the storey shown (null with the roof on). */
+  onMode?: (mode: 'roof' | 'open', level: number | null) => void;
+  /** The sun moved (`setSun`, `setTime`, the minute tick): null when there is no place. */
+  onSun?: (sun: SunNow | null) => void;
+  /** The view is at home (the home camera, the roof on, no room focused) or left it: where a picture may stand in for the live scene. */
+  onHome?: (home: boolean) => void;
+  /** Something that a still picture would hide moves or lights (the car driving, a door's glow, the night lights): the live scene must show. */
+  onBusy?: (busy: boolean) => void;
 }
 
-export interface Viewer {
+/** What the viewer does, live or failed (a failed one does nothing). */
+export interface ViewerApi {
+  /** True when neither WebGPU nor WebGL2 started: every method does nothing and `message` shows in the place. */
+  readonly failed: boolean;
+  /** The switchable groups the scene has, and whether each is on. */
+  layers(): { id: LayerChoice; on: boolean }[];
+  setLayer(id: LayerChoice, on: boolean): void;
+  /** The car: out of sight, parked, or driving in through the gate (parked with reduced motion or its layer off); a model without a car ignores it. */
+  setCar(state: 'away' | 'parked' | 'arrive'): void;
+  carState(): 'away' | 'parked' | 'driving';
+  /** The car's place on the view in CSS pixels, or null when it is away, off, or behind the camera. */
+  carScreen(): { x: number; y: number } | null;
+  setLevel(k: number | null, instant?: boolean): void;
+  setMode(mode: 'open' | 'roof', instant?: boolean): void;
+  mode(): 'open' | 'roof';
+  /** The storey seen from inside, or null with the roof on. */
+  level(): number | null;
+  /** The storeys, ground first by index, with the picker's name for each. */
+  storeys(): { index: number; name: string }[];
+  /** The camera now: `options.view` takes it back. */
+  view(): ViewState;
+  /** The real sun at a place (v1's `setSun`): its direction and altitude follow the clock, once a minute, until `setTime` fixes it; null gives the fixed sun back. */
+  setSun(place: SunPlace | null): void;
+  /** The sun now, or null without a place. */
+  sun(): SunNow | null;
+  /** The sun's altitude in degrees, on a fixed azimuth (the dev pages and the pictures), ignoring any place. */
+  setSunAltitude(altitude: number): void;
+  /** Fixes the time the sun is read at, or null for the clock. */
+  setTime(at: Date | number | string | null): void;
+  /** The time the sun is read at: the fixed one, else now. */
+  time(): Date;
+  /** Shows a season's foliage ('auto' follows the date) and, in Foto, its sky (winter: the overcast panorama, the dusk at 0 degrees; `setSky` overrides the weather); a theme without seasonal parts draws the same. */
+  setSeason(season: SeasonChoice): void;
+  /** The season shown now. */
+  season(): Season;
+  /** Foto's weather (v1's `setSky`): 'clear' or 'overcast', or null for the season's; the overcast panorama is fetched when it first shows. */
+  setSky(sky: Weather | null): void;
+  setMarkers(list: readonly OverlayMarker[]): void;
+  setRoomChips(list: readonly OverlayChip[] | null): void;
+  /** Selects a room floor or marker by id, or clears the selection with null (v1 setSelection). */
+  setSelection(id: string | null): void;
+  /** Moves the camera in on a room (0.6 s, at once with reduced motion), selects its floor and shows all its markers; null returns to the overview with the camera kept. */
+  focusRoom(id: string | null): void;
+  /** What a tap at CSS pixel (x, y) of the view would do. */
+  pick(x: number, y: number): Tap;
+  /** Back to the home view (and out of a room's focus). */
+  reset(): void;
+  /** The home view's camera for the current size, the one `reset()` goes to, or null when failed. */
+  homeCamera(): HomeCameraInfo | null;
+  /** The view as a PNG data URL, at most `width` pixels wide, drawn and read back in this call; null when nothing is drawn yet or the read fails. */
+  snapshot(width: number): string | null;
+  /** Shows a picture over the live scene (crossfaded in, the scene stops drawing under it), or null takes it away; resolves true when it is shown (or gone), false when it failed or was replaced. */
+  setPicture(url: string | null): Promise<boolean>;
+  /** Whether something a still picture would hide is moving or lit now (`onBusy`'s state). */
+  busy(): boolean;
+  invalidate(): void;
+  resize(): void;
+  /** The level the governor holds now, and the median frame time it measures, ms. */
+  quality(): { level: Level | null; frameMs: number };
+  dispose(): void;
+}
+
+/** A viewer drawing a house: the renderer and the scene beside the API. */
+export interface LiveViewer extends ViewerApi {
+  readonly failed: false;
   readonly renderer: WebGPURenderer;
   readonly camera: PerspectiveCamera;
   readonly controls: OrbitControls;
@@ -86,37 +219,14 @@ export interface Viewer {
   readonly governor: Governor | null;
   /** 'WebGPU' or 'WebGL2'. */
   readonly backend: string;
-  /** The switchable groups the scene has, and whether each is on. */
-  layers(): { id: LayerChoice; on: boolean }[];
-  setLayer(id: LayerChoice, on: boolean): void;
-  /** The car: out of sight, parked, or driving in through the gate (parked with reduced motion or its layer off); a model without a car ignores it. */
-  setCar(state: 'away' | 'parked' | 'arrive'): void;
-  carState(): 'away' | 'parked' | 'driving';
-  /** The car's place on the view in CSS pixels, or null when it is away, off, or behind the camera. */
-  carScreen(): { x: number; y: number } | null;
-  setLevel(k: number | null, instant?: boolean): void;
-  setMode(mode: 'open' | 'roof', instant?: boolean): void;
-  /** The sun's altitude in degrees; below the horizon the night lights come on. */
-  setSun(altitude: number): void;
-  /** Shows a season's foliage ('auto' follows the date) and, in Foto, its sky (winter: the overcast panorama, the dusk at 0 degrees; `setSky` overrides the weather); a theme without seasonal parts draws the same. */
-  setSeason(season: SeasonChoice): void;
-  /** The season shown now. */
-  season(): Season;
-  /** Foto's weather (v1's `setSky`): 'clear' or 'overcast', or null for the season's; the overcast panorama is fetched when it first shows. */
-  setSky(sky: Weather | null): void;
-  setMarkers(list: readonly OverlayMarker[]): void;
-  setRoomChips(list: readonly OverlayChip[] | null): void;
-  /** Selects a room floor or marker by id, or clears the selection with null (v1 setSelection). */
-  setSelection(id: string | null): void;
-  /** What a tap at CSS pixel (x, y) of the view would do. */
-  pick(x: number, y: number): Tap;
-  reset(): void;
-  invalidate(): void;
-  resize(): void;
-  /** The level the governor holds now, and the median frame time it measures, ms. */
-  quality(): { level: Level | null; frameMs: number };
-  dispose(): void;
 }
+
+/** What `createViewer` gives where neither backend starts: the same methods, all doing nothing. */
+export interface FailedViewer extends ViewerApi {
+  readonly failed: true;
+}
+
+export type Viewer = LiveViewer | FailedViewer;
 
 const FOV = 38, POLAR_CAP = 1.38;
 
@@ -127,10 +237,43 @@ async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURender
   return PhotoTheme.load(o.assets, { quality: o.quality ?? 'high', renderer, skies: overcast ? ['day', 'dusk', 'overcast'] : ['day', 'dusk'] });
 }
 
-/** Mounts a viewer on `el` (a positioned element with a size) for a model (or its Markdown text). */
+const FOCUS_SPAN = 7, FOCUS_S = 0.6, PICTURE_FADE_MS = 1000, SUN_TICK_MS = 60_000;
+const CSS = `.h3d-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; transition: opacity ${PICTURE_FADE_MS}ms ease; }
+.h3d-picture.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .h3d-picture { transition: none; } }
+.h3d-fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: #8a9bc2; font: 14px/1.4 system-ui, sans-serif; }`;
+
+const noop = (): void => undefined;
+/** The viewer of a device that draws nothing: the message in place of the scene, every method doing nothing. */
+function failedViewer(el: HTMLElement, message: string): FailedViewer {
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  const box = document.createElement('div');
+  box.className = 'h3d-fallback';
+  box.textContent = message;
+  el.append(style, box);
+  return {
+    failed: true, layers: () => [], setLayer: noop, setCar: noop, carState: () => 'away', carScreen: () => null, setLevel: noop, setMode: noop, mode: () => 'roof', level: () => null, storeys: () => [],
+    view: () => ({ position: [0, 0, 0], target: [0, 0, 0] }), setSun: noop, sun: () => null, setSunAltitude: noop, setTime: noop, time: () => new Date(), setSeason: noop, season: () => 'summer', setSky: noop,
+    setMarkers: noop, setRoomChips: noop, setSelection: noop, focusRoom: noop, pick: () => ({ none: true }), reset: noop, homeCamera: () => null, snapshot: () => null, setPicture: () => Promise.resolve(false),
+    busy: () => false, invalidate: noop, resize: noop, quality: () => ({ level: null, frameMs: 0 }),
+    dispose() {
+      style.remove();
+      box.remove();
+    },
+  };
+}
+
+/**
+ * Mounts a viewer on `el` (a positioned element with a size) for a model (or its Markdown text). Where neither WebGPU nor WebGL2
+ * starts it returns a `failed` viewer that shows `options.noWebGL` and does nothing.
+ */
 export async function createViewer(el: HTMLElement, source: HouseModel | string, options: ViewerOptions = {}): Promise<Viewer> {
-  const model = typeof source === 'string' ? loadModel(source) : source;
-  const themeName = options.theme ?? 'real';
+  const loaded = typeof source === 'string' ? loadModel(source) : source;
+  const model: HouseModel = options.surroundings ? { ...loaded, surroundings: options.surroundings } : loaded;
+  const studio = options.stage === 'studio' && (options.theme ?? 'real') !== 'simple';
+  // the studio is Päris's in every lit theme
+  const themeName: ThemeName = studio ? 'real' : (options.theme ?? 'real');
   const reduceMotion = options.reduceMotion ?? false;
   const nav = navigator as Navigator & { deviceMemory?: number };
   const hint: QualityHint = { cores: nav.hardwareConcurrency, ...(nav.deviceMemory !== undefined && { memory: nav.deviceMemory }), coarse: matchMedia('(pointer: coarse)').matches, mobile: /Android|iPhone|iPad|Mobile/i.test(nav.userAgent) };
@@ -139,12 +282,18 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const governor = adaptive ? new Governor({ deviceRatio, startIndex: startLevel(deviceRatio, hint).index }) : null;
   let level: Level | null = governor ? governor.level : null;
 
-  const renderer = new WebGPURenderer({
-    antialias: true,
-    forceWebGL: options.forceWebGL === true || !('gpu' in navigator),
-    trackTimestamp: options.trackTimestamp === true,
-  });
-  await renderer.init();
+  let renderer: WebGPURenderer;
+  try {
+    renderer = new WebGPURenderer({
+      antialias: true,
+      forceWebGL: options.forceWebGL === true || !('gpu' in navigator),
+      trackTimestamp: options.trackTimestamp === true,
+    });
+    await renderer.init();
+  } catch (e) {
+    console.warn('house3d: no graphics', e);
+    return failedViewer(el, options.noWebGL ?? 'See seade ei toeta WebGL-i, mistõttu 3D-vaadet ei saa näidata.');
+  }
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
   const webgl2 = backend === 'WebGL2';
   renderer.setPixelRatio(level ? level.pixelRatio : Math.min(deviceRatio, 2));
@@ -155,7 +304,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const season0 = options.off?.includes('winter') ? 'summer' : seasonOf(options.season ?? 'auto');
   let weather: Weather | null = options.weather ?? null, disposed = false;
   const theme = await themeOf(themeName, options, renderer, needsOvercast(season0 === 'winter', weather));
-  const compiled = compileScene(model, theme.compile);
+  const compiled = compileScene(model, { ...theme.compile, ...(options.tufts === false && { tufts: false }), ...(studio && { stage: 'studio' as const }) });
   const assembled = assembleScene(compiled, theme);
   assembled.setSeason(season0);
   const scene = new Scene();
@@ -163,7 +312,8 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const lit = theme instanceof LitTheme || theme instanceof PhotoTheme;
 
   const { frame } = modelFrame(model), E = frame.E;
-  const box = homeBox(model), homeFrame = [box[0], box[1], box[2], box[3], box[4]] as const;
+  const box = homeBox(model);
+  let homeFrame: HomeBox = [box[0], box[1], box[2], box[3], box[4]];
   const camera = new PerspectiveCamera(FOV, 1, 0.3, Math.max(500, frame.ext * 10));
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = !reduceMotion;
@@ -173,11 +323,13 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   controls.maxPolarAngle = POLAR_CAP;
 
   const radius = frame.ext * 0.7, mid = new Vector3(frame.lotCx, 2, frame.lotCz);
-  const rig = createRig(renderer, scene, { theme, mid, radius, lotBox: frame.lotBox, shadowMap: level ? level.shadowMap : 2048 });
+  const stage: StudioRig | null = studio && compiled.studio ? createStudioRig(renderer, scene, compiled, level ? level.shadowMap : 2048) : null;
+  const rig: Rig = stage ?? createRig(renderer, scene, { theme, mid, radius, lotBox: frame.lotBox, shadowMap: level ? level.shadowMap : 2048 });
+  if (stage) homeFrame = stage.homeFrame;
 
   // real lights: Foto and Paris on WebGPU at the high tier only; elsewhere the glows are the night look
   const padLights = options.padLights !== undefined && options.padLights > 0 ? Math.floor(options.padLights) : undefined;
-  const realLights = lit && options.quality !== 'low' && (!webgl2 || padLights !== undefined);
+  const realLights = lit && !stage && options.quality !== 'low' && options.lights !== 'glow' && (!webgl2 || padLights !== undefined);
   let anchors = compiled.anchors;
   if (padLights && anchors.length > 0 && anchors.length < padLights) {
     const padded = [...anchors];
@@ -199,12 +351,13 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   if (options.clustered ?? (backend === 'WebGPU' && realLights)) renderer.lighting = new ClusteredLighting(maxLights, 32, 24, Math.max(4, maxLights));
   scene.add(lights.root);
 
-  const levels = new Levels(assembled, compiled.bands, options.level ?? null);
-  const layerOn = new Map<LayerChoice, boolean>(GROUP_IDS.filter((g) => !GROUPS_OFF_LIST.includes(g) && compiled.groups.includes(g)).map((g) => [g as LayerChoice, g !== 'fans']));
+  const levels = new Levels(assembled, compiled.bands, options.level !== undefined ? options.level : options.mode === 'open' ? Math.max(0, compiled.bands - 1) : null);
+  const layerOn = new Map<GroupLayer, boolean>(GROUP_IDS.filter((g) => !GROUPS_OFF_LIST.includes(g) && compiled.groups.includes(g)).map((g): [GroupLayer, boolean] => [g as GroupLayer, g !== 'fans']));
   // winter is the season, drawn by a lit theme; Simple has no winter part
   const hasWinter = lit && compiled.batches.some((b) => b.season === 'winter');
-  for (const id of options.off ?? []) if (layerOn.has(id)) layerOn.set(id, false);
-  let sunAlt = options.sun ?? SKY_ALT[options.sky ?? 'day'], night = 0;
+  for (const id of options.off ?? []) if (id !== 'markers' && id !== 'winter' && layerOn.has(id)) layerOn.set(id, false);
+  let sunAlt = options.sun ?? SKY_ALT.day, night = 0;
+  let markersOn = options.off?.includes('markers') !== true;
 
   let snow: Snowfall | null = null;
   // Foto's overcast panorama, when winter or the weather first makes it reachable after the theme loaded: the flat haze
@@ -219,15 +372,31 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       invalidate();
     }).finally(() => { overcastLoading = false; });
   }
-  function applySun(alt: number): void {
+  // the sun's direction when a place gives one; null is the fixed azimuth
+  let sunDir: Vec3 | null = null;
+  let place: SunPlace | null = null, sunTime: Date | null = null, sunNow: SunNow | null = null;
+  function applySun(alt: number, dir: Vec3 | null = sunDir): void {
     sunAlt = alt;
-    night = rig.apply(alt, { winter: assembled.season === 'winter', weather });
+    sunDir = dir;
+    night = rig.apply(alt, { winter: assembled.season === 'winter', weather, dir });
     wantOvercast();
     lights.setNight(night);
     snow?.setNight(night);
   }
   applySun(sunAlt);
-  layerOn.forEach((on, id) => { if (!on && id !== 'winter') { assembled.setGroup(id, false); lights.setGroup(id, false); } });
+  // the real sun: a place and a time give the altitude and the direction; the minute tick follows the clock while the time is not fixed
+  function updateSun(): void {
+    if (place) {
+      sunNow = sunAt(place, sunTime ? new Date(sunTime) : new Date());
+      applySun(sunNow.alt, sunNow.dir);
+    } else {
+      sunNow = null;
+      applySun(sunAlt, null);
+    }
+    options.onSun?.(sunNow);
+    invalidate();
+  }
+  layerOn.forEach((on, id) => { if (!on) { assembled.setGroup(id, false); lights.setGroup(id, false); } });
 
   // the car and the drive gate; falling snow
   const carRig = model.car && compiled.movers.some((m) => m.id === 'car') ? new CarRig(model, compiled, assembled) : null;
@@ -239,7 +408,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     snow.setNight(night);
     scene.add(snow.mesh);
   }
-  const winterOn = (): boolean => hasWinter && assembled.season === 'winter' && layerOn.get('winter') !== false;
+  const winterOn = (): boolean => hasWinter && assembled.season === 'winter';
   const syncSnow = (): void => { if (snow) snow.mesh.visible = winterOn(); };
   syncSnow();
   // the roof's icicles hang with the roof, and the cut walls' caps show while the band over the cut is lifted
@@ -262,34 +431,109 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const storeys = compiled.bands;
   const roomTints = new RoomTints(rooms, theme);
   const glowDrivers = new GlowDrivers(compiled.drivers, compiled.doors, model, storeysOf(model), theme, (b) => levels.fade(b));
-  let selection: string | null = null;
+  let selection: string | null = null, focus: string | null = null;
   const shownBand = (): number | undefined => (levels.level === null ? undefined : levels.level <= 0 ? GROUND_BAND : levels.level - 1);
   const overlayDeps: OverlayDeps = {
-    camera, width: () => el.clientWidth, height: () => el.clientHeight, rooms, roomById, narrowBelow: 420, icon: () => '',
-    options: { onMarker: options.onMarker, onRoom: options.onRoom }, reduceMotion,
-    roofFade: () => levels.fade(compiled.bands - 1), mode: () => levels.mode, selection: () => selection, focus: () => null, markersOn: () => true,
+    camera, width: () => el.clientWidth, height: () => el.clientHeight, rooms, roomById, narrowBelow: 420, icon: (name) => icon(name ?? 'info'),
+    options: { labels: options.labels, onMarker: options.onMarker, onRoom: options.onRoom }, reduceMotion,
+    roofFade: () => levels.fade(compiled.bands - 1), mode: () => levels.mode, selection: () => selection, focus: () => focus, markersOn: () => markersOn,
     invalidate: () => invalidate(), shown: () => levels.level ?? storeys - 1, ghost: (id) => glowDrivers.ghost(id),
   } as OverlayDeps;
   // the overlay's host sits over the canvas and takes no pointer, so a drag that starts on a marker orbits
   const style = document.createElement('style');
-  style.textContent = OVERLAY_STYLE;
+  style.textContent = `${OVERLAY_STYLE}\n${CSS}`;
   const host = document.createElement('div');
   host.className = 'h3d-overlay';
   el.append(style, host);
   const overlay: Overlay = createOverlay(host as unknown as OverlayElement, overlayDeps);
 
   // frame loop: on demand
-  let last: number | null = null, first = true;
+  let last: number | null = null, first = true, userMoved = false;
   const times: number[] = [];
   const loop = frameLoop(tick, () => {
     last = null;
     options.onIdle?.();
   });
   const invalidate = (): void => loop.invalidate();
+
+  // the picture over the scene, and what tells a consumer when it may stand in for it
+  let pictureUrl: string | null = null, pictureOn = false, pending: Promise<boolean> | null = null, atHome = false, busy = false;
+  const pictures: HTMLImageElement[] = [];
+  const dropPicture = (img: HTMLImageElement): void => {
+    img.classList.remove('on');
+    setTimeout(() => img.remove(), reduceMotion ? 0 : PICTURE_FADE_MS);
+    const i = pictures.indexOf(img);
+    if (i >= 0) pictures.splice(i, 1);
+  };
+  function setPicture(url: string | null): Promise<boolean> {
+    if (!url) {
+      if (pictureUrl === null) return Promise.resolve(true);
+      pictureUrl = null;
+      pending = null;
+      pictureOn = false;
+      pictures.slice().forEach(dropPicture);
+      invalidate();
+      return Promise.resolve(true);
+    }
+    if (url === pictureUrl) return pending ?? Promise.resolve(pictureOn);
+    pictureUrl = url;
+    const img = document.createElement('img');
+    img.className = 'h3d-picture';
+    img.alt = '';
+    img.src = url;
+    el.insertBefore(img, host);
+    pictures.push(img);
+    const shown: Promise<boolean> = img.decode().then(
+      () => {
+        if (pending === shown) pending = null;
+        if (pictureUrl !== url || disposed) {
+          dropPicture(img);
+          return false;
+        }
+        pictureOn = true;
+        img.classList.add('on');
+        pictures.filter((o) => o !== img).forEach(dropPicture);
+        return true;
+      },
+      () => {
+        if (pending === shown) pending = null;
+        dropPicture(img);
+        if (pictureUrl === url) void setPicture(null);
+        return false;
+      },
+    );
+    pending = shown;
+    return shown;
+  }
+  const busyNow = (): boolean => carRig?.state === 'driving' || glowDrivers.lit();
+  // each frame, before the loop may stop, so a consumer that drops the picture on a change gets this frame drawn
+  function report(): void {
+    const h = !userMoved && levels.level === null && focus === null;
+    if (h !== atHome) {
+      atHome = h;
+      options.onHome?.(h);
+    }
+    const b = busyNow();
+    if (b !== busy) {
+      busy = b;
+      options.onBusy?.(b);
+    }
+  }
+
+  // the camera's tween to a focused room
+  let tween: { t: number; dir: Vector3; from: { target: Vector3; dist: number }; to: { target: Vector3; dist: number } } | null = null;
   function tick(now: number): boolean {
     const { dt, k } = frameStep(now, last, reduceMotion);
     last = now;
     let moving = false;
+    if (tween) {
+      tween.t = Math.min(1, tween.t + dt / FOCUS_S);
+      const e = tween.t < 0.5 ? 2 * tween.t * tween.t : 1 - Math.pow(-2 * tween.t + 2, 2) / 2;
+      controls.target.lerpVectors(tween.from.target, tween.to.target, e);
+      camera.position.copy(controls.target).addScaledVector(tween.dir, tween.from.dist + (tween.to.dist - tween.from.dist) * e);
+      if (tween.t >= 1) tween = null;
+      moving = true;
+    }
     if (syncCamera(controls, camera)) moving = true;
     if (levels.update(k)) moving = true;
     bandStates();
@@ -304,7 +548,9 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       if (times.length > 30) times.shift();
       if (next) applyLevel(next);
     }
-    void renderer.render(scene, camera);
+    report();
+    // a picture covers the scene: it is not drawn under it (the first frame is, and starts the look's loading)
+    if (!pictureOn || first) void renderer.render(scene, camera);
     if (first) {
       first = false;
       options.onFirstFrame?.();
@@ -326,16 +572,19 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   });
 
   // size: a ResizeObserver that ignores 1 px sizes (a layout pass in flight)
-  let home = homeCamera(homeFrame, 1, FOV, 0.15, [controls.minDistance, controls.maxDistance]);
-  let userMoved = false;
+  const homeMargin = Number.isFinite(options.homeMargin) ? Math.min(0.4, Math.max(0, options.homeMargin as number)) : 0.15;
+  const limits = [controls.minDistance, controls.maxDistance] as const;
+  const homeFor = (): ReturnType<typeof homeCamera> => homeCamera(homeFrame, camera.aspect, FOV, homeMargin, limits);
+  let home = homeCamera(homeFrame, 1, FOV, homeMargin, limits);
   function goHome(): void {
-    home = homeCamera(homeFrame, camera.aspect, FOV, 0.15, [controls.minDistance, controls.maxDistance]);
+    home = homeFor();
     camera.position.copy(home.position);
     controls.target.copy(home.target);
     controls.update();
     rig.fitFog(camera.position);
     invalidate();
   }
+  const startView = options.view;
   function resize(): void {
     const w = el.clientWidth, h = el.clientHeight;
     if (w <= 1 || h <= 1) return;
@@ -343,12 +592,26 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     overlay.resized(w < 420);
-    if (!userMoved) goHome();
+    if (!framed) {
+      framed = true;
+      if (startView) {
+        userMoved = true;
+        controls.target.fromArray(startView.target);
+        camera.position.fromArray(startView.position);
+        controls.update();
+        rig.fitFog(camera.position);
+        invalidate();
+      } else goHome();
+    } else if (!userMoved) goHome();
     else invalidate();
   }
+  let framed = false;
   const ro = new ResizeObserver(resize);
   ro.observe(el);
-  controls.addEventListener('start', () => { if (!first) userMoved = true; });
+  controls.addEventListener('start', () => {
+    if (!first) userMoved = true;
+    tween = null;
+  });
   resize();
 
   // taps: a pointer that stays within 6 px of where it went down
@@ -359,6 +622,21 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     const r = canvas.getBoundingClientRect();
     return [ev.clientX - r.left, ev.clientY - r.top];
   };
+  // a future item in a house room takes no tap while the roof is on
+  const items = model.future?.items ?? [];
+  const indoor = new Set<number>();
+  const storeysAll = storeysOf(model);
+  items.forEach((it, i) => {
+    const at = it.pos as readonly number[] | undefined;
+    if (Array.isArray(at) && rooms.some((r) => levelOf(r, storeysAll) === storeysAll.ground && r.floor !== 'paving' && inRects(r.rects, [at[0] as number, at[1] as number]))) indoor.add(i);
+  });
+  /** The focused room is also the selected one. */
+  function setFocus(id: string | null | undefined): void {
+    focus = id ?? null;
+    selection = focus;
+    roomTints.setSelection(focus);
+    overlay.rerender();
+  }
   function pick(x: number, y: number): Tap {
     const r = canvas.getBoundingClientRect();
     ndc.set((x / (r.width || 1)) * 2 - 1, -(y / (r.height || 1)) * 2 + 1);
@@ -371,7 +649,9 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       assembled.root.traverse((o) => { if ((o as Mesh).isMesh && o.userData.mover === 'car' && o.userData.class !== undefined && o.visible) meshes.push(o as Mesh); });
       car = carWins(assembled.root, ray, meshes);
     }
-    return tapAction(overlay.at({ clientX: x + r.left, clientY: y + r.top }), car ? { car: true } : room === null ? null : { room });
+    const f = layerOn.get('future') === false ? null : pickFeature(assembled.root, ray, levels.level === null ? indoor : undefined);
+    const feature = f === null ? undefined : items[f]?.id;
+    return tapAction(overlay.at({ clientX: x + r.left, clientY: y + r.top }), car ? { car: true } : feature !== undefined ? { feature } : room === null ? null : { room });
   }
   const onDown = (ev: PointerEvent): void => { down = local(ev); };
   const onMove = (ev: PointerEvent): void => {
@@ -394,6 +674,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     if (roomTints.setHover(null)) invalidate();
     canvas.style.cursor = '';
   };
+  const onWheel = (): void => { userMoved = true; tween = null; };
   const onUp = (ev: PointerEvent): void => {
     const d = down, up = local(ev);
     down = null;
@@ -401,15 +682,18 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     const tap = pick(up[0], up[1]);
     options.onTap?.(tap);
     if ('marker' in tap) options.onMarker?.(tap.marker);
+    else if ('car' in tap) options.onCar?.();
+    else if ('feature' in tap) options.onFeature?.(tap.feature);
     else if ('room' in tap) {
       const id = typeof tap.room === 'number' ? rooms[tap.room]?.id : tap.room;
       if (id) options.onRoom?.(id);
-    }
+    } else options.onRoom?.(null);
   };
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerleave', onLeave);
   canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('wheel', onWheel, { passive: true });
 
   // the first draw compiles the pipelines the future group and the fades would otherwise build on first use
   const futureOn = layerOn.get('future') ?? false;
@@ -439,12 +723,37 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   if (carRig && carRig.state === 'away') assembled.setGroup('car', false);
   syncSnow();
   lights.setGroup('future', futureOn);
+  if (theme instanceof PhotoTheme) options.onLook?.();
+  updateSun();
+  const sunTimer = setInterval(() => { if (!sunTime && place) updateSun(); }, SUN_TICK_MS);
   loop.start();
 
-  return {
-    renderer, camera, controls, scene, assembled, compiled, model, lights, levels, governor, backend,
-    layers: () => [...layerOn].map(([id, on]) => ({ id, on })).concat(hasWinter ? [{ id: 'winter', on: assembled.season === 'winter' }] : []),
+  const storeyList = storeysAll.list.map((st) => ({ index: st.index, name: storeyName(storeysAll, st.index, model.showcase?.level_names ?? {}) }));
+  const vec = (v: Vector3): [number, number, number] => [v.x, v.y, v.z];
+  const setLevelNow = (k: number | null, instant?: boolean): void => {
+    const prev = levels.level;
+    levels.setLevel(k, instant ?? reduceMotion);
+    if (levels.level !== prev) {
+      roomTints.setHover(null);
+      options.onMode?.(levels.mode, levels.level);
+    }
+    invalidate();
+  };
+
+  const viewer: LiveViewer = {
+    failed: false, renderer, camera, controls, scene, assembled, compiled, model, lights, levels, governor, backend,
+    layers: () => [
+      ...[...layerOn].map(([id, on]): { id: LayerChoice; on: boolean } => ({ id, on })),
+      { id: 'markers' as const, on: markersOn },
+      ...(hasWinter ? [{ id: 'winter' as const, on: assembled.season === 'winter' }] : []),
+    ],
     setLayer(id, on) {
+      if (id === 'markers') {
+        markersOn = on;
+        overlay.rerender();
+        invalidate();
+        return;
+      }
       if (id === 'winter') {
         if (!hasWinter) return;
         assembled.setSeason(on ? 'winter' : 'summer');
@@ -473,19 +782,30 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       if (p.z >= 1 || p.z <= -1) return null;
       return { x: ((p.x + 1) / 2) * el.clientWidth, y: ((1 - p.y) / 2) * el.clientHeight };
     },
-    setLevel(k, instant) {
-      const prev = levels.level;
-      levels.setLevel(k, instant ?? reduceMotion);
-      if (levels.level !== prev) roomTints.setHover(null);
+    setLevel: setLevelNow,
+    setMode: (mode, instant) => setLevelNow(mode === 'open' ? Math.max(0, compiled.bands - 1) : null, instant),
+    mode: () => levels.mode,
+    level: () => levels.level,
+    storeys: () => storeyList.map((st) => ({ ...st })),
+    view: () => ({ position: vec(camera.position), target: vec(controls.target) }),
+    setSun(p) {
+      place = p && [p.lat, p.lon, p.bearing].every(Number.isFinite) ? { lat: p.lat, lon: p.lon, bearing: p.bearing } : null;
+      updateSun();
+    },
+    sun: () => (sunNow ? { ...sunNow, time: new Date(sunNow.time) } : null),
+    setSunAltitude(alt) {
+      place = null;
+      sunNow = null;
+      applySun(alt, null);
+      options.onSun?.(null);
       invalidate();
     },
-    setMode(mode, instant) {
-      const prev = levels.level;
-      levels.setMode(mode, instant ?? reduceMotion);
-      if (levels.level !== prev) roomTints.setHover(null);
-      invalidate();
+    setTime(at) {
+      const t = at === null ? null : new Date(at);
+      sunTime = t && Number.isFinite(t.getTime()) ? t : null;
+      updateSun();
     },
-    setSun(alt) { applySun(alt); invalidate(); },
+    time: () => (sunTime ? new Date(sunTime) : new Date()),
     setSeason(choice) {
       assembled.setSeason(seasonOf(choice));
       // winter's sky and dusk follow the season
@@ -512,13 +832,66 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       overlay.rerender();
       invalidate();
     },
+    focusRoom(id) {
+      const r = id ? roomById[id] : undefined;
+      setFocus(r ? id : null);
+      if (r) {
+        // a small room is framed with what is round it, at least FOCUS_SPAN across, looked into from at least 50 degrees up, from the side the camera is on now
+        const [bx0, bz0, bx1, bz1] = r.rects.reduce<[number, number, number, number]>((a, [x0, z0, x1, z1]) => [Math.min(a[0], x0), Math.min(a[1], z0), Math.max(a[2], x1), Math.max(a[3], z1)], [Infinity, Infinity, -Infinity, -Infinity]);
+        const span = (lo: number, hi: number): [number, number] => {
+          const c = (lo + hi) / 2, half = Math.max(FOCUS_SPAN, hi - lo) / 2;
+          return [c - half, c + half];
+        };
+        const [fx0, fx1] = span(bx0, bx1), [fz0, fz1] = span(bz0, bz1);
+        const orbit = camera.position.clone().sub(controls.target);
+        const flat = Math.hypot(orbit.x, orbit.z) || 1, elev = Math.max((50 * Math.PI) / 180, Math.atan2(orbit.y, flat));
+        const dir = new Vector3((orbit.x / flat) * Math.cos(elev), Math.sin(elev), (orbit.z / flat) * Math.cos(elev));
+        const st = storeysAll.list[Math.min(storeysAll.list.length - 1, Math.max(0, levelOf(r, storeysAll)))]!;
+        // a room on another storey than the one shown from inside is framed with its storey shown
+        if (levels.level !== null && st.index !== levels.level) setLevelNow(st.index);
+        const h = homeView([fx0, fz0, fx1, fz1, st.cut, st.floor], dir, camera.aspect, FOV, 0.15);
+        const to = { target: h.target, dist: Math.min(controls.maxDistance, Math.max(controls.minDistance, h.distance)) };
+        tween = { t: reduceMotion ? 1 : 0, dir, from: { target: controls.target.clone(), dist: camera.position.distanceTo(controls.target) }, to };
+        userMoved = true;
+      }
+      invalidate();
+    },
     pick,
-    reset() { userMoved = false; goHome(); },
+    reset() {
+      userMoved = false;
+      tween = null;
+      setFocus(null);
+      goHome();
+    },
+    homeCamera() {
+      const h = homeFor();
+      return { position: vec(h.position), target: vec(h.target), fov: FOV, aspect: h.aspect };
+    },
+    snapshot(maxWidth) {
+      if (first || disposed) return null;
+      try {
+        void renderer.render(scene, camera);
+        const src = renderer.domElement, k = Math.min(1, maxWidth / src.width);
+        const out = document.createElement('canvas');
+        out.width = Math.max(1, Math.round(src.width * k));
+        out.height = Math.max(1, Math.round(src.height * k));
+        const g = out.getContext('2d');
+        if (!g) return null;
+        g.drawImage(src, 0, 0, out.width, out.height);
+        return out.toDataURL('image/png');
+      } catch {
+        return null;
+      }
+    },
+    setPicture,
+    busy: busyNow,
     invalidate,
     resize,
     quality: () => ({ level, frameMs: [...times].sort((a, b) => a - b)[times.length >> 1] ?? 0 }),
     dispose() {
       disposed = true;
+      clearInterval(sunTimer);
+      pictures.slice().forEach((img) => img.remove());
       loop.stop();
       ro.disconnect();
       controls.dispose();
@@ -526,6 +899,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerleave', onLeave);
       canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('wheel', onWheel);
       overlay.dispose();
       snow?.dispose();
       lights.dispose();
@@ -536,4 +910,5 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       canvas.remove();
     },
   };
+  return viewer;
 }

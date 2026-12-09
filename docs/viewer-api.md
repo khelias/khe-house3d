@@ -1,0 +1,45 @@
+# The viewer API: v1 to v2
+
+`createViewer(el, model | markdown, options)` from `@khelias/house3d/runtime` draws a house in
+the browser. It needs three.js (a peer dependency of `./runtime` only: `.` and `./core` run
+without it). It returns a promise of a viewer; where neither WebGPU nor WebGL2 starts the viewer
+is a stub with `failed: true`, every method doing nothing, and `options.noWebGL` shown in its
+place. v1's `mount(el, model, options)` is the same call with different names where the old name said
+less; v1's getters are methods here.
+
+| v1 | v2 |
+| --- | --- |
+| `mount(el, model, options)` | `await createViewer(el, model, options)` |
+| `options.style` (`simple`, `real`, `photo`) | `options.theme` |
+| `options.stage` (`garden`, `studio`) | `options.stage`; the studio is Päris's in every lit theme |
+| `options.quality`, `mode`, `level`, `view`, `homeMargin`, `layers` | the same, except `layers` is `off: [...]` (the ids to start without) |
+| `options.lights` (`'real'`, `'glow'`), `tufts`, `snowfall`, `car`, `surroundings`, `labels`, `noWebGL` | the same; `surroundings` replaces the model's own layer, `car` is the state at the start (`away`, `parked`, `arrive`), not a profile: the car is in the model |
+| `options.ao`, `options.bake` | accepted and ignored: v2 draws its own shadows and reads no bake |
+| `options.onMarker`, `onRoom` (`null` on an empty tap), `onMode`, `onFeature`, `onCar`, `onSun`, `onLook`, `onHome`, `onBusy`, `onFirstFrame`, `onIdle` | the same names |
+| `setSun({lat, lon, bearing})` | `setSun(place)`, with the minute tick while live; `setSun(null)` gives the fixed sun back |
+| `sun` (`{alt, dir, time}` or null) | `sun()` |
+| `setTime(date \| null)`, `time` | `setTime(date \| null)`, `time()` |
+| the fixed sun's altitude, `options.sky` | `setSunAltitude(degrees)`, `options.sun` (degrees); `options.sky` is gone |
+| `setSky('clear' \| 'overcast' \| null)` | `setSky(...)`; also `options.weather` at the start |
+| `setMarkers(list)`, `setRoomChips(list)`, `setSelection(id)` | the same |
+| `focusRoom(id)` | `focusRoom(id)`; `null` returns to the overview with the camera kept |
+| `setLayer(id, on)`, `layers` | `setLayer(id, on)`, `layers()`; `markers` is a layer id, and so are `future`, `car`, `fans`, `trees`, `surroundings` and `winter` |
+| `setMode('roof' \| 'open')`, `setLevel(k)`, `mode`, `level`, `storeys` | `setMode`, `setLevel`, `mode()`, `level()`, `storeys()` |
+| `setCar(state)`, `carState`, `carScreen` | `setCar`, `carState()`, `carScreen()` |
+| `view` (`{position, target}`) | `view()` |
+| `homeCamera()` | `homeCamera()`, `{position, target, fov, aspect}` or null |
+| `snapshot(width)` (a JPEG data URL, or null) | `snapshot(width)`: a PNG data URL, drawn and read back in the same call, or null |
+| `setPicture(url \| null)` (a promise) | the same; the scene stops drawing under a shown picture |
+| `liveBusy()` | `busy()` |
+| `reset()`, `resize()`, `dispose()` | the same |
+| `three()` | `viewer.renderer`, `camera`, `scene`, `controls` on a live viewer |
+| `failed` | `failed` (narrows `Viewer` to `LiveViewer` or `FailedViewer`) |
+| `seasonOn`, `seasonWindow`, `icon`, `roomArea`, `pvNow`, `roofNormal`, `storeysOf`, `levelOf`, `homeBox`, `resolveStyle().lit` | exported from `@khelias/house3d/runtime` (the same names; `isLit(theme)` for the last) |
+
+Differences that are not renames:
+
+- The home view keeps a margin of 0.15 of the view's width and height by default (v1: 0.12);
+  `homeMargin` sets it, and the home camera equals v1's for the same margin (a test holds it to 1 mm).
+- A door's open glow is not hidden from `snapshot`; v1 took the poster without it.
+- `onFeature` gives a future item's id; the tap also reaches items on the roof, and none in a house room while the roof is on.
+- The studio has no fog and no night; `setSun` does not move it.

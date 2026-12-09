@@ -101,7 +101,8 @@ export function privatePatterns(model: Partial<HouseModel>): PrivatePattern[] {
   return out;
 }
 
-function roundHalfEven(v: number): number {
+/** Python's round(): to the nearest whole number, halves to the even one. */
+export function roundHalfEven(v: number): number {
   const f = Math.floor(v), d = v - f;
   if (d < 0.5) return f;
   if (d > 0.5) return f + 1;

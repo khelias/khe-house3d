@@ -28,6 +28,8 @@ export const REAL_COLORS: Record<MaterialRole, string> = {
   crownUnder: '#1f2a19', hedgeUnder: '#26331f', leafCard: '#738e5c', hedgeCard: '#738e5c', bareCard: '#8a7f76', birchCard: '#7a6566',
   // v1's kit.js REAL for the tree, the snow's dust and the land's far snow, the lights' warm tints (winter.js LED, WASH), the car's lamps and the fans' line colour (C.line)
   dust: '#f1f4f7', spruce: '#2b4a2f', baubleRed: '#a8232c', baubleGold: '#d0a038', baubleSilver: '#c4c8cd', tyre: '#2f3336', led: '#ffd59a', wash: '#ffb466', cable: '#1d1f21', carLamp: '#ffffff', carLampRear: '#ff7c76', farSnow: '#8f9db0', hedgeWinter: '#56644a', fanFill: '#6fe3ff',
+  // the studio stage's base (house3d.js STUDIO.base)
+  studioBase: '#f4f3ef',
   tuft: '#ffffff', needleCard: '#44633d', frondCard: '#ffffff',
 };
 

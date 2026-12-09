@@ -56,7 +56,7 @@ async function main(): Promise<void> {
     viewer?.dispose();
     viewer = null;
     try {
-      const v = await createViewer(stage as HTMLElement, model as Parameters<typeof createViewer>[1], { theme: next, assets: 'assets/' });
+      const v = await createViewer(stage as HTMLElement, model as Parameters<typeof createViewer>[1], { theme: next, assets: 'assets/', ...(params.get('forcewebgl') === '1' && { forceWebGL: true }) });
       if (mine !== token) {
         v.dispose();
         return;
