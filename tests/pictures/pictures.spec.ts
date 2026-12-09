@@ -109,7 +109,7 @@ test('picture runtime-markers', async ({ page }) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize(DESKTOP);
-  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&markers=1&panel=0&level=0');
+  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&markers=1&panel=0&level=0');
   await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
   await page.waitForTimeout(500);
   await expect(page).toHaveScreenshot('real-runtime-markers.png', { timeout: 15_000 });
