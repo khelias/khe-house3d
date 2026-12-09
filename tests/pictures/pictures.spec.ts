@@ -129,6 +129,8 @@ test('runtime page loads', async ({ page }) => {
 // Foto's overcast panorama (sky-winter.ktx2) is fetched only when winter or the overcast weather can show it: a summer load never
 // asks for it, a winter load asks once, and a summer viewer asks when winter arrives late.
 test.describe('the overcast panorama download', () => {
+  // the runner's SwiftShader is slow to bring a Foto page up: the default 30 s timed out there
+  test.describe.configure({ timeout: 150_000 });
   const asked = async (page: Page, query: string, then?: () => Promise<void>): Promise<string[]> => {
     const files: string[] = [];
     page.on('request', (r) => { if (/sky-[a-z]+\.ktx2/.test(r.url())) files.push(r.url().slice(r.url().lastIndexOf('/') + 1)); });
@@ -192,6 +194,7 @@ test('an orbit draws once a frame', async ({ page }) => {
 // its own, so a frame may render twice (the shadow map, then the scene) and no more; a loop that schedules a frame from inside a frame
 // doubles the count each time (the bug the Simple test above holds).
 test('an orbit with the car driving in draws once a frame plus the shadow pass', async ({ page }) => {
+  test.setTimeout(150_000);
   await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0&season=winter&sun=-8&car=away');
   await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
   await page.evaluate(() => {
@@ -233,7 +236,7 @@ test('an orbit with the car driving in draws once a frame plus the shadow pass',
 // the flakes' own draw, and at most 25 permanently transparent draws.
 for (const theme of ['real', 'photo'] as const) {
   test(`${theme} runtime budgets: winter, car parked, snowfall on`, async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(150_000);
     await page.goto(`/runtime.html?theme=${theme}&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0&season=winter&sun=-8&car=parked&snowfall=1${FLAT.replace('&flat=1', '')}`);
     // the falling snow keeps the loop drawing, so the page never goes idle: the stats line is the sign it is up
     await page.waitForFunction(() => /quality:/.test(document.getElementById('stats')?.textContent ?? ''), null, { timeout: 80_000 });
