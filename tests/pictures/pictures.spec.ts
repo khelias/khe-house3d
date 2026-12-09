@@ -124,6 +124,42 @@ test('runtime page loads', async ({ page }) => {
   expect(errors, 'console errors').toEqual([]);
 });
 
+// An orbit draws once a frame: the controls' 'change' fires inside every moving frame, and once that
+// scheduled a second frame the draws doubled each frame (2, 3, 5, 9, ... 121). Simple has no shadow pass.
+test('an orbit draws once a frame', async ({ page }) => {
+  await page.goto('/runtime.html?theme=simple&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0');
+  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    const w = window as unknown as { runtime: { viewer: { renderer: { render: (...a: unknown[]) => unknown } } }; __draws: number; __perFrame: number[]; __count: boolean };
+    const r = w.runtime.viewer.renderer, render = r.render.bind(r);
+    w.__draws = 0;
+    w.__perFrame = [];
+    w.__count = true;
+    r.render = (...a) => (w.__draws++, render(...a));
+    let seen = 0;
+    const frame = (): void => {
+      w.__perFrame.push(w.__draws - seen);
+      seen = w.__draws;
+      if (w.__count) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  const box = (await page.locator('canvas').first().boundingBox())!;
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  for (let i = 1; i <= 20; i++) await page.mouse.move(cx + i * 12, cy + i * 3);
+  await page.mouse.up();
+  await page.waitForTimeout(1500);
+  const { draws, perFrame } = await page.evaluate(() => {
+    const w = window as unknown as { __draws: number; __perFrame: number[]; __count: boolean };
+    w.__count = false;
+    return { draws: w.__draws, perFrame: w.__perFrame };
+  });
+  expect(draws, 'the orbit drew').toBeGreaterThan(5);
+  expect(Math.max(...perFrame), 'draws in one frame').toBe(1);
+});
+
 // The marker overlay over the canvas: three sample markers (on, alert, idle) at fixed points, the pixel ratio fixed.
 test('picture runtime-markers', async ({ page }) => {
   const errors: string[] = [];

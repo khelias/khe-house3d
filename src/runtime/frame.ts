@@ -133,6 +133,50 @@ export function frameStep(now: number, last: number | null, reduceMotion: boolea
   return { dt, k: reduceMotion ? 1 : 1 - Math.exp(-dt * 4.2) };
 }
 
+/** An on-demand frame loop: `invalidate()` asks for a frame, `step` draws one and says whether to keep going. */
+export interface FrameLoop {
+  invalidate(): void;
+  /** Lets invalidate() schedule frames (none are drawn before it) and asks for the first one. */
+  start(): void;
+  stop(): void;
+}
+
+/**
+ * At most one frame is ever scheduled: a step that invalidates (OrbitControls' update() fires 'change',
+ * a quality level changes) finds its frame already asked for, rather than adding a second callback that
+ * would double the draws on every moving frame. `idle` runs after the last frame of a run.
+ */
+export function frameLoop(
+  step: (now: number) => boolean,
+  idle: () => void,
+  schedule: (f: (now: number) => void) => number = requestAnimationFrame,
+  cancel: (id: number) => void = cancelAnimationFrame,
+): FrameLoop {
+  let id = 0, running = false;
+  function frame(now: number): void {
+    id = 0;
+    const more = step(now);
+    if (!running) return;
+    if (more) loop.invalidate();
+    else if (!id) idle();
+  }
+  const loop: FrameLoop = {
+    invalidate() {
+      if (running && !id) id = schedule(frame);
+    },
+    start() {
+      running = true;
+      loop.invalidate();
+    },
+    stop() {
+      running = false;
+      if (id) cancel(id);
+      id = 0;
+    },
+  };
+  return loop;
+}
+
 /** Ease `cur` towards `to` by the step `k` (0..1), snapping when within `eps`. */
 export function ease(cur: number, to: number, k: number, eps = 0.002): number {
   return Math.abs(to - cur) <= eps ? to : cur + (to - cur) * k;

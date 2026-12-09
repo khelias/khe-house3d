@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { describe, expect, test } from 'vitest';
 import { homeBox } from '../../core/index.js';
 import { modelOf } from '../../compiler/__tests__/parity-helpers.js';
-import { coast, ease, frameStep, homeCamera, homeDir, homeView, isTap, releaseVelocity, syncCamera, toScreen, TAP_PX } from '../frame.js';
+import { coast, ease, frameLoop, frameStep, homeCamera, homeDir, homeView, isTap, releaseVelocity, syncCamera, toScreen, TAP_PX } from '../frame.js';
 
 const model = modelOf('fixture-model.md');
 
@@ -135,5 +135,58 @@ describe('frameStep, ease and the tap threshold', () => {
     expect(TAP_PX).toBe(6);
     expect(isTap([10, 10], [13, 14])).toBe(true);
     expect(isTap([10, 10], [17, 10])).toBe(false);
+  });
+});
+
+describe('frameLoop', () => {
+  // a fake requestAnimationFrame: run() fires the callbacks queued before it, as one browser frame
+  function fakeRaf(): { schedule: (f: (now: number) => void) => number; cancel: (id: number) => void; run: () => number } {
+    let queue = new Map<number, (now: number) => void>(), next = 1, now = 0;
+    return {
+      schedule: (f) => (queue.set(next, f), next++),
+      cancel: (id) => void queue.delete(id),
+      run() {
+        const due = queue;
+        queue = new Map();
+        now += 16;
+        due.forEach((f) => f(now));
+        return due.size;
+      },
+    };
+  }
+
+  test('a step that invalidates, as an orbit does every moving frame, draws once a frame', () => {
+    const raf = fakeRaf();
+    let moving = 30, idles = 0;
+    const loop = frameLoop(() => {
+      const more = --moving > 0;
+      if (more) loop.invalidate(); // OrbitControls.update() fires 'change' exactly when it moved
+      return more;
+    }, () => idles++, raf.schedule, raf.cancel);
+    loop.start();
+    const perFrame: number[] = [];
+    for (let i = 0; i < 40; i++) perFrame.push(raf.run());
+    expect(perFrame).toEqual([...Array<number>(30).fill(1), ...Array<number>(10).fill(0)]);
+    expect(idles).toBe(1);
+  });
+
+  test('draws nothing before start, goes idle when nothing moves, and stop cancels the wanted frame', () => {
+    const raf = fakeRaf();
+    let steps = 0, idles = 0;
+    const loop = frameLoop(() => (steps++, false), () => idles++, raf.schedule, raf.cancel);
+    loop.invalidate();
+    expect(raf.run()).toBe(0);
+    loop.start();
+    expect(raf.run()).toBe(1);
+    expect(raf.run()).toBe(0);
+    expect([steps, idles]).toEqual([1, 1]);
+    loop.invalidate();
+    loop.invalidate();
+    expect(raf.run()).toBe(1);
+    loop.invalidate();
+    loop.stop();
+    expect(raf.run()).toBe(0);
+    loop.invalidate();
+    expect(raf.run()).toBe(0);
   });
 });

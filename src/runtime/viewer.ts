@@ -11,7 +11,7 @@ import { WebGPURenderer } from 'three/webgpu';
 import { compileScene, GROUND_BAND, GROUP_IDS, type CompiledScene, type GroupId, type Season } from '../compiler/index.js';
 import { homeBox, loadModel, modelFrame, storeysOf, type HouseModel } from '../core/index.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type Theme } from '../materials/index.js';
-import { frameStep, homeCamera, isTap, syncCamera } from './frame.js';
+import { frameLoop, frameStep, homeCamera, isTap, syncCamera } from './frame.js';
 import { GlowDrivers } from './glows.js';
 import { Governor, startLevel, type Level, type QualityHint } from './governor.js';
 import { Levels } from './levels.js';
@@ -213,15 +213,14 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const overlay: Overlay = createOverlay(host as unknown as OverlayElement, overlayDeps);
 
   // frame loop: on demand
-  let raf = 0, dirty = true, ready = false, last: number | null = null, first = true, disposed = false, frameMs = 0;
+  let last: number | null = null, first = true;
   const times: number[] = [];
-  function invalidate(): void {
-    dirty = true;
-    if (ready && !raf && !disposed) raf = requestAnimationFrame(tick);
-  }
-  function tick(now: number): void {
-    raf = 0;
-    if (disposed) return;
+  const loop = frameLoop(tick, () => {
+    last = null;
+    options.onIdle?.();
+  });
+  const invalidate = (): void => loop.invalidate();
+  function tick(now: number): boolean {
     const { dt, k } = frameStep(now, last, reduceMotion);
     last = now;
     let moving = false;
@@ -234,7 +233,6 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       const next = governor.update(dt * 1000);
       times.push(dt * 1000);
       if (times.length > 30) times.shift();
-      frameMs = [...times].sort((a, b) => a - b)[times.length >> 1] ?? 0;
       if (next) applyLevel(next);
     }
     void renderer.render(scene, camera);
@@ -242,13 +240,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       first = false;
       options.onFirstFrame?.();
     }
-    if (moving || dirty) {
-      dirty = false;
-      raf = requestAnimationFrame(tick);
-    } else {
-      last = null;
-      options.onIdle?.();
-    }
+    return moving;
   }
   function applyLevel(next: Level): void {
     level = next;
@@ -360,8 +352,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   }
   if (compiled.groups.includes('future')) assembled.setGroup('future', futureOn);
   lights.setGroup('future', futureOn);
-  ready = true;
-  invalidate();
+  loop.start();
 
   return {
     renderer, camera, controls, scene, assembled, compiled, model, lights, levels, governor, backend,
@@ -409,10 +400,9 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     reset() { userMoved = false; goHome(); },
     invalidate,
     resize,
-    quality: () => ({ level, frameMs }),
+    quality: () => ({ level, frameMs: [...times].sort((a, b) => a - b)[times.length >> 1] ?? 0 }),
     dispose() {
-      disposed = true;
-      if (raf) cancelAnimationFrame(raf);
+      loop.stop();
       ro.disconnect();
       controls.dispose();
       canvas.removeEventListener('pointerdown', onDown);
