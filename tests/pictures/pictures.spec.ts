@@ -126,6 +126,32 @@ test('runtime page loads', async ({ page }) => {
   expect(errors, 'console errors').toEqual([]);
 });
 
+// Foto's overcast panorama (sky-winter.ktx2) is fetched only when winter or the overcast weather can show it: a summer load never
+// asks for it, a winter load asks once, and a summer viewer asks when winter arrives late.
+test.describe('the overcast panorama download', () => {
+  const asked = async (page: Page, query: string, then?: () => Promise<void>): Promise<string[]> => {
+    const files: string[] = [];
+    page.on('request', (r) => { if (/sky-[a-z]+\.ktx2/.test(r.url())) files.push(r.url().slice(r.url().lastIndexOf('/') + 1)); });
+    await page.goto(`/runtime.html?theme=photo&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0&nowarm=1&${query}`);
+    await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+    await then?.();
+    return files;
+  };
+  test('a summer load does not fetch it', async ({ page }) => {
+    expect(await asked(page, 'season=summer')).not.toContain('sky-winter.ktx2');
+  });
+  test('a winter load fetches it with the others, once', async ({ page }) => {
+    expect((await asked(page, 'season=winter')).filter((f) => f === 'sky-winter.ktx2')).toHaveLength(1);
+  });
+  test('winter arriving late fetches it then', async ({ page }) => {
+    const files = await asked(page, 'season=summer', async () => {
+      await page.evaluate(() => (window as unknown as { runtime: { viewer: { setSeason(s: string): void } } }).runtime.viewer.setSeason('winter'));
+      await page.waitForTimeout(3000);
+    });
+    expect(files.filter((f) => f === 'sky-winter.ktx2')).toHaveLength(1);
+  });
+});
+
 // An orbit draws once a frame: the controls' 'change' fires inside every moving frame, and once that
 // scheduled a second frame the draws doubled each frame (2, 3, 5, 9, ... 121). Simple has no shadow pass.
 test('an orbit draws once a frame', async ({ page }) => {
@@ -161,6 +187,74 @@ test('an orbit draws once a frame', async ({ page }) => {
   expect(draws, 'the orbit drew').toBeGreaterThan(5);
   expect(Math.max(...perFrame), 'draws in one frame').toBe(1);
 });
+
+// A drive: the same orbit in Päris with the car arriving through the gate while the pointer drags. The sun's shadow pass is a render of
+// its own, so a frame may render twice (the shadow map, then the scene) and no more; a loop that schedules a frame from inside a frame
+// doubles the count each time (the bug the Simple test above holds).
+test('an orbit with the car driving in draws once a frame plus the shadow pass', async ({ page }) => {
+  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0&season=winter&sun=-8&car=away');
+  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    const w = window as unknown as { runtime: { viewer: { renderer: { render: (...a: unknown[]) => unknown } } }; __draws: number; __perFrame: number[]; __count: boolean };
+    const r = w.runtime.viewer.renderer, render = r.render.bind(r);
+    w.__draws = 0;
+    w.__perFrame = [];
+    w.__count = true;
+    r.render = (...a) => (w.__draws++, render(...a));
+    let seen = 0;
+    const frame = (): void => {
+      w.__perFrame.push(w.__draws - seen);
+      seen = w.__draws;
+      if (w.__count) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  const box = (await page.locator('canvas').first().boundingBox())!;
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  for (let i = 1; i <= 20; i++) {
+    await page.mouse.move(cx + i * 12, cy + i * 3);
+    if (i === 5) await page.evaluate(() => (window as unknown as { runtime: { viewer: { setCar(s: string): void } } }).runtime.viewer.setCar('arrive'));
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(1500);
+  const { draws, perFrame, car } = await page.evaluate(() => {
+    const w = window as unknown as { __draws: number; __perFrame: number[]; __count: boolean; runtime: { viewer: { carState(): string } } };
+    w.__count = false;
+    return { draws: w.__draws, perFrame: w.__perFrame, car: w.runtime.viewer.carState() };
+  });
+  expect(car, 'the car was driving').not.toBe('away');
+  expect(draws, 'the orbit drew').toBeGreaterThan(5);
+  expect(Math.max(...perFrame), 'renders in one frame').toBeLessThanOrEqual(2);
+});
+
+// The runtime viewer's budgets in winter with the car parked and the snow falling (ADR-002 point 8): what the compiled scene counts, plus
+// the flakes' own draw, and at most 25 permanently transparent draws.
+for (const theme of ['real', 'photo'] as const) {
+  test(`${theme} runtime budgets: winter, car parked, snowfall on`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto(`/runtime.html?theme=${theme}&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0&season=winter&sun=-8&car=parked&snowfall=1${FLAT.replace('&flat=1', '')}`);
+    // the falling snow keeps the loop drawing, so the page never goes idle: the stats line is the sign it is up
+    await page.waitForFunction(() => /quality:/.test(document.getElementById('stats')?.textContent ?? ''), null, { timeout: 80_000 });
+    const m = await page.evaluate(() => {
+      type Obj = { visible: boolean; parent: Obj | null; isMesh?: boolean; material?: { userData: { alwaysTransparent?: boolean }; transparent: boolean }; traverse(f: (o: Obj) => void): void };
+      const v = (window as unknown as { runtime: { viewer: { assembled: { stats(): { drawCalls: number; materials: number; triangles: number; shadowDraws: number }; root: Obj }; scene: Obj } } }).runtime.viewer;
+      const shown = (o: Obj): boolean => { for (let p: Obj | null = o; p; p = p.parent) if (!p.visible) return false; return true; };
+      let transparent = 0, flakes = 0;
+      v.scene.traverse((o) => { if (o.isMesh && shown(o) && (o.material?.userData.alwaysTransparent || o.material?.transparent)) transparent++; });
+      v.scene.traverse((o) => { if (o.isMesh && shown(o) && (o as unknown as { name?: string }).name === 'snowfall') flakes++; });
+      return { ...v.assembled.stats(), transparent, flakes };
+    });
+    expect(m.flakes, 'the snow is falling').toBe(1);
+    // the scene's materials, ADR-002 point 8's count; the flakes' own shader is one more (41 in Foto), outside the compiled scene it counts
+    expect(m.materials, 'scene materials').toBeLessThanOrEqual(40);
+    expect(m.drawCalls + 1, 'draws with the flakes').toBeLessThanOrEqual(100);
+    expect(m.triangles).toBeLessThanOrEqual(150_000);
+    expect(m.shadowDraws).toBeLessThanOrEqual(60);
+    expect(m.transparent, 'transparent draws').toBeLessThanOrEqual(25);
+  });
+}
 
 // The marker overlay over the canvas: three sample markers (on, alert, idle) at fixed points, the pixel ratio fixed.
 test('picture runtime-markers', async ({ page }) => {
@@ -257,7 +351,7 @@ test.describe('pattern keeps the mean colour', () => {
   }
 });
 
-// M3c: winter (snow, icicles, the Christmas tree and the lawn's snow; the night's lights), the car arriving, the camera fans.
+// Winter (snow, icicles, the Christmas tree and the lawn's snow; the night's lights), the car arriving, the camera fans.
 // Every shot names its season, its sky and, for the car, its place in the drive: the page never reads the clock.
 test.describe('winter, the car and the fans', () => {
   const shot = (name: string, query: string, viewport = DESKTOP): void => {
@@ -268,9 +362,14 @@ test.describe('winter, the car and the fans', () => {
       expect(errors, 'console errors').toEqual([]);
     });
   };
+  // the night's lights as v1 draws them: separate sharp LEDs along the icicles, the wall wash and the cable under the eaves, the tree's green with its lights
   shot('real-demo-winter-night', 'theme=real&fixture=fixture-demo&view=iso&sun=-8&season=winter');
   shot('real-demo-winter-day', 'theme=real&fixture=fixture-demo&view=iso&season=winter');
   shot('photo-demo-winter-day', 'theme=photo&fixture=fixture-demo&view=iso&sky=day&season=winter');
+  // Foto's sky follows the season and the weather: winter is overcast by default (the two winter pictures above), `weather=clear` the clear
+  // winter day, and `weather=overcast` an overcast summer day
+  shot('photo-demo-winter-clear', 'theme=photo&fixture=fixture-demo&view=iso&sky=day&season=winter&weather=clear');
+  shot('photo-demo-summer-overcast', 'theme=photo&fixture=fixture-demo&view=iso&sky=day&season=summer&weather=overcast');
   shot('photo-demo-winter-night-phone', 'theme=photo&fixture=fixture-demo&view=iso&sky=dusk&sun=-8&season=winter', PHONE);
   // the car on its way in through the gate, 3 s into the arrival (the gate has opened, the car has moved)
   shot('photo-demo-car-drive', 'theme=photo&fixture=fixture-demo&view=iso&sky=day&season=summer&car=drive&cartime=3');

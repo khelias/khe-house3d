@@ -57,7 +57,7 @@ export interface PhotoEnvironment {
 // v1's sky light: the panorama and haze at SKY, the environment at ENV, both dimmed with daylight
 // (the dusk's with its square); the backdrop at BACKDROP of the far plane, drawn up to BACKDROP_TOP
 // radians; the meadow fogs out to MEADOW_FOG of the way to it.
-const SKY = 0.75, ENV = 0.45, BACKDROP = 0.9, BACKDROP_TOP = 0.1, MEADOW_FOG = 0.8, NORMAL = 0.6;
+const SKY = 0.75, ENV = 0.45, OVERCAST_ENV = 0.7, BACKDROP = 0.9, BACKDROP_TOP = 0.1, MEADOW_FOG = 0.8, NORMAL = 0.6;
 export const daylight = (alt: number): number => Math.min(1, Math.max(0.06, (alt + 6) / 14));
 
 /** The lit classes whose Päris pattern a surface photograph replaces. */
@@ -84,6 +84,14 @@ export class PhotoTheme extends LitTheme {
   private readonly tex: Readonly<Record<string, Texture>>;
   private shell: Mesh | null = null;
   private readonly models: Readonly<Record<string, PropModel>>;
+  /** The panoramas in hand: those the theme was built with, then the late ones (loadSky). */
+  private readonly skies: Partial<Record<SkyName, Texture>>;
+  /** Where load() fetched from; unset for a theme built by hand, which cannot load a sky later. */
+  private root: string | null = null;
+  private flat = false;
+  private readonly loading = new Map<SkyName, Promise<boolean>>();
+  /** Skies whose fetch failed: not asked for again. */
+  private readonly failed = new Set<SkyName>();
 
   constructor(private readonly assets: PhotoAssets = {}) {
     const tex = assets.textures ?? {}, models = assets.models ?? {};
@@ -100,6 +108,7 @@ export class PhotoTheme extends LitTheme {
     this.tex = tex;
     this.quality = assets.quality ?? 'high';
     this.models = models;
+    this.skies = { ...assets.skies };
     this.compile = { classOf: photoClassOf, decor: true, edges: false, replace, ...((assets.foliage ?? !!assets.cards) && { foliage: this.quality === 'low' ? 'low' : 'high' }) };
   }
 
@@ -116,11 +125,12 @@ export class PhotoTheme extends LitTheme {
    * Loads the maps and skies from `base` (house3d/assets/ as served, the Basis transcoder in its
    * `basis/`), through the renderer's compressed formats (`await renderer.init()` first). Whatever fails
    * to load is left out; the theme always comes back. `flatSky` skips the panoramas and draws the sky from the haze.
+   * `skies` (default day and dusk) are the panoramas fetched now, the others come with `loadSky`.
    * `props` (default: every kind) are the glTF props loaded with their maps; a kind whose model or a colour map fails keeps its shapes.
    */
   static async load(
     base: string,
-    { quality = 'high', renderer, flatSky = false, props = PROP_KINDS }: { quality?: Quality; renderer: WebGPURenderer; flatSky?: boolean; props?: readonly string[] },
+    { quality = 'high', renderer, flatSky = false, props = PROP_KINDS, skies: wanted = ['day', 'dusk'] }: { quality?: Quality; renderer: WebGPURenderer; flatSky?: boolean; props?: readonly string[]; skies?: readonly SkyName[] },
   ): Promise<PhotoTheme> {
     const root = base.endsWith('/') ? base : `${base}/`;
     let loader: KTX2Loader;
@@ -131,7 +141,7 @@ export class PhotoTheme extends LitTheme {
     }
     const get = (file: string): Promise<Texture | null> => loader.loadAsync(root + file).catch(() => null);
     const kinds = props.filter((k) => MODELS[k]), modelMaps = modelMapFiles(kinds, quality === 'high');
-    const files = photoFiles(quality === 'high'), skyNames: SkyName[] = flatSky ? [] : ['day', 'dusk'];
+    const files = photoFiles(quality === 'high'), skyNames: readonly SkyName[] = flatSky ? [] : wanted;
     // the card files, whichever props are asked for (a prop's needles and fronds are layers of the card array)
     const cardFiles = CARD_FILES.filter((f) => !modelMaps.includes(f));
     const gltf = new GLTFLoader();
@@ -182,7 +192,47 @@ export class PhotoTheme extends LitTheme {
       t.mapping = EquirectangularReflectionMapping;
       sky[s] = t;
     });
-    return new PhotoTheme({ quality, textures, skies: sky, models, ...(cards && { cards }) });
+    const theme = new PhotoTheme({ quality, textures, skies: sky, models, ...(cards && { cards }) });
+    theme.root = root;
+    theme.flat = flatSky;
+    return theme;
+  }
+
+  /** Whether the panorama of a sky is in hand (a flat sky is drawn from the haze). */
+  hasSky(name: SkyName): boolean {
+    return !!this.skies[name];
+  }
+
+  /**
+   * Fetches a sky's panorama after the theme is built, on a KTX2 loader of its own (disposed after), for a season or
+   * weather that arrives late; until it does `environment()` draws the haze's flat sky. Resolves true when the panorama is
+   * in hand, false when it cannot be had (a flat theme, one built by hand, a failed fetch); a load in flight is shared.
+   */
+  loadSky(name: SkyName, renderer: WebGPURenderer): Promise<boolean> {
+    if (this.skies[name]) return Promise.resolve(true);
+    if (this.flat || this.root === null || this.failed.has(name)) return Promise.resolve(false);
+    const root = this.root;
+    let pending = this.loading.get(name);
+    if (!pending) {
+      pending = (async () => {
+        let loader: KTX2Loader | null = null;
+        try {
+          loader = new KTX2Loader().setTranscoderPath(`${root}basis/`).detectSupport(renderer);
+          const t = await loader.loadAsync(root + SKIES[name].file);
+          t.mapping = EquirectangularReflectionMapping;
+          this.skies[name] = t;
+          return true;
+        } catch {
+          this.failed.add(name);
+          return false;
+        } finally {
+          loader?.dispose();
+          this.loading.delete(name);
+        }
+      })();
+      this.loading.set(name, pending);
+    }
+    return pending;
   }
 
   prop(kind: string): PropModel | undefined {
@@ -313,10 +363,10 @@ export class PhotoTheme extends LitTheme {
    * initialised. A sky with no panorama is flat: the haze's median as background, the environment
    * rendered from a sphere in the haze.
    */
-  environment(renderer: WebGPURenderer, { sky = 'day', sun = [0, 1, 0] }: { sky?: 'day' | 'dusk'; sun?: readonly [number, number, number] } = {}): PhotoEnvironment {
-    const s = SKIES[sky], pano = this.assets.skies?.[sky];
+  environment(renderer: WebGPURenderer, { sky = 'day', sun = [0, 1, 0] }: { sky?: SkyName; sun?: readonly [number, number, number] } = {}): PhotoEnvironment {
+    const s = SKIES[sky], pano = this.skies[sky];
     const rotation = (s.sunU - 0.5) * 2 * Math.PI - Math.atan2(sun[2], sun[0]);
-    const alt = (Math.asin(sun[1] / Math.hypot(...sun)) * 180) / Math.PI, day = daylight(alt), dim = sky === 'dusk' ? day * day : day;
+    const alt = (Math.asin(sun[1] / Math.hypot(...sun)) * 180) / Math.PI, day = daylight(alt), dim = sky === 'dusk' ? day * day : day, env = sky === 'overcast' ? OVERCAST_ENV : ENV;
     const pmrem = new PMREMGenerator(renderer);
     this.haze.setSky(sky);
     // a flat sky is rendered in the panorama's own frame, so the same rotation turns it
@@ -329,7 +379,7 @@ export class PhotoTheme extends LitTheme {
       environment: target.texture,
       rotation,
       backgroundIntensity: SKY * dim,
-      environmentIntensity: ENV * dim,
+      environmentIntensity: env * dim,
       fog: new Color(...s.horizon).multiplyScalar(SKY * dim),
       dispose: () => {
         target.dispose();
@@ -356,6 +406,7 @@ export class PhotoTheme extends LitTheme {
 
   override dispose(): void {
     super.dispose();
+    Object.values(this.skies).forEach((t) => t.dispose());
     Object.values(this.models).forEach((m) => m.parts.forEach((p) => p.geometry.dispose()));
     if (this.shell) {
       this.shell.geometry.dispose();

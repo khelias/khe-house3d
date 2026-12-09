@@ -3,7 +3,7 @@
 // switches, the sun and the night, real night lights, markers and taps, and a quality governor that lowers
 // the pixel ratio when frames run slow. Rendering is on demand: it draws while something moves or after
 // `invalidate()`. The method names follow v1's `mount` result where they cost nothing (setLevel, setMode,
-// setLayer, reset, resize, dispose); the API is fixed at M4.
+// setLayer, reset, resize, dispose); the API is not final.
 import { Mesh, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
@@ -19,10 +19,11 @@ import { Governor, startLevel, type Level, type QualityHint } from './governor.j
 import { Levels } from './levels.js';
 import { MAX_LIGHTS, createLightRig, type LightRig } from './lights.js';
 import { OVERLAY_STYLE, createOverlay, type Overlay, type OverlayChip, type OverlayDeps, type OverlayElement, type OverlayMarker } from './overlay.js';
-import { pickRoom, tapAction, type Tap } from './picking.js';
-import { SKY_ALT, createRig } from './rig.js';
+import { carWins, pickRoom, tapAction, type Tap } from './picking.js';
+import { SKY_ALT, createRig, sunVector } from './rig.js';
 import { RoomTints } from './rooms.js';
 import { seasonOf, type SeasonChoice } from './season.js';
+import { fotoSky, loadOvercastLate, needsOvercast, type Weather } from './sky.js';
 
 export type ThemeName = 'simple' | 'real' | 'photo';
 /** A switchable layer: a compiled group (Tulevik is `future`; the car; the camera fans) or `winter`, which is the season. */
@@ -35,8 +36,10 @@ export interface ViewerOptions {
   /** Foto's assets base URL (its textures, models and skies). */
   assets?: string;
   quality?: 'low' | 'high';
-  /** With `sun`'s altitude unset: the day or dusk sky. */
+  /** With `sun`'s altitude unset: the day or dusk sun (a preset altitude); the weather is `weather`. */
   sky?: 'day' | 'dusk';
+  /** Foto's sky above the dusk: 'clear' or 'overcast', else (the default) the season's, overcast in winter as v1 shows it. Päris and Simple ignore it. */
+  weather?: Weather;
   /** The sun's altitude in degrees; below the horizon is night (the real lights and the glows come on). */
   sun?: number;
   /** The storey seen from inside, or null with the roof on (default). */
@@ -95,10 +98,12 @@ export interface Viewer {
   setMode(mode: 'open' | 'roof', instant?: boolean): void;
   /** The sun's altitude in degrees; below the horizon the night lights come on. */
   setSun(altitude: number): void;
-  /** Shows a season's foliage ('auto' follows the date); a theme without seasonal parts draws the same. */
+  /** Shows a season's foliage ('auto' follows the date) and, in Foto, its sky (winter: the overcast panorama, the dusk at 0 degrees; `setSky` overrides the weather); a theme without seasonal parts draws the same. */
   setSeason(season: SeasonChoice): void;
   /** The season shown now. */
   season(): Season;
+  /** Foto's weather (v1's `setSky`): 'clear' or 'overcast', or null for the season's; the overcast panorama is fetched when it first shows. */
+  setSky(sky: Weather | null): void;
   setMarkers(list: readonly OverlayMarker[]): void;
   setRoomChips(list: readonly OverlayChip[] | null): void;
   /** Selects a room floor or marker by id, or clears the selection with null (v1 setSelection). */
@@ -115,11 +120,11 @@ export interface Viewer {
 
 const FOV = 38, POLAR_CAP = 1.38;
 
-async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURenderer): Promise<Theme> {
+async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURenderer, overcast: boolean): Promise<Theme> {
   if (name === 'simple') return new SimpleTheme();
   if (name === 'real') return new RealTheme();
   if (!o.assets) throw new Error('the photo theme needs options.assets, its assets base URL');
-  return PhotoTheme.load(o.assets, { quality: o.quality ?? 'high', renderer });
+  return PhotoTheme.load(o.assets, { quality: o.quality ?? 'high', renderer, skies: overcast ? ['day', 'dusk', 'overcast'] : ['day', 'dusk'] });
 }
 
 /** Mounts a viewer on `el` (a positioned element with a size) for a model (or its Markdown text). */
@@ -146,10 +151,13 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   Object.assign(renderer.domElement.style, { display: 'block', width: '100%', height: '100%', touchAction: 'none' });
   el.append(renderer.domElement);
 
-  const theme = await themeOf(themeName, options, renderer);
+  // the season is settled before the theme loads, so winter's overcast panorama is fetched with the others and summer's never is
+  const season0 = options.off?.includes('winter') ? 'summer' : seasonOf(options.season ?? 'auto');
+  let weather: Weather | null = options.weather ?? null, disposed = false;
+  const theme = await themeOf(themeName, options, renderer, needsOvercast(season0 === 'winter', weather));
   const compiled = compileScene(model, theme.compile);
   const assembled = assembleScene(compiled, theme);
-  assembled.setSeason(seasonOf(options.season ?? 'auto'));
+  assembled.setSeason(season0);
   const scene = new Scene();
   scene.add(assembled.root);
   const lit = theme instanceof LitTheme || theme instanceof PhotoTheme;
@@ -199,9 +207,22 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   let sunAlt = options.sun ?? SKY_ALT[options.sky ?? 'day'], night = 0;
 
   let snow: Snowfall | null = null;
+  // Foto's overcast panorama, when winter or the weather first makes it reachable after the theme loaded: the flat haze
+  // is drawn until it arrives, then the sun is applied again
+  let overcastLoading = false;
+  function wantOvercast(): void {
+    if (!(theme instanceof PhotoTheme) || overcastLoading || theme.hasSky('overcast') || !needsOvercast(assembled.season === 'winter', weather)) return;
+    overcastLoading = true;
+    void loadOvercastLate(theme, renderer, needsOvercast(assembled.season === 'winter', weather), () => {
+      if (disposed) return;
+      applySun(sunAlt);
+      invalidate();
+    }).finally(() => { overcastLoading = false; });
+  }
   function applySun(alt: number): void {
     sunAlt = alt;
-    night = rig.apply(alt);
+    night = rig.apply(alt, { winter: assembled.season === 'winter', weather });
+    wantOvercast();
     lights.setNight(night);
     snow?.setNight(night);
   }
@@ -218,7 +239,6 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     snow.setNight(night);
     scene.add(snow.mesh);
   }
-  if (options.off?.includes('winter')) assembled.setSeason('summer');
   const winterOn = (): boolean => hasWinter && assembled.season === 'winter' && layerOn.get('winter') !== false;
   const syncSnow = (): void => { if (snow) snow.mesh.visible = winterOn(); };
   syncSnow();
@@ -349,7 +369,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     if (carRig && carRig.state !== 'away' && layerOn.get('car') !== false) {
       const meshes: Mesh[] = [];
       assembled.root.traverse((o) => { if ((o as Mesh).isMesh && o.userData.mover === 'car' && o.userData.class !== undefined && o.visible) meshes.push(o as Mesh); });
-      car = ray.intersectObjects(meshes, false).length > 0;
+      car = carWins(assembled.root, ray, meshes);
     }
     return tapAction(overlay.at({ clientX: x + r.left, clientY: y + r.top }), car ? { car: true } : room === null ? null : { room });
   }
@@ -399,6 +419,12 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     if (carRig && carRig.state === 'away') assembled.setGroup('car', true);
     if (snow) snow.mesh.visible = true;
     lights.setGroup('future', true);
+    // Foto's overcast environment, when its panorama is in and another sky is shown
+    if (theme instanceof PhotoTheme && theme.hasSky('overcast') && fotoSky(sunAlt, assembled.season === 'winter', weather) !== 'overcast') {
+      theme.environment(renderer, { sky: 'overcast', sun: sunVector(sunAlt).toArray() }).dispose();
+      // the haze it set is the overcast one: the sun's own sky again
+      applySun(sunAlt);
+    }
     // both seasons' batches, so a season switch builds no pipeline (the materials are shared, the shadow passes are not)
     if (compiled.batches.some((b) => b.season)) {
       const shown = assembled.season;
@@ -468,6 +494,11 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       invalidate();
     },
     season: () => assembled.season,
+    setSky(sky) {
+      weather = sky;
+      applySun(sunAlt);
+      invalidate();
+    },
     setMarkers(list) {
       glowDrivers.setMarkers(list);
       overlay.setMarkers(list);
@@ -487,6 +518,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     resize,
     quality: () => ({ level, frameMs: [...times].sort((a, b) => a - b)[times.length >> 1] ?? 0 }),
     dispose() {
+      disposed = true;
       loop.stop();
       ro.disconnect();
       controls.dispose();

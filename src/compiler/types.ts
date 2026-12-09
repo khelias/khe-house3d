@@ -4,14 +4,14 @@
 import type { BufferGeometry } from 'three';
 import type { Finish } from './finish.js';
 
-/** The layers the compiler draws (v1's layer ids; `winter`, `car` and `fans` are M3c's). */
+/** The layers the compiler draws (v1's layer ids). */
 export const LAYER_IDS = ['ground', 'site', 'props', 'trees', 'gates', 'surroundings', 'pergola', 'building', 'interior', 'fixtures', 'lights', 'future', 'winter', 'car', 'fans', 'doorglow'] as const;
 export type LayerId = (typeof LAYER_IDS)[number];
 
 /**
  * Surface roles: what a theme colours alike. They are v1's surface names (kit.js REAL), so a lit
  * theme can take a model's `look.surfaces` by name; `splash` is the kitchen wall's tile role,
- * drawn in linen's colour, and `shade` the floor's soft gradient along the walls (a theme draws it translucent). `crownUnder` and `hedgeUnder` are the dark bodies under a foliage tier's cards, `leafCard`, `hedgeCard`, `bareCard`, `birchCard` the cards on crowns, hedges and bare crowns, `tuft` a grass tuft, `needleCard` and `frondCard` the cut cards of a thuja's needles and a fern's fronds (a theme draws the last two on its prop parts). `glow` is an emissive night light (a bulb, an LED line, the tub's water, a pool of light on the ground: its uv at (0.5, 0.5) is full, a plane's own 0 to 1 fades to its edge, its `color` attribute dims it); decor, drawn by lit themes and brought up by the night. `dust` is the snow's translucent dusting over paving and decks; `spruce`, `baubleRed`, `baubleGold` and `baubleSilver` dress the Christmas tree; `led` is a festive LED or its halo and `wash` the light it throws on a wall; `tyre`, `carLamp` are the car's, `fanFill` a camera fan (fill and outline). The door glow's surface is not here.
+ * drawn in linen's colour, and `shade` the floor's soft gradient along the walls (a theme draws it translucent). `crownUnder` and `hedgeUnder` are the dark bodies under a foliage tier's cards, `leafCard`, `hedgeCard`, `bareCard`, `birchCard` the cards on crowns, hedges and bare crowns, `tuft` a grass tuft, `needleCard` and `frondCard` the cut cards of a thuja's needles and a fern's fronds (a theme draws the last two on its prop parts). `glow` is an emissive night light (a bulb, an LED line, the tub's water, a pool of light on the ground: its uv at (0.5, 0.5) is full, a plane's own 0 to 1 fades to its edge, its `color` attribute dims it); decor, drawn by lit themes and brought up by the night. `dust` is the snow's translucent dusting over paving and decks; `spruce`, `baubleRed`, `baubleGold` and `baubleSilver` dress the Christmas tree; `led` is a festive LED with its halo (one quad pair, the glow shader draws both), `wash` the light it throws on a wall and `cable` the string's dark wire; `farSnow` the snow over the land round the lot (a darker white than `snow`), `hedgeWinter` a hedge's winter cards (the hedge's leaf tint dulled), `tyre`, `carLamp` and `carLampRear` are the car's, `fanFill` a camera fan (fill and outline). The door glow's surface is not here.
  */
 export const ROLES = [
   'cladding', 'roof', 'frame', 'base', 'trim', 'chimney', 'unit', 'glass', 'interior', 'door', 'floor', 'tile', 'deck', 'paving',
@@ -22,9 +22,9 @@ export const ROLES = [
   'anthracite', 'white', 'sanitary', 'mirror', 'stones', 'darkOak', 'mediumOak', 'shell',
   'pot', 'leaf', 'bloom', 'canvas', 'artA', 'artB', 'artC', 'artD',
   'brushGround', 'brushA', 'brushB', 'brushC', 'brushD',
-  'snow', 'water', 'tubWood', 'tubLiner', 'splash', 'rattan', 'car', 'shade',
-  'glow', 'dust', 'spruce', 'baubleRed', 'baubleGold', 'baubleSilver', 'tyre', 'led', 'wash', 'carLamp', 'fanFill',
-  'crownUnder', 'hedgeUnder', 'leafCard', 'hedgeCard', 'bareCard', 'birchCard', 'tuft', 'needleCard', 'frondCard',
+  'snow', 'farSnow', 'water', 'tubWood', 'tubLiner', 'splash', 'rattan', 'car', 'shade',
+  'glow', 'dust', 'spruce', 'baubleRed', 'baubleGold', 'baubleSilver', 'tyre', 'led', 'wash', 'cable', 'carLamp', 'carLampRear', 'fanFill',
+  'crownUnder', 'hedgeUnder', 'leafCard', 'hedgeCard', 'bareCard', 'birchCard', 'hedgeWinter', 'tuft', 'needleCard', 'frondCard',
 ] as const;
 export type MaterialRole = (typeof ROLES)[number];
 

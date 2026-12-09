@@ -13,3 +13,4 @@ export { GlowDrivers, DOOR_MATCH, nightGoal, type DriverSink } from './glows.js'
 export { CarRig, GATE_S, type CarState } from './car.js';
 export { createSnowfall, FLAKES, type Snowfall } from './snowfall.js';
 export type { LayerChoice } from './viewer.js';
+export { fotoShares, fotoSky, loadOvercastLate, needsOvercast, type SkyLoader, type Weather } from './sky.js';

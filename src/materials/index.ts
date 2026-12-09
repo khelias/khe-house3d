@@ -2,7 +2,7 @@
 export { RISE, assembleScene, themeStats, type AssembledScene, type ThemeStats } from './assemble.js';
 export { SimpleTheme } from './simple.js';
 export { newFade, type Fade, type PropModel, type PropPart, type Theme } from './theme.js';
-export { LitTheme, MAX_DRIVERS, MAX_ROOMS } from './lit.js';
+export { LED_DAY_LEVEL, LitTheme, MAX_DRIVERS, MAX_ROOMS } from './lit.js';
 export { RealTheme } from './real.js';
 export { LIT_CLASSES, LIT_CLASS_OF, litClassOf } from './classes.js';
-export { PROP_KINDS, PhotoTheme } from './photo/index.js';
+export { PROP_KINDS, PhotoTheme, type SkyName } from './photo/index.js';

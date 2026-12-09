@@ -247,3 +247,89 @@ test.describe.serial('real-window GPU measurements', () => {
     expect(results.c_governor).toHaveLength(2);
   });
 });
+
+// (f) Moving: an orbit drag and a wheel zoom in winter at night, with the snow falling and not, and with the car driving in; Päris and Foto,
+// WebGPU and WebGL2, at phone and desktop width, then the same gesture on v1's build of the same house (V1_URL, served from a
+// `house3d_viewer.py` build plus its cmp page; skipped when not reachable). Frames over 33 ms, the median and 95th percentile frame time, and
+// the renders per frame. SHOTS=DIR also writes the overcast day and the wash under the eaves.
+const V1_URL = process.env.V1_URL ?? 'http://localhost:4411/cmp.html?pos=22,14,24&tgt=8,1,5&style=real';
+const SHOTS = process.env.SHOTS;
+interface MovingSample { who: string; backend: string; width: number; scenario: string; frames: number; over33: number; p50: number; p95: number; maxRenders: number | null }
+test('(f) moving in winter at night: orbit, wheel zoom and a drive, against v1', async ({ context }) => {
+  test.setTimeout(1_800_000);
+  const out: MovingSample[] = [];
+  const gesture = async (page: Page, drive: boolean): Promise<Omit<MovingSample, 'who' | 'backend' | 'width' | 'scenario'>> => {
+    await page.evaluate(() => {
+      const w = window as unknown as { __dts: number[]; __run: boolean; runtime?: { viewer: { renderer: { render: (...a: unknown[]) => unknown } } }; __renders: number; __perFrame: number[] };
+      w.__dts = []; w.__run = true; w.__renders = 0; w.__perFrame = [];
+      const r = w.runtime?.viewer.renderer;
+      if (r) { const render = r.render.bind(r); r.render = (...a) => (w.__renders++, render(...a)); }
+      let last = performance.now(), seen = 0;
+      const tick = (t: number): void => { w.__dts.push(t - last); last = t; w.__perFrame.push(w.__renders - seen); seen = w.__renders; if (w.__run) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+    const box = (await page.locator('canvas').first().boundingBox())!;
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    for (let i = 1; i <= 40; i++) {
+      await page.mouse.move(cx + i * 6, cy + i * 1.5);
+      if (drive && i === 5) await page.evaluate(() => (window as unknown as { runtime: { viewer: { setCar(s: string): void } } }).runtime.viewer.setCar('arrive'));
+    }
+    await page.mouse.up();
+    for (let i = 0; i < 10; i++) { await page.mouse.wheel(0, i < 5 ? -240 : 240); await page.waitForTimeout(40); }
+    await page.waitForTimeout(500);
+    return page.evaluate(() => {
+      const w = window as unknown as { __dts: number[]; __run: boolean; __perFrame: number[]; runtime?: unknown };
+      w.__run = false;
+      const dts = w.__dts.slice(2), sorted = [...dts].sort((a, b) => a - b);
+      const at = (q: number): number => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]! * 10) / 10;
+      return { frames: dts.length, over33: dts.filter((d) => d > 33).length, p50: at(0.5), p95: at(0.95), maxRenders: w.runtime ? Math.max(...w.__perFrame.slice(2)) : null };
+    });
+  };
+  for (const width of [390, 1280]) {
+    const size = { width, height: width === 390 ? 844 : 800 };
+    for (const theme of ['real', 'photo']) for (const gl of ['', '&forcewebgl=1']) for (const scenario of ['orbit', 'orbit+snow', 'drive+snow']) {
+      const page = await context.newPage();
+      await page.setViewportSize(size);
+      try {
+        // falling snow keeps the loop drawing, so the page never goes idle: the stats line is the sign it is up
+        await page.goto(`/runtime.html?theme=${theme}&fixture=fixture-demo&season=winter&sun=-8&panel=0&governor=0&car=${scenario.startsWith('drive') ? 'away' : 'parked'}${scenario.includes('snow') ? '&snowfall=1' : ''}${gl}`);
+        await page.waitForFunction(() => /quality:/.test(document.getElementById('stats')?.textContent ?? ''), null, { timeout: 90_000 });
+        await page.waitForTimeout(1500);
+        const backend = await page.evaluate(() => (window as MeasureWin).runtime!.viewer!.backend);
+        out.push({ who: `v2 ${theme}`, backend, width, scenario, ...(await gesture(page, scenario.startsWith('drive'))) });
+      } finally { await page.close(); }
+    }
+    const v1 = await context.newPage();
+    await v1.setViewportSize(size);
+    try {
+      if ((await v1.goto(V1_URL).catch(() => null))?.ok()) {
+        await v1.waitForSelector('canvas', { timeout: 30_000 });
+        await v1.waitForTimeout(4000);
+        out.push({ who: 'v1 real', backend: 'WebGL2', width, scenario: 'orbit+snow', ...(await gesture(v1, false)) });
+      }
+    } finally { await v1.close(); }
+  }
+  if (SHOTS) {
+    mkdirSync(SHOTS, { recursive: true });
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openRuntime(page, 'theme=photo&fixture=fixture-demo&season=winter&sun=40&panel=0&governor=0&instant=1');
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: resolve(SHOTS, 'foto-overcast-winter-day.png') });
+    await page.evaluate(() => { const v = (window as MeasureWin).runtime!.viewer! as unknown as { setSun(a: number): void; setSky(s: string | null): void }; v.setSky('clear'); });
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: resolve(SHOTS, 'foto-clear-winter-day.png') });
+    await page.goto('/runtime.html?theme=real&fixture=fixture-demo&season=winter&sun=-8&panel=0&governor=0&instant=1');
+    await page.waitForFunction(() => (window as MeasureWin).__ready === true, null, { timeout: 60_000 });
+    await page.evaluate(() => { const v = (window as MeasureWin).runtime!.viewer! as unknown as { camera: { position: { set(...a: number[]): void } }; controls: { target: { set(...a: number[]): void }; update(): void }; invalidate(): void }; v.camera.position.set(8, 3.4, -5.5); v.controls.target.set(8, 2.5, -0.7); v.controls.update(); v.invalidate(); });
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: resolve(SHOTS, 'paris-winter-night-eaves-wash.png') });
+    await page.close();
+  }
+  console.info(JSON.stringify(out, null, 1));
+  writeFileSync(resolve(process.env.MEASURE_OUT ? dirname(process.env.MEASURE_OUT) : '.', 'measure-moving.json'), JSON.stringify(out, null, 1));
+  expect(out.filter((o) => o.who !== 'v1 real').length).toBe(24);
+});
+

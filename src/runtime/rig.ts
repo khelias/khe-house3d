@@ -7,6 +7,7 @@ import { mix, positionGeometry, select, uniform } from 'three/tsl';
 import { MeshBasicNodeMaterial, PMREMGenerator, type RenderTarget, type WebGPURenderer } from 'three/webgpu';
 import { realLight } from '../core/index.js';
 import { LitTheme, PhotoTheme, type Theme } from '../materials/index.js';
+import { fotoShares, fotoSky, type Weather } from './sky.js';
 
 /** The sun's azimuth, degrees: south-west, as a late-afternoon frame reads best. */
 export const AZIMUTH = 235;
@@ -47,8 +48,12 @@ export interface RigOptions {
 }
 
 export interface Rig {
-  /** Sets the light for a sun altitude in degrees; returns the night grade, 0 by day to 1 at night. */
-  apply(altitude: number): number;
+  /**
+   * Sets the light for a sun altitude in degrees; returns the night grade, 0 by day to 1 at night. Foto's sky
+   * follows the season (winter: the dusk at 0 degrees, the overcast sky above it) and the weather (null: the season's);
+   * Päris and Simple ignore both.
+   */
+  apply(altitude: number, look?: { winter?: boolean; weather?: Weather | null }): number;
   /** Refits lit scene fog near/far from the camera position against the lot box. */
   fitFog(cameraPosition: { readonly x: number; readonly y: number; readonly z: number } | readonly [number, number, number], lotBox?: readonly [number, number, number, number]): void;
   /** The sun's shadow map side; the old map is disposed so the next frame builds the new one. */
@@ -111,13 +116,14 @@ export function createRig(renderer: WebGPURenderer, scene: Scene, { theme, mid, 
 
   return {
     sun,
-    apply(alt) {
+    apply(alt, look = {}) {
       const L = realLight(alt);
+      const photoSky = fotoSky(alt, look.winter === true, look.weather), shares = theme instanceof PhotoTheme ? fotoShares(photoSky) : { key: 1, hemi: 1 };
       if (theme instanceof LitTheme) theme.night.value = L.night;
       if (!lit) return L.night;
       const sunDir = sunVector(alt), dir = L.key.dir ? new Vector3(...L.key.dir).normalize() : sunDir;
       sun.color.copy(linear(L.key.color));
-      sun.intensity = L.key.intensity;
+      sun.intensity = L.key.intensity * shares.key;
       sun.visible = L.key.intensity > 0;
       sun.position.copy(mid).addScaledVector(dir, radius * 2);
       sun.target.position.copy(mid);
@@ -127,10 +133,10 @@ export function createRig(renderer: WebGPURenderer, scene: Scene, { theme, mid, 
       fill.position.set(...L.fill.dir);
       hemi.color.copy(linear(L.hemi.sky));
       hemi.groundColor.copy(linear(L.hemi.ground));
-      hemi.intensity = L.hemi.intensity;
+      hemi.intensity = L.hemi.intensity * shares.hemi;
       if (theme instanceof PhotoTheme) {
         photoEnv?.dispose();
-        const e = theme.environment(renderer, { sky: alt >= 8 ? 'day' : 'dusk', sun: sunDir.toArray() });
+        const e = theme.environment(renderer, { sky: photoSky, sun: sunDir.toArray() });
         photoEnv = e;
         scene.background = e.background;
         scene.backgroundRotation.y = e.rotation;

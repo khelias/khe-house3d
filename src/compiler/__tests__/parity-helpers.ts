@@ -15,11 +15,34 @@ import stats from './v1-stats.json';
 // float32 positions baked at build against v1's matrices applied in double: a few 1e-6 m of drift
 export const AREA_REL = 1e-5, BBOX_M = 1e-4;
 
+/** Roles whose v1 counterparts are Points, lines or sprites, so no mesh parity: the glows, the festive LEDs, the cable and the car's lamps. */
+const DRAWN_OTHERWISE = new Set<string>(['glow', 'led', 'cable', 'carLamp', 'carLampRear']);
+
 export const FIXTURES = ['fixture-model.md', 'fixture-twostorey.md', 'fixture-storeys.md', 'fixture-demo.md'] as const;
 export type Fixture = (typeof FIXTURES)[number];
 
-interface V1Layer { objects: number; triangles: number; area: number; bbox: [number[], number[]] | null }
-const v1 = stats as unknown as Record<string, { real: { layers: Record<string, V1Layer> } }>;
+export interface V1Layer { objects: number; lines: number; triangles: number; area: number; bbox: [number[], number[]] | null; points?: Record<string, number> }
+/** One named part of a layer, as v1 counts it: meshes (an instanced mesh once), triangles, area and box. */
+export interface V1Part { count: number; triangles: number; area: number; bbox: [number[], number[]] | null }
+/** What the stats script records of winter: the layer's icicle paths, plant strings and trees, and the snow parts by layer. */
+export interface V1Winter { icicles: { leds: number; length: number; lift: boolean }[]; plants: number; trees: { leds: number; baubles: number }[]; parts: Record<string, Record<string, V1Part>> }
+interface V1Real { layers: Record<string, V1Layer>; winter?: V1Winter; gateOpen?: V1Layer }
+const v1 = stats as unknown as Record<string, { real: V1Real }>;
+
+/** v1's real-style record of a fixture: its layers, winter block and open drive gate. */
+export const v1Real = (fixture: Fixture): V1Real => v1[fixture]!.real;
+
+/** Parts equal v1's part in triangles, area and box (a part v1 has none of is empty). */
+export function expectPartParity(label: string, got: readonly Part[] | readonly BufferGeometry[], want: V1Part | V1Layer | undefined): void {
+  const g = geoStats(got.map((p) => ('geometry' in p ? p.geometry : p)));
+  expect(g.triangles, `${label} triangles`).toBe(want?.triangles ?? 0);
+  if (!want?.bbox) {
+    expect(g.bbox.isEmpty(), `${label} bbox`).toBe(true);
+    return;
+  }
+  expect(Math.abs(g.area - want.area) / Math.max(want.area, 1e-9), `${label} relative area`).toBeLessThan(AREA_REL);
+  [g.bbox.min, g.bbox.max].forEach((p, k) => p.toArray().forEach((v, d) => expect(Math.abs(v - want.bbox![k]![d]!), `${label} bbox ${k}:${d}`).toBeLessThan(BBOX_M)));
+}
 
 export const modelOf = (fixture: Fixture): HouseModel => loadModel(fixtureText(fixture));
 
@@ -45,10 +68,12 @@ export function geoStats(geos: readonly BufferGeometry[]): GeoStats {
 
 /** The layer's compiled parts equal v1's real-style layer, and so do they once merged. */
 export function expectLayerParity(fixture: Fixture, layer: LayerId, all: Part[] = collectParts(modelOf(fixture), layer)): void {
-  // v1's real style is the one with decor, so the parts a decor-drawing theme draws
-  // (winter's snow on a tree or a hedge is v1's deferred `cap`/`pv-snow`: parity-winter.test.ts counts it)
+  // v1's real style is the one with decor, so the parts a decor-drawing theme draws. What v2 draws another way is left out here and
+  // compared in its own suite: the festive LEDs and halos (v1's Points, counted by the `points` tally: parity-festive.test.ts), the
+  // cable (a LineSegments in v1, a ribbon in v2), the car's lamps and the fans' outline ribbon (lines in v1), and the other `glow`
+  // parts the fixtures, lights and doorglow layers hide by day (v1's stats leave them out, a layer's `wash` and `halo` with them).
   // v1's stats are taken with every roof on, where its cut walls' caps are not counted (they show while the band over the cut is lifted): the `cuts` group
-  const parts = all.filter((p) => drawn(p, BY_ROLE) && p.role !== 'glow' && p.group !== 'cuts' && !(p.role === 'snow' && p.season === 'winter'));
+  const parts = all.filter((p) => drawn(p, BY_ROLE) && !DRAWN_OTHERWISE.has(p.role) && p.tag !== 'fan-line' && p.group !== 'cuts');
   const want = v1[fixture]!.real.layers[layer];
   if (!want) {
     expect(parts, `${fixture} ${layer}: v1 builds no such layer`).toEqual([]);

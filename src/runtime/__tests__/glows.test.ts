@@ -3,7 +3,7 @@ import { compileScene } from '../../compiler/index.js';
 import { storeysOf } from '../../core/index.js';
 import { BY_ROLE } from '../../compiler/__tests__/options.js';
 import { modelOf } from '../../compiler/__tests__/parity-helpers.js';
-import { GlowDrivers } from '../glows.js';
+import { GlowDrivers, nightGoal } from '../glows.js';
 
 describe('GlowDrivers', () => {
   const model = modelOf('fixture-demo.md');
@@ -51,6 +51,19 @@ describe('GlowDrivers', () => {
     }, () => bandFade);
     upperCtrl.setMarkers([{ id: 'up', icon: 'door', state: 'alert', pos: [upperDoor.x, 3.5, upperDoor.z] }]);
     expect(upperCtrl.ghost('up')).toBeNull();
+  });
+
+  test('the festive lights and the car\'s lamps follow the night: the LEDs 0.35 by day to 1, the halos 0 to 1, the lamps 0.6 to 1', () => {
+    expect(['festive:led', 'festive:halo', 'car:lamp'].map((r) => nightGoal(r, 0))).toEqual([0.35, 0, 0.6]);
+    expect(['festive:led', 'festive:halo', 'car:lamp'].map((r) => nightGoal(r, 1))).toEqual([1, 1, 1]);
+    expect(nightGoal('car:lamp', 0.5)).toBeCloseTo(0.6 + 0.4 * 0.5, 9);
+    // and a controller sets those slots from the night alone
+    const refs = ['night', 'festive:led', 'festive:halo', 'car:lamp'], values = new Array<number>(refs.length).fill(0);
+    const ctrl = new GlowDrivers(refs, [], model, storeys, { setDriver(i, v) { values[i] = v; } }, () => 1);
+    ctrl.update(0.1, 1, 0);
+    expect(values.slice(1)).toEqual([0.35, 0, 0.6]);
+    ctrl.update(0.1, 1, 1);
+    expect(values.slice(1)).toEqual([1, 1, 1]);
   });
 
   test('fixtures follow bound markers, else night, and stay 0 when night is false', () => {

@@ -1,25 +1,21 @@
 // The site layer: decks, paving, the porch and steps, the play area, hedges, fences, outdoor units
 // and planters (v1 scene/layers/site.js, its lit branch). The lot line, the swing's ropes and the
 // simple style's plank lines are lines, which a part has no form for, so they are not drawn.
-import { Color, BoxGeometry, BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Matrix4, Path, PlaneGeometry, Shape, TorusGeometry, Vector2 } from 'three';
+import { BoxGeometry, BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Matrix4, Path, PlaneGeometry, Shape, TorusGeometry, Vector2 } from 'three';
 import type { Rect2D, Vec2 } from '../../core/index.js';
 import { hedgeCards } from './foliage.js';
+import { HEDGE_H, HEDGE_W, THUJA } from './winter-snow.js';
 import { box, flatShape, prism, seeded, shade, strut } from '../shapes.js';
 import { sink, type BuildContext, type LayerBuilder, type PartInit } from './context.js';
 import { placedBars } from './outdoor-bars.js';
 import { asOutline, DECK_TOP, PAVING_TOP } from './outdoor-slabs.js';
 
 const FENCE_H = 1.2, POST_STEP = 2.5;
-const HEDGE_H = 1.6, HEDGE_W = 0.8;
-// Foto's hedge cards: the summer leaf tint and the winter one (photo.js LEAF, HEDGE_WINTER)
-const HEDGE_LEAF = '#738e5c', HEDGE_WINTER = '#56644a';
 // a clipped hedge: a box cut every HEDGE_STEP along and in HEDGE_ROWS up, its sides pushed in by up
 // to HEDGE_JITTER, its long top edges rounded in by HEDGE_ROUND, shaded down to HEDGE_FOOT at the ground
 const HEDGE_STEP = 0.4, HEDGE_ROWS = 4, HEDGE_JITTER = 0.05, HEDGE_ROUND = 0.12, HEDGE_FOOT = 0.7;
 // a fern clump's width as a multiple of the planter's, and its height
 const FERN_SPREAD = 2.75, FERN_H = 0.625;
-// a thuja's outline over its planter, [radius, height] from the foot up
-const THUJA: readonly Vec2[] = [[0, 0], [0.26, 0], [0.3, 0.25], [0.29, 0.7], [0.23, 1.1], [0.13, 1.4], [0.04, 1.58], [0, 1.62]];
 
 type P3 = [number, number, number];
 /** A shadow caster takes none; a surface that only receives casts none (v1's shade()). */
@@ -67,11 +63,9 @@ export const buildSite: LayerBuilder = (ctx: BuildContext) => {
     if (ctx.foliage) {
       // leaf cards on its sides and top, in the box's own frame (v1 look.hedge)
       const { sides, top } = hedgeCards(ctx.foliage, L, HEDGE_H, HEDGE_W, new Matrix4().makeRotationY(turn).setPosition(...centre), seeded(`cards hedge ${k}`));
-      // v1 shows a hedge's top in summer only, and tints its cards HEDGE_WINTER from LEAF in winter
-      const winter = sides.clone(), n = winter.attributes.position!.count, tint = new Color(HEDGE_WINTER), leaf = new Color(HEDGE_LEAF);
-      winter.setAttribute('color', new Float32BufferAttribute(Array.from({ length: n }, () => [tint.r / leaf.r, tint.g / leaf.g, tint.b / leaf.b]).flat(), 3));
+      // v1 shows a hedge's top in summer only, and the sides in a duller tint in winter
       add({ role: 'hedgeCard', geometry: sides, cast: true, season: 'summer', tag: 'cards' });
-      add({ role: 'hedgeCard', geometry: winter, cast: true, season: 'winter', tag: 'cards-winter' });
+      add({ role: 'hedgeWinter', geometry: sides.clone(), cast: true, season: 'winter', tag: 'cards-winter' });
       add({ role: 'hedgeCard', geometry: top, cast: true, season: 'summer', tag: 'cards' });
     }
   });

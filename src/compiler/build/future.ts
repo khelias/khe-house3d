@@ -8,11 +8,13 @@ import {
   QuadraticBezierCurve3, Quaternion, Shape, TorusGeometry, TubeGeometry, Vector2, Vector3, SphereGeometry } from 'three';
 import { D2R, PANEL, panelGrid, turned, type FutureItem, type Rect2D, type Vec2 } from '../../core/index.js';
 import { centred, flatShape, merge, seeded, shade } from '../shapes.js';
-import type { MaterialRole, Part } from '../types.js';
+import type { MaterialRole, Part, Season } from '../types.js';
 import { bandOf, sink, type BuildContext } from './context.js';
 import { bakeChain, matrixOf, matrixQ, slab } from './garden-geo.js';
 
 const PANEL_T = 0.04, PANEL_LIFT = 0.05, PANEL_RIM = 0.015;
+/** The snow blanket on a panel in winter: its thickness and how far it stops short of the glass's edge (future.js PANEL_SNOW). */
+const PANEL_SNOW = { t: 0.045, inset: 0.03 };
 const SIZE = { greenhouse: [3, 4], woodstore: [2, 0.75], tub: [2, 2] } as const;
 const EAVES = 1.8, RIDGE = 2.4, BAR = 0.05, SILL = [0.15, 0.08] as const;
 export const TUB = { h: 1.05, flare: 0.94, wall: 0.06, floor: 0.12, water: 0.87, hoops: [0.22, 0.85], pipe: 0.06, chimney: 1.0, step: [0.7, 0.42, 0.4] } as const;
@@ -91,14 +93,14 @@ export function buildFuture(ctx: BuildContext): Part[] {
     rooms.some((r) => ctx.levelOf(r) === storeys.ground && r.floor !== 'paving' && r.rects.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1));
 
   // a body of the item: `m` is the item's frame on the plan, `local` the mesh's own matrix inside it
-  type Opts = { band: number; edges?: boolean; decor?: boolean; cast?: boolean; tag?: string };
+  type Opts = { band: number; edges?: boolean; decor?: boolean; cast?: boolean; tag?: string; season?: Season };
   const put = (it: FutureItem, m: Matrix4, band: number) => (role: MaterialRole, geo: BufferGeometry, local: Matrix4 | null, o: Omit<Opts, 'band'> = {}): void => {
     if (!geo.attributes.position || geo.attributes.position.count === 0) return;
     if (local) bakeChain(geo, m, local);
     else bakeChain(geo, m);
     add({
       role, geometry: geo, band, group: 'future', cast: o.cast ?? role !== 'glass', receive: true,
-      edges: o.edges ? 'solid' : 'none', decor: o.decor ?? false, tag: o.tag ?? it.kind,
+      edges: o.edges ? 'solid' : 'none', decor: o.decor ?? false, tag: o.tag ?? it.kind, ...(o.season && { season: o.season }),
     });
   };
   const at3 = (x: number, y: number, z: number): Matrix4 => matrixOf([x, y, z]);
@@ -131,6 +133,9 @@ export function buildFuture(ctx: BuildContext): Part[] {
       emit('blackGlass', box(pl, PANEL_T, ps), m, { edges: true, tag: 'panel' });
       // the steel frame is a slightly wider, thinner box under the glass, so a rim of it shows
       emit('steel', box(pl + PANEL_RIM, PANEL_T - 0.012, ps + PANEL_RIM), m.clone().multiply(at3(0, -0.004, 0)), { edges: true, tag: 'rim' });
+      // winter's snow lies on the glass, a little inside its edge, as v1's pv-snow does
+      const lift = PANEL_T / 2 + PANEL_SNOW.t / 2 - 0.002;
+      emit('snow', box(pl - PANEL_SNOW.inset, PANEL_SNOW.t, ps - PANEL_SNOW.inset), matrixOf([px + n[0] * lift, py + n[1] * lift, pz + n[2] * lift], [-tz, 0, tx]), { decor: true, cast: false, season: 'winter', tag: 'pv-snow' });
     });
   }
 

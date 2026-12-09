@@ -9,8 +9,8 @@ import { sink, type LayerBuilder } from './context.js';
 const HALF = (30 * Math.PI) / 180, REACH = 7, STEPS = 12, LIFT = 0.04, RIBBON = 0.04, FILL = 0.04, LINE = 0.25;
 
 /** The fan's rim, [x, z] from the device: the apex then 13 points along the arc. */
-export function fanPoints(look: readonly [number, number]): [number, number][] {
-  const ang = Math.atan2(look[1], look[0]), pts: [number, number][] = [[0, 0]];
+export function fanPoints(facing: readonly [number, number]): [number, number][] {
+  const ang = Math.atan2(facing[1], facing[0]), pts: [number, number][] = [[0, 0]];
   for (let i = 0; i <= STEPS; i++) {
     const t = ang - HALF + (2 * HALF * i) / STEPS;
     pts.push([Math.cos(t) * REACH, Math.sin(t) * REACH]);

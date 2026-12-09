@@ -1,10 +1,10 @@
-import { Group, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
 import { compileScene } from '../../compiler/index.js';
 import { storeysOf } from '../../core/index.js';
 import { BY_ROLE } from '../../compiler/__tests__/options.js';
 import { modelOf } from '../../compiler/__tests__/parity-helpers.js';
-import { pickRoom, roomAt, tapAction } from '../picking.js';
+import { carWins, pickRoom, roomAt, tapAction } from '../picking.js';
 
 /** The compiled floors as meshes in a group per band, carrying the userData assembleScene gives them. */
 function floors(fixture: Parameters<typeof modelOf>[0]): { root: Group; bands: Map<number, Group> } {
@@ -47,6 +47,40 @@ describe('picking', () => {
     expect(pickRoom(root, ray)).toBe(upper!.i);
     bands.forEach((g, b) => { if (b >= 0) g.visible = false; });
     expect(pickRoom(root, ray)).not.toBe(upper!.i);
+  });
+
+  describe('a tap on the car', () => {
+    const piece = (at: [number, number, number], size: [number, number, number], over: Record<string, unknown>): Mesh => {
+      const m = new Mesh(new BoxGeometry(...size), new MeshBasicMaterial());
+      m.position.set(...at);
+      m.updateMatrixWorld();
+      m.userData = { class: 'matt', ...over };
+      return m;
+    };
+    // a ray along +z from the origin: a wall 10 m out, the car 5 m out (in front) or 20 m out (behind the house)
+    const scene = (carZ: number): { root: Group; car: Mesh[]; ray: Raycaster; wall: Mesh } => {
+      const root = new Group(), wall = piece([0, 0, 10], [6, 6, 0.3], {}), car = piece([0, 0, carZ], [2, 1, 2], { mover: 'car' });
+      root.add(wall, car);
+      return { root, car: [car], ray: new Raycaster(new Vector3(0, 0, 0), new Vector3(0, 0, 1)), wall };
+    };
+    test('wins when it is nearer than the house, loses when the house stands in front of it', () => {
+      const front = scene(5), behind = scene(20);
+      expect(carWins(front.root, front.ray, front.car)).toBe(true);
+      expect(carWins(behind.root, behind.ray, behind.car)).toBe(false);
+    });
+    test('a roof that is fading, a hidden band and the car\'s own pieces do not stand in front', () => {
+      const s = scene(20);
+      (s.wall.material as MeshBasicMaterial).transparent = true;
+      expect(carWins(s.root, s.ray, s.car)).toBe(true);
+      (s.wall.material as MeshBasicMaterial).transparent = false;
+      s.wall.visible = false;
+      expect(carWins(s.root, s.ray, s.car)).toBe(true);
+    });
+    test('a ray that misses the car is no car tap', () => {
+      const s = scene(5);
+      s.ray.set(new Vector3(30, 0, 0), new Vector3(0, 0, 1));
+      expect(carWins(s.root, s.ray, s.car)).toBe(false);
+    });
   });
 
   test('roomAt reads the ranges, and nothing outside them', () => {

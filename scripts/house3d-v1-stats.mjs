@@ -9,11 +9,17 @@ export const FIXTURES = ['fixture-model.md', 'fixture-twostorey.md', 'fixture-st
 export const STYLES = ['simple', 'real'];
 
 // parts the compiler does not draw (or draws in the `glow` role, which expectLayerParity excludes
-// from body parity): grass tufts, leaf, hedge and twig cards, glTF replacements ('model'), halos (quads in
-// v2, sprites in v1), lenses/washes/pools/caps/bulbs/doorglow (v2's `glow` role), pendant weave lines,
-// and winter snow/flakes/christmas trees. `doorglow` is all-glow (and starts hidden in v1).
-export const DEFERRED_PARTS = new Set(['tufts', 'cards', 'twigs', 'model', 'halo', 'doorglow', 'bulbs', 'flakes', 'winter', 'christmas-tree', 'pool', 'cap', 'lens', 'wash', 'glow', 'weave', 'pv-snow']);
-export const DEFERRED_LAYERS = new Set(['winter', 'car', 'fans', 'doorglow']);
+// from body parity): grass tufts, leaf, hedge and twig cards, glTF replacements ('model'), halos (sprites in v1,
+// the lights' quads in v2), lenses/washes/pools/caps/bulbs/doorglow (v2's `glow` role), pendant weave lines, and
+// winter's flakes (runtime geometry, with the snowfall option). `doorglow` is all-glow (and starts hidden in v1).
+// Winter's snow, the Christmas trees and the PV snow are counted. Every Points object, whatever its part, is deferred
+// from the triangle counts and tallied in `points` (point counts per part).
+export const DEFERRED_PARTS = new Set(['tufts', 'cards', 'twigs', 'model', 'halo', 'doorglow', 'bulbs', 'flakes', 'pool', 'cap', 'lens', 'wash', 'glow', 'weave']);
+export const DEFERRED_LAYERS = new Set(['doorglow']);
+// a deferred part a layer counts all the same: the section caps in the interior, the snow caps on the hedges, the thuja and
+// the crowns (winter's layer and the trees'), the wash on the walls in winter's layer; the fixtures', lights', future and
+// doorglow layers' parts of those names stay deferred
+export const COUNTED_IN = { cap: ['interior', 'winter', 'trees'], wash: ['winter'] };
 
 const r = (v, d = 4) => Number(v.toFixed(d));
 
@@ -50,6 +56,7 @@ function meshStats(o) {
 
 export function layerStats(L, id) {
   const objects = { mesh: 0, instanced: 0, line: 0, deferred: 0 };
+  const points = {};
   const mats = new Set();
   const box = new THREE.Box3();
   let triangles = 0, area = 0, deferredTriangles = 0;
@@ -59,8 +66,8 @@ export function layerStats(L, id) {
     if (!o.isMesh && !o.isLine && !o.isPoints) return;
     if (o.visible === false) return;
     const s = meshStats(o);
-    // the interior's section caps (`cap`) are drawn by v2 (M3c); winter's own caps on hedges, thuja and crowns stay deferred
-    const deferred = deferredLayer || (DEFERRED_PARTS.has(o.userData.part) && !(o.userData.part === 'cap' && id === 'interior')) || o.isPoints;
+    if (o.isPoints) points[o.userData.part || '-'] = (points[o.userData.part || '-'] || 0) + o.geometry.attributes.position.count;
+    const deferred = deferredLayer || (DEFERRED_PARTS.has(o.userData.part) && !(COUNTED_IN[o.userData.part] || []).includes(id)) || o.isPoints;
     if (o.isLine) objects.line++;
     else if (o.isInstancedMesh) objects.instanced++;
     else if (o.isMesh) objects.mesh++;
@@ -77,6 +84,7 @@ export function layerStats(L, id) {
     objects: objects.mesh + objects.instanced + objects.line,
     lines: objects.line,
     deferredObjects: objects.deferred,
+    ...(Object.keys(points).length && { points }),
     deferredTriangles,
     triangles,
     materials: mats.size,
@@ -119,6 +127,19 @@ export function foliage(opts, m) {
   return out;
 }
 
+// winter's snow and lights by part, per layer that holds them, and the winter layer's own record (its icicle paths, the
+// plant strings and the trees' LED and bauble counts)
+const WINTER_PARTS = { winter: ['roof-snow', 'garage-snow', 'dust', 'cap', 'wash'], trees: ['cap'], future: ['pv-snow'] };
+
+function winterBlock(byId) {
+  const parts = {};
+  for (const [layer, names] of Object.entries(WINTER_PARTS)) {
+    if (!byId[layer]) continue;
+    parts[layer] = Object.fromEntries(names.map(n => [n, partStats(rootsOf(byId[layer]), n)]));
+  }
+  return { ...byId.winter.group.userData.winter, parts };
+}
+
 export function collect() {
   const out = {};
   for (const fx of FIXTURES) {
@@ -130,7 +151,10 @@ export function collect() {
     };
     out[fx] = {};
     for (const style of STYLES) {
-      const { built } = buildAll({ ...opts, style }, m);
+      const { built, byId } = buildAll({ ...opts, style }, m);
+      // the car parked at its path's end (the drive gate shut), the fans of the devices that look somewhere
+      if (byId.car) byId.car.api.setCar('parked');
+      if (byId.fans) byId.fans.markers((m.devices || []).filter(d => d.look).map(d => ({ pos: d.pos, look: d.look })));
       const layers = {};
       const total = { objects: 0, lines: 0, triangles: 0 };
       for (const { want, L } of built) {
@@ -141,6 +165,16 @@ export function collect() {
         total.triangles += s.triangles;
       }
       out[fx][style] = { total, layers };
+      if (style === 'real') {
+        if (byId.winter) out[fx][style].winter = winterBlock(byId);
+        // the drive gate open (setGate 1), its leaves where they stand then: the gates layer as it is then
+        const gate = opts.car && byId.gates && byId.gates.api.driveGate(opts.car.path);
+        if (gate) {
+          byId.gates.api.setGate(gate, 1);
+          out[fx][style].gateOpen = layerStats(byId.gates, 'gates');
+          byId.gates.api.setGate(gate, 0);
+        }
+      }
     }
     out[fx].foliage = foliage(opts, m);
   }

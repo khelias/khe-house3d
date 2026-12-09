@@ -9,7 +9,7 @@ import {
 import { WebGPURenderer } from 'three/webgpu';
 import { loadModel, modelFrame } from '../src/core/index.js';
 import { compileScene, finishOf, type MaterialRole } from '../src/compiler/index.js';
-import { CarRig, SKY_ALT, createRig } from '../src/runtime/index.js';
+import { CarRig, SKY_ALT, createRig, needsOvercast, type Weather } from '../src/runtime/index.js';
 import { nightGoal } from '../src/runtime/glows.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, newFade, themeStats, type Theme } from '../src/materials/index.js';
 import demo from '../tests/house3d/fixture-demo.md?raw';
@@ -33,6 +33,8 @@ const TILE_ROLE: Record<string, MaterialRole> = {
   matt: 'white', deck: 'deck', pavers: 'paving', planks: 'floor', tiles: 'tile', splash: 'splash', lawn: 'lawn', road: 'road', staves: 'tubWood', cladding: 'cladding', roof: 'roof',
 };
 const params = new URLSearchParams(location.search);
+/** `weather=clear|overcast`; unset is the season's (winter: overcast, as Foto shows it by default). */
+const weather = (): Weather | null => (params.get('weather') === 'clear' || params.get('weather') === 'overcast' ? (params.get('weather') as Weather) : null);
 
 /** The page background of the unlit Simple theme. */
 const BACKGROUND = 0xdfe8f0;
@@ -50,7 +52,8 @@ async function themeOf(name: string, pattern: boolean, renderer: WebGPURenderer)
   if (name === 'simple') return new SimpleTheme();
   if (name === 'real') return pattern ? new RealTheme() : new LitTheme({ pattern: () => null });
   // `flat=1`: the baked haze for sky and environment instead of the panoramas
-  if (name === 'photo') return PhotoTheme.load('/house3d/assets/', { quality: 'high', renderer, flatSky: params.get('flat') === '1' });
+  // the overcast panorama too when this picture's sky is it (`weather=overcast`, or winter's default)
+  if (name === 'photo') return PhotoTheme.load('/house3d/assets/', { quality: 'high', renderer, flatSky: params.get('flat') === '1', skies: needsOvercast(params.get('season') === 'winter', weather()) ? ['day', 'dusk', 'overcast'] : ['day', 'dusk'] });
   throw new Error(`unknown theme ${name}`);
 }
 
@@ -133,7 +136,7 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
   let rig: ReturnType<typeof createRig> | null = null;
   if (theme instanceof LitTheme) {
     rig = createRig(renderer, scene, { theme, mid, radius, lotBox: modelFrame(house).frame.lotBox });
-    const night = rig.apply(params.get('sun') !== null ? Number(params.get('sun')) : params.get('sky') === 'dusk' ? SKY_ALT.dusk : SKY_ALT.day);
+    const night = rig.apply(params.get('sun') !== null ? Number(params.get('sun')) : params.get('sky') === 'dusk' ? SKY_ALT.dusk : SKY_ALT.day, { winter: season === 'winter', weather: weather() });
     const fixtureNight = new Map((house.fixtures ?? []).map((f) => [f.id, f.night !== false] as const));
     compiled.drivers.forEach((ref, i) => {
       if (ref.startsWith('fixture:') && fixtureNight.get(ref.slice('fixture:'.length)) !== false) theme.setDriver(i, night);

@@ -35,9 +35,11 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   bounding box, objects, materials, parts v2 defers left out) and, in a
   `foliage` block per fixture and tier, what v1's Foto draws as leaf, hedge and
   twig cards and bare-crown branches (`foliage.test.ts` reads it);
-  `src/compiler/__tests__/v1-stats.json` is its `--json` output (the interior's section caps are counted since M3c; winter, car, fans, flakes and the Points tally are still deferred), which the
+  `src/compiler/__tests__/v1-stats.json` is its `--json` output, which the
   compiler's parity tests read: regenerate it when v1's geometry or the
-  deferred lists change.
+  deferred lists change. It counts the interior's section caps, the winter layer (snow, wash, the tree, per part), the car after
+  `setCar('parked')`, the drive gate open, the fans, and the Points (LEDs and halos) per tag; `flakes`, `halo`, the door glow and
+  the glows' sprites stay deferred (the cable and the fan outline are ribbons in v2, lines in v1: the suites list them).
 - `npm run dev:build -- --outDir DIR --emptyOutDir` bundles `dev/compiled.html`,
   a laptop-only page that compiles a fixture and shows it in Simple, Päris or
   Foto, day or dusk (orbit, fade each band, switch groups, read the counts);
@@ -48,7 +50,8 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   `dev/runtime.html`, the runtime viewer (theme, storey, sun and night, the
   layers with Tulevik, markers, the governor's level and frame time; query
   `?theme=real&fixture=fixture-demo&sun=-8&level=0`, and `&season=summer|winter`
-  for Foto's foliage, by the date when unset; the picture page takes `&season=`
+  for Foto's foliage and sky, by the date when unset, `&weather=clear|overcast` for Foto's sky (the
+  season's when unset: overcast in winter); the picture page takes `&season=` and `&weather=`
   too, summer by default, and `&view=edge` for a close look at a deck's edge).
 - `npm run test:pictures` builds the dev bundle and runs the Playwright picture
   tests: Simple, Päris and Foto on the made-up houses through WebGL2 on
@@ -190,7 +193,9 @@ src/compiler/      v2's scene compiler: a model becomes parts (a semantic role,
                    the drive gate in build/gates.ts: a mover id in the key, the
                    geometry in world space at rest, the runtime sets the matrix),
                    winter (build/winter.ts with winter-snow.ts and winter-lights.ts:
-                   snow, icicle LEDs and halos as glow quads, the Christmas tree),
+                   snow, icicle LEDs (one quad pair holding the LED and its halo, the glow
+                   shader draws both), the cable as a ribbon, the wall wash found by
+                   raycasting the building's parts, the Christmas tree; PV snow in future.ts),
                    build/fans.ts (a camera fan per device with a look) and the
                    interior's section caps (group `cuts`, one batch per band), and edge batches; imports
                    three's core classes only; __tests__/ holds the parity suite against
@@ -214,7 +219,9 @@ src/runtime/       v2's runtime shell on top of the themes: `createViewer` (rend
                    governor (driving pixel ratio, shadows and lights),
                    the car and the drive gate in motion (car.ts: setCar,
                    carState, carScreen), the snowfall (snowfall.ts: an option,
-                   winter only, never with reduced motion),
+                   winter only, never with reduced motion), Foto's sky and light by
+                   season and weather (sky.ts, `setSky`, the overcast panorama fetched
+                   only when winter or the weather can show it),
                    ClusteredLighting on WebGPU; its own tsconfig has the DOM lib, and core,
                    compiler and materials never import it
 dev/               the laptop-only dev pages over the compiler, the themes and the
@@ -267,7 +274,8 @@ docs/decisions/    this repo's decisions
 6. **`src/compiler/` imports three's core classes only**, never `three/webgpu`,
    `three/tsl` or `src/materials/` (ESLint enforces it), and its builders say
    what a thing is, never how it looks: no style or lit switch, `model.look`
-   read in `finish.ts` alone (`no-style.test.ts` scans for it). The themes in
+   read in `finish.ts` alone, and no hex string or `new Color(` in a builder: a hue is a
+   role whose colour is in `src/materials/finishes.ts` (`no-style.test.ts` scans for both). The themes in
    `src/materials/` import the compiler, never the other way round
    ([ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-architecture.md)
    points 3 and 5).

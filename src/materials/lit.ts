@@ -6,7 +6,7 @@
 import { AdditiveBlending, Color, DoubleSide, Vector4, type Side } from 'three';
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, LineBasicNodeMaterial, type Material, type Node } from 'three/webgpu';
 import { attribute, float, mix, select, smoothstep, uniform, uniformArray, uv, vec2, vec3, vec4, vertexColor } from 'three/tsl';
-import type { CompileOptions, Finish, MaterialRole } from '../compiler/index.js';
+import { ROLES, type CompileOptions, type Finish, type MaterialRole } from '../compiler/index.js';
 import { litClassOf } from './classes.js';
 import { OPACITY, roleColor, sheenOf } from './finishes.js';
 import { patternFor, type Pattern } from './tsl/index.js';
@@ -26,6 +26,11 @@ const FLOOR_GLOW = 0.55;
 const GLASS_GLOW = 1.4;
 const LIT_GLASS = 0.8;
 const FLOOR_CLASSES = new Set(['planks', 'tiles', 'pavers']);
+// the festive lights' sprites (winter.js): an LED's alpha is 1 in the middle, 0.9 at 0.35 of its radius and 0 at the edge, and it is
+// 0.05 / 0.11 of its night size by day (its driver's 0.35 by day to 1 at night), and 0.11 / 0.45 of its halo's quad; a halo's is 0.9,
+// 0.35 at 0.3 and 0, at 0.13 of the LED's colour by night
+export const LED_DAY_LEVEL = 0.35;
+const LED_DAY_SIZE = 0.05 / 0.11, LED_SIZE = 0.11 / 0.45, HALO_LEVEL = 0.13, LED_CORE = 0.35, LED_CORE_LEVEL = 0.9, HALO_PEAK = 0.9, HALO_CORE = 0.3, HALO_CORE_LEVEL = 0.35;
 
 /** The cladding and roof depend on the model's pattern; every other class has one look. */
 export function finishKey(cls: string, finish: Finish): string {
@@ -160,11 +165,20 @@ export class LitTheme implements Theme {
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     m.vertexColors = true;
     m.userData.alwaysTransparent = true;
-    const edge = float(1).sub(smoothstep(0.25, 0.5, uv().sub(vec2(0.5, 0.5)).length()));
     const d = attribute('drive', 'float');
     const idx = d.round().max(0).min(this.driverCap - 1).toInt();
     const drv = select(d.lessThan(0.5), this.night, this.drivers.element(idx) as unknown as Node<'float'>);
-    m.opacityNode = fade.mul(drv).mul(edge);
+    // an LED's quad is its halo's size: the sprites of v1 summed (the LED's sharp core by the driver, which shrinks it by day, and the
+    // halo's soft one at HALO_LEVEL by the night); every other glow is a plateau to half its radius by its driver. r is 0 at the
+    // quad's middle and 1 at the middle of its edge
+    const r = uv().sub(vec2(0.5, 0.5)).length().mul(2), isLed = attribute('role', 'float').round().equal(ROLES.indexOf('led'));
+    const plateau = float(1).sub(smoothstep(0.5, 1, r));
+    const grown = drv.sub(LED_DAY_LEVEL).div(1 - LED_DAY_LEVEL).clamp(0, 1);
+    const x = r.div(mix(float(LED_DAY_SIZE), float(1), grown).mul(LED_SIZE));
+    // a sprite's gradient: `peak` at the middle, `level` at `knee` of the radius, 0 at the edge
+    const sprite = (t: Node<'float'>, knee: number, level: number, peak: number): Node<'float'> => select(t.lessThan(knee), float(peak).sub(t.div(knee).mul(peak - level)), float(level).mul(float(1).sub(t.sub(knee).div(1 - knee))).max(0));
+    const core = sprite(x, LED_CORE, LED_CORE_LEVEL, 1), soft = sprite(r, HALO_CORE, HALO_CORE_LEVEL, HALO_PEAK);
+    m.opacityNode = fade.mul(select(isLed, core.mul(drv).add(soft.mul(HALO_LEVEL).mul(this.night)), plateau.mul(drv)));
     return m;
   }
 

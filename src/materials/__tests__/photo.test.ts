@@ -199,7 +199,7 @@ describe('the card class', () => {
     const roles = (season?: string): string[] => compiled.batches.filter((b) => b.season === season && b.class === 'card').flatMap((b) => b.roles);
     // a hedge's top and the tufts are summer's, its sides come in both tints, a crown's twigs are winter's
     expect(roles('summer')).toEqual(expect.arrayContaining(['leafCard', 'hedgeCard', 'tuft']));
-    expect(roles('winter')).toEqual(expect.arrayContaining(['bareCard', 'birchCard', 'hedgeCard']));
+    expect(roles('winter')).toEqual(expect.arrayContaining(['bareCard', 'birchCard', 'hedgeWinter']));
     expect(roles('winter')).not.toContain('tuft');
   });
   test('stays within 40 materials in both seasons, the cards and the tufts and the needles in one material', () => {

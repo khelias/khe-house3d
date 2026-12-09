@@ -15,7 +15,7 @@ describe('compiled scene budgets (ADR-002 point 8, fixture-demo)', () => {
   test('triangles <= 150000', () => expect(demo.stats.triangles).toBeLessThanOrEqual(150_000));
   // CPU time, not wall time: the suite runs in parallel, so wall time swings. 80 ms is the budget on the reference
   // machine (a laptop); a GitHub runner's cores take about three times as long for the same work (150 ms measured
-  // for this compile on 2026-12-07), so CI holds 250 ms, which still catches a compile that has gone slower by far.
+  // for this compile), so CI holds 250 ms, which still catches a compile that has gone slower by far.
   const BUILD_CPU_MS = process.env.CI ? 250 : 80;
   test(`build <= ${BUILD_CPU_MS} ms of CPU (best of 5 warm samples)`, () => {
     const model = modelOf('fixture-demo.md');
@@ -36,9 +36,9 @@ describe('compiled scene budgets (ADR-002 point 8, fixture-demo)', () => {
 
 // What a Foto-high theme asks for: the foliage tier (cards, branches, edge tufts) on top of the lit classes. The class per role
 // is the role itself here (the theme-free count of fills); a theme's own classes only merge more.
-// M3c's roles take the class a lit theme gives them (the lit table puts snow, the tree, the tyres and the car in matt, the baubles in matt, the lights in glow and the dust in sheer).
-const M3C_CLASS: Partial<Record<MaterialRole, string>> = { snow: 'matt', spruce: 'matt', tyre: 'matt', car: 'matt', baubleRed: 'matt', baubleGold: 'matt', baubleSilver: 'matt', led: 'glow', wash: 'glow', carLamp: 'glow', fanFill: 'glow', dust: 'sheer', cut: 'matt', anthracite: 'matt', trunk: 'matt' };
-const FOLIAGE: CompileOptions = { classOf: (role) => M3C_CLASS[role] ?? role, decor: true, edges: false, foliage: 'high' };
+// The roles that share a class in a lit theme take it (the lit table puts snow, the tree, the tyres, the car and the baubles in matt, the lights in glow and the dust in sheer).
+const LIT_CLASS: Partial<Record<MaterialRole, string>> = { snow: 'matt', farSnow: 'matt', hedgeWinter: 'card', carLampRear: 'glow', spruce: 'matt', tyre: 'matt', car: 'matt', baubleRed: 'matt', baubleGold: 'matt', baubleSilver: 'matt', led: 'glow', wash: 'glow', cable: 'matt', carLamp: 'glow', fanFill: 'glow', dust: 'sheer', cut: 'matt', anthracite: 'matt', trunk: 'matt', cabinet: 'matt', timber: 'matt', frame: 'matt' };
+const FOLIAGE: CompileOptions = { classOf: (role) => LIT_CLASS[role] ?? role, decor: true, edges: false, foliage: 'high' };
 describe('compiled scene budgets with a foliage tier (ADR-002 point 8, fixture-demo)', () => {
   const foto = compileScene(modelOf('fixture-demo.md'), FOLIAGE);
   const seasons = (['summer', 'winter'] as const).map((s) => [s, sceneStats(foto.batches, foto.edges, 0, s)] as const);
@@ -52,7 +52,7 @@ describe('compiled scene budgets with a foliage tier (ADR-002 point 8, fixture-d
     expect(grass).toBeGreaterThan(0);
     expect(grass).toBeLessThanOrEqual(15_000);
   });
-  // The Foto-high build with its cards, branches and tufts took 61 ms of CPU on the reference laptop (2026-12-09), so 92 ms
+  // The Foto-high build with its cards, branches and tufts took 61 ms of CPU on the reference laptop, so 92 ms
   // (1.5 times) there; a runner's cores take several times as long, so CI holds three times that.
   const FOTO_BUILD_CPU_MS = process.env.CI ? 280 : 92;
   test(`build <= ${FOTO_BUILD_CPU_MS} ms of CPU (best of 5 warm samples)`, () => {

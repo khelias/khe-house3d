@@ -16,7 +16,7 @@ const LAYERS = [
 export const CARD_FILES: readonly string[] = LAYERS.map((l) => l.file);
 
 /** Each card role's layer of the array (the bare and the birch twig share one). */
-const CARD_LAYER = { leafCard: 0, hedgeCard: 1, bareCard: 2, birchCard: 2, needleCard: 3, frondCard: 4, tuft: 5 } as const satisfies Partial<Record<MaterialRole, number>>;
+const CARD_LAYER = { leafCard: 0, hedgeCard: 1, hedgeWinter: 1, bareCard: 2, birchCard: 2, needleCard: 3, frondCard: 4, tuft: 5 } as const satisfies Partial<Record<MaterialRole, number>>;
 export type CardRole = keyof typeof CARD_LAYER;
 export const CARD_ROLES = Object.keys(CARD_LAYER) as CardRole[];
 

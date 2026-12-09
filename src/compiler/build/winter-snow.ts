@@ -1,9 +1,8 @@
 // The snow (v1 scene/layers/winter.js, its second half): a slab on every roof and on the garage roof, a light dusting over
 // the paving and the decks, a cap on every hedge and on each tall planter plant. All of it is winter's, decor, drawn by a lit
-// theme; nothing casts a shadow. The lawn's and the land's whitening is the theme's (a uniform the season sets), and the crown
+// theme; nothing casts a shadow. The lawn and the land round the lot each get a sheet of snow (`snow`, `farSnow`), and the crown
 // caps are the trees' (build/trees.ts).
 import { BoxGeometry, ExtrudeGeometry, LatheGeometry, Shape, Vector2, type BufferGeometry } from 'three';
-import { Color, Float32BufferAttribute } from 'three';
 import type { Rect2D, Vec2 } from '../../core/index.js';
 import { box, flatShape, merge } from '../shapes.js';
 import type { Part } from '../types.js';
@@ -12,8 +11,6 @@ import type { BuildContext } from './context.js';
 import { LAWN_Y, OUTSIDE_Y, lawnGeometry, outsideGeometry } from './ground.js';
 import { slabsOf } from './outdoor-slabs.js';
 
-/** v1's snow and far-snow colours (kit.js REAL snow, farSnow): the land round the lot takes the second, as a ratio on the snow role's colour. */
-const SNOW = '#f1f4f7', FAR_SNOW = '#8f9db0';
 const COVER = 0.012; // the snow over the lawn and the land lies this far above them
 export const ROOF_SNOW = 0.08, ROOF_INSET = 0.05, CAP = 0.12, CAP_OUT = 0.04, TIP = 0.8, DUST_LIFT = 0.004;
 /** A clipped hedge's size, as site.ts draws it. */
@@ -95,9 +92,7 @@ export function buildSnow(ctx: BuildContext, add: Add): void {
   });
   // the lawn and the land round the lot whiten: a sheet of snow over each (v1 ground.js api.snow)
   put('snow', lawnGeometry(ctx, LAWN_Y + COVER), { tag: 'ground-snow' });
-  const far = outsideGeometry(ctx, OUTSIDE_Y + COVER), tint = new Color(FAR_SNOW), white = new Color(SNOW), n = far.attributes.position!.count;
-  far.setAttribute('color', new Float32BufferAttribute(Array.from({ length: n }, () => [tint.r / white.r, tint.g / white.g, tint.b / white.b]).flat(), 3));
-  put('snow', far, { tag: 'land-snow' });
+  put('farSnow', outsideGeometry(ctx, OUTSIDE_Y + COVER), { tag: 'land-snow' });
   // a light dusting over the paving, the decks and the porch
   slabsOf(site).forEach(({ outline, top: y }) => {
     put('dust', flatShape(outline).translate(0, y + DUST_LIFT, 0), { tag: 'dust' });

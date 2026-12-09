@@ -1,7 +1,7 @@
 // Falling snow (v1 winter.js, flakes): 1,500 seeded flakes over the lot, falling 0.5 to 1 m/s with a small sway, white at 0.9 by day and
 // 0.45 at night. It is the one thing the compiler does not build: a runtime mesh whose quads face the camera and fall in the vertex
 // stage (the shader's `time`), so the CPU moves nothing. A viewer shows it in winter only, never with reduced motion, and keeps its
-// frame loop drawing while it shows (the operator's decision of 2026-12-09: only the opened view asks for it).
+// frame loop drawing while it shows (a moving layer keeps the loop running, so only the opened view asks for it).
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { attribute, cameraProjectionMatrix, fract, modelViewMatrix, sin, smoothstep, time, uniform, vec3, vec4 } from 'three/tsl';
@@ -46,6 +46,7 @@ export function createSnowfall(lotBox: readonly [number, number, number, number]
   // round, soft at the rim
   material.opacityNode = level.mul(smoothstep(1, 0.55, attribute('corner', 'vec2').length()));
   const mesh = new Mesh(geometry, material);
+  mesh.name = 'snowfall';
   mesh.frustumCulled = false;
   mesh.castShadow = false;
   mesh.receiveShadow = false;

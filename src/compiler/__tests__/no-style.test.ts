@@ -25,9 +25,17 @@ describe('src/compiler holds no style switch', () => {
   ])('no %s', (_, re) => {
     expect(sources.filter(([, c]) => re.test(c)).map(([n]) => n)).toEqual([]);
   });
+  // a builder says what a thing is: the hue of a thing is a role, its colour in src/materials/finishes.ts
+  test.each([
+    ['a hex colour', /['"`]#[0-9a-fA-F]{3,8}['"`]/],
+    ['new Color(', /\bnew Color\(/],
+  ])('no %s in a builder', (_, re) => {
+    expect(sources.filter(([n, c]) => n.startsWith('build') && re.test(c)).map(([n]) => n)).toEqual([]);
+  });
   test('`look` is read as model.look in finish.ts only', () => {
-    // (fans.ts reads a device's `look`, the direction a camera faces: data, not style)
-    const offenders = sources.filter(([n, c]) => !n.endsWith('fans.ts') && /\blook\b/.test(n === 'finish.ts' ? c.replace(/\bmodel\.look\b/g, '') : c)).map(([n]) => n);
+    // (fans.ts reads a device's `look`, the direction a camera faces: data, not style; only that one field's reads are let through)
+    const strip = (n: string, c: string): string => (n === 'finish.ts' ? c.replace(/\bmodel\.look\b/g, '') : n.endsWith('fans.ts') ? c.replace(/\bd\.look\b|\blook\?:/g, '') : c);
+    const offenders = sources.filter(([n, c]) => /\blook\b/.test(strip(n, c))).map(([n]) => n);
     expect(offenders).toEqual([]);
     expect(sources.find(([n]) => n === 'finish.ts')![1]).toMatch(/\bmodel\.look\b/);
   });

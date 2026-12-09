@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { Box3, Vector3, type BufferAttribute } from 'three';
 import { drawn } from '../batch.js';
 import { collectParts } from '../index.js';
 import { ROLES, type GroupId, type LayerId, type Part } from '../types.js';
@@ -83,10 +84,23 @@ describe('surroundings', () => {
 });
 
 describe('future', () => {
-  const parts = collectParts(modelOf('fixture-demo.md'), 'future');
+  const all = collectParts(modelOf('fixture-demo.md'), 'future');
+  // winter's snow on the panels is counted apart (parity-winter.test.ts)
+  const parts = all.filter((p) => p.tag !== 'pv-snow');
   test('panels, charger, battery, greenhouse and tub, as bodies with no glow or snow', () => {
     expect(rolesOf(parts)).toEqual(['anthracite', 'blackGlass', 'cabinet', 'frame', 'glass', 'steel', 'timber', 'water']);
     expect(parts.filter((p) => p.tag === 'panel')).toHaveLength(20);
+  });
+  test('each panel has winter\'s snow blanket on its glass: decor, no shadow, in the panel\'s band, a little smaller and thicker than the glass', () => {
+    const snow = all.filter((p) => p.tag === 'pv-snow');
+    expect(snow).toHaveLength(20);
+    expect(snow.every((p) => p.role === 'snow' && p.season === 'winter' && p.decor && !p.cast && p.group === 'future')).toBe(true);
+    expect(snow.map((p) => p.band)).toEqual(all.filter((p) => p.tag === 'panel').map((p) => p.band));
+    // the first panel's blanket lies over its glass, inside its outline
+    const box = (p: Part): Box3 => new Box3().setFromBufferAttribute(p.geometry.attributes.position as BufferAttribute);
+    const glass = box(all.find((p) => p.tag === 'panel')!), blanket = box(snow[0]!);
+    expect(blanket.getCenter(new Vector3()).y).toBeGreaterThan(glass.getCenter(new Vector3()).y);
+    expect(glass.containsPoint(blanket.getCenter(new Vector3()).setY(glass.getCenter(new Vector3()).y))).toBe(true);
   });
   test('the panels ride the top band, the rest stand on the ground group, glass casts no shadow', () => {
     const top = (modelOf('fixture-demo.md').levels?.length ?? 1) - 1;
@@ -114,7 +128,7 @@ const EXTRA_V1: V1 = { triangles: 20766, area: 560.51169, bbox: [[1.8525, -0.25,
 describe('future items no fixture has', () => {
   const model = modelOf('fixture-demo.md');
   (model as { future: unknown }).future = EXTRA;
-  const parts = collectParts(model, 'future');
+  const parts = collectParts(model, 'future').filter((p) => p.tag !== 'pv-snow');
   // v1's numbers leave the glows out (it hides them by day)
   test('match v1 in triangles, area and box', () => {
     const got = geoStats(parts.filter((p) => p.role !== 'glow').map((p) => p.geometry));
