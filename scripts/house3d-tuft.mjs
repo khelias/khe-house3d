@@ -47,28 +47,39 @@ function blades() {
   return out;
 }
 
-/** Whether (x, y) is inside the polygon (even-odd). */
-function inside(poly, x, y) {
-  let c = false;
+/** The x of every edge of the polygon that crosses the horizontal line at y. */
+function crossings(poly, y) {
+  const xs = [];
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, yi] = poly[i], [xj, yj] = poly[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    if (yi > y !== yj > y) xs.push(((xj - xi) * (y - yi)) / (yj - yi) + xi);
   }
-  return c;
+  return xs;
 }
 
 /** The RGBA bytes: the gradient in colour, the blades' supersampled coverage in alpha. */
 function raster() {
-  const polys = blades().map((poly) => ({ poly, y0: Math.min(...poly.map((p) => p[1])), y1: Math.max(...poly.map((p) => p[1])) }));
   const cover = new Float32Array(SIZE * SIZE);
-  for (const { poly, y0, y1 } of polys) {
-    const x0 = Math.max(0, Math.floor(Math.min(...poly.map((p) => p[0])))), x1 = Math.min(SIZE - 1, Math.ceil(Math.max(...poly.map((p) => p[0]))));
-    for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(SIZE - 1, Math.ceil(y1)); y++) {
-      for (let x = x0; x <= x1; x++) {
-        let n = 0;
-        for (let sy = 0; sy < SAMPLES; sy++) for (let sx = 0; sx < SAMPLES; sx++) if (inside(poly, x + (sx + 0.5) / SAMPLES, y + (sy + 0.5) / SAMPLES)) n++;
-        cover[y * SIZE + x] = Math.max(cover[y * SIZE + x], n / (SAMPLES * SAMPLES));
+  const hits = new Uint8Array(SIZE);
+  for (const poly of blades()) {
+    const ys = poly.map((p) => p[1]), xsAll = poly.map((p) => p[0]);
+    const x0 = Math.max(0, Math.floor(Math.min(...xsAll))), x1 = Math.min(SIZE - 1, Math.ceil(Math.max(...xsAll)));
+    for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(SIZE - 1, Math.ceil(Math.max(...ys))); y++) {
+      hits.fill(0, x0, x1 + 1);
+      // a sample is inside when an odd number of the row's crossings lie right of it (even-odd)
+      for (let sy = 0; sy < SAMPLES; sy++) {
+        const xs = crossings(poly, y + (sy + 0.5) / SAMPLES);
+        if (xs.length === 0) continue;
+        for (let x = x0; x <= x1; x++) {
+          for (let sx = 0; sx < SAMPLES; sx++) {
+            const sample = x + (sx + 0.5) / SAMPLES;
+            let right = 0;
+            for (const cx of xs) if (sample < cx) right++;
+            if (right & 1) hits[x]++;
+          }
+        }
       }
+      for (let x = x0; x <= x1; x++) cover[y * SIZE + x] = Math.max(cover[y * SIZE + x], hits[x] / (SAMPLES * SAMPLES));
     }
   }
   const px = Buffer.alloc(SIZE * SIZE * 4);
