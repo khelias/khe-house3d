@@ -16,7 +16,12 @@ bash scripts/house3d-test.sh || fail "house3d tests"
 # Python scripts, and the library build. It needs `npm ci`, so it runs when node_modules/ exists or
 # V2_CHECK=1 asks for it (CI, once its workflow installs the packages), and says so when it does not.
 if [ "${V2_CHECK:-0}" = 1 ] || [ -d node_modules ]; then
-  npm run check || fail "npm run check"
+  if npm run check; then
+    # the stills scripts read the sun from dist/, so only after a build that passed
+    node --test tests/stills/*.test.mjs || fail "stills tests"
+  else
+    fail "npm run check"
+  fi
 else
   echo "check: v2 (npm run check) skipped, no node_modules (npm ci, or V2_CHECK=1)"
 fi

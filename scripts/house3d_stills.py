@@ -7,17 +7,17 @@ EXPORT holds one folder per car state from scripts/house3d-stills-export.mjs (sc
 scene.bin, tex*.png, lights.json), FRAMES_JSON the car states and frames of
 scripts/house3d-stills-frames.mjs, each frame with its file name per car state,
 META_JSON what index.json carries besides the frames (size, place, model hash, engine commit,
-only, limit). Each car's scene is merged into one mesh (instances baked, three's y up to
-Blender's z up), its materials rebuilt (colour x map x vertex or instance colour, alpha, roughness
+only, limit). Each car's scene is merged into one mesh (three's y up to Blender's z up), its
+materials rebuilt (colour x map x vertex colour, alpha, roughness
 and normal maps, each map's own uv matrix; a surface photograph's mean divided out as Foto's
 shader does; the cladding's board grooves widened to read at the hero's size and bumped; the
 winter's snow dust thinned), a far snow plane added that fades into the horizon's light with
 distance, each LED drawn as a small emissive octahedron and each outdoor luminaire as a warm point
 light. Per frame: the clear sky (Blender's multiple-scattering sky with the frame's sun) or a CIE
 overcast dome; the LEDs, luminaires and the rooms' glass glow scaled by the frame's night as the
-engine's winter, lights and building layers do; one render, and the exposure, which AgX applies
-after it, fitted on that render until the snow's median (the mean of R, G and B over the pixels
-whose ray meets snow) stands at SNOW_P50, logged per frame. OUTDIR gets <car>-<sky>-<az>-<alt>.jpg (JPEG 88, the size at DPR 2)
+engine does; one render, and the exposure, which AgX applies after it, fitted on that render
+until the snow's median (the mean of R, G and B over the pixels whose ray meets snow) stands at
+SNOW_P50, logged per frame. OUTDIR gets <car>-<sky>-<az>-<alt>.jpg (JPEG 88, the size at DPR 2)
 and index.json, written after every frame: a run that stops is started again with the same
 arguments and renders only what the index lacks. AgX view, OIDN; Cycles uses the GPU where
 Blender finds one (Metal on the laptop, outside the Bash sandbox), else the CPU.
@@ -235,29 +235,19 @@ class Scene:
             for start, count, mi in e["groups"]:
                 if mi is not None and mi < len(e["mats"]):
                     tri_mat[start // 3 : (start + count) // 3] = e["mats"][mi]
-            if "inst" in e:
-                ms = f32(e["inst"], e["instN"] * 16).reshape(e["instN"], 4, 4).transpose(0, 2, 1)
-                ic = (
-                    f32(e["icol"], e["instN"] * 3).reshape(e["instN"], 3)
-                    if "icol" in e
-                    else np.ones((e["instN"], 3))
-                )
-            else:
-                ms = np.array(e["matrix"], dtype=np.float64).reshape(1, 4, 4).transpose(0, 2, 1)
-                ic = np.ones((1, 3))
-            for k, M in enumerate(ms):
-                A = M[:3, :3]
-                if abs(np.linalg.det(A)) < 1e-12:
-                    continue
-                nn = nrm @ np.linalg.inv(A)
-                ln = np.linalg.norm(nn, axis=1, keepdims=True)
-                P.append((pos @ A.T + M[:3, 3]) @ C.T)
-                N.append((nn / np.where(ln > 0, ln, 1)) @ C.T)
-                U.append(uv)
-                K.append(col * ic[k])
-                idx_all.append(idx + base)
-                MI.append(tri_mat)
-                base += n
+            M = np.array(e["matrix"], dtype=np.float64).reshape(4, 4).T
+            A = M[:3, :3]
+            if abs(np.linalg.det(A)) < 1e-12:
+                continue
+            nn = nrm @ np.linalg.inv(A)
+            ln = np.linalg.norm(nn, axis=1, keepdims=True)
+            P.append((pos @ A.T + M[:3, 3]) @ C.T)
+            N.append((nn / np.where(ln > 0, ln, 1)) @ C.T)
+            U.append(uv)
+            K.append(col)
+            idx_all.append(idx + base)
+            MI.append(tri_mat)
+            base += n
         P, N, U, K, idx_all, MI = (np.concatenate(x) for x in (P, N, U, K, idx_all, MI))
         ntri = len(idx_all) // 3
         used = sorted(set(MI.tolist()))
@@ -442,7 +432,8 @@ class Scene:
         if sky == "clear":
             sb = C @ np.array(f["dir"], dtype=np.float64)
             self.sky.sun_elevation = math.asin(max(-1.0, min(1.0, sb[2] / np.linalg.norm(sb))))
-            self.sky.sun_rotation = math.atan2(-sb[0], sb[1])
+            # the sky turns from +y towards +x
+            self.sky.sun_rotation = math.atan2(sb[0], sb[1])
         self.led.default_value = LED_STRENGTH * (LED_DAY_LEVEL + (1 - LED_DAY_LEVEL) * night)
         for lo in self.lamps:
             lo.data.energy = LAMP_W * night

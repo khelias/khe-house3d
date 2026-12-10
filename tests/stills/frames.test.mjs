@@ -1,6 +1,7 @@
 // The frames of a winter set of stills (scripts/house3d-stills-frames.mjs): every winter sun is
 // near a frame, overcast frames have no azimuth, and, with STILLS_INDEX set to a set's index.json,
-// that the set holds what its frame list asks for.
+// that the set holds what its frame list asks for. The frames read the sun from the built core, so
+// scripts/check.sh runs this after `npm run build`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { dirname, join } from 'node:path';
 import {
   AZ_STEP, ALT_STEP, CARS, stillsFrames, winterSuns, sunAngles, cellOf, azGap, spread, frameName, indexGaps
 } from '../../scripts/house3d-stills-frames.mjs';
-import { realLight } from './engine-harness.mjs';
+import { realLight } from '../../dist/core/index.js';
 
 // a house in Tallinn on the grid's axes and one in Tartu turned off them
 const PLACES = [{ lat: 59.4, lon: 24.7, bearing: 90 }, { lat: 58.4, lon: 26.7, bearing: 17 }];

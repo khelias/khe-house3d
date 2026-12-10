@@ -30,7 +30,8 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   schema validator in `src/core/generated/` from `schema/house3d.schema.json`
   (`-- --check` compares instead; a test does too); `npm run gen:types` writes
   its `schema-types.ts` the same way. `check.sh` runs `npm run
-  check` when `node_modules/` exists or `V2_CHECK=1`, else notes that it skipped.
+  check`, then the stills tests over its build, when `node_modules/` exists or
+  `V2_CHECK=1`, else notes that it skipped.
 - `node scripts/house3d-v1-stats.mjs [--json]` counts what v1 draws per fixture,
   style and layer through the engine tests' harness (triangles, world area,
   bounding box, objects, materials, parts v2 defers left out) and, in a
@@ -132,15 +133,22 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   [--samples N] [--frames N] [--only clear|overcast]` renders a house's
   winter stills for the HA card's tablet hero into OUTDIR's
   `<car>-<sky>-<az>-<alt>.jpg` and `index.json`
-  ([ADR-001](docs/decisions/001-own-3d-engine.md) point 7): the card's
-  model mounted in headless Chrome (`$CHROME`, else the macOS app) at the
-  hero's size and exported per car state (`house3d-stills-export.mjs`),
-  the winter sun's frames from `house3d-stills-frames.mjs`, each rendered
-  in Blender Cycles (`house3d_stills.py`). A laptop step like the bake,
-  outside the Bash sandbox (Chrome's and Cycles' GPU); a whole set takes
-  hours, and a run started again renders only what the index lacks.
-  `STILLS_INDEX=OUTDIR/index.json` makes `engine-stills-frames.test.mjs`
-  check a set against its frame list.
+  ([ADR-001](docs/decisions/001-own-3d-engine.md) point 7), from v2 (Node 26,
+  `npm ci` done; the script runs `npm run build` itself): the card's model
+  (`house3d model --card`, its `--hash` as the index's `model`), Foto's assets
+  and `house3d-stills-page.js` bundled with the runtime
+  (`house3d-stills.vite.mjs`), mounted in headless Chrome (`$CHROME`, else the
+  macOS app) with the card hero's options at the hero's size and exported per
+  car state (`house3d-stills-export.mjs`); the winter sun's frames from
+  `house3d-stills-frames.mjs`, each rendered in Blender Cycles
+  (`house3d_stills.py`). The page describes each node material from its
+  batch's class and vertex roles, so a new class, pattern or photograph in
+  `src/materials/` needs its line there; the detail photographs are not
+  carried over. A laptop step like the bake, outside the Bash sandbox
+  (Chrome's and Cycles' GPU); a whole set takes hours, and a run started again
+  renders only what the index lacks.
+  `STILLS_INDEX=OUTDIR/index.json node --test tests/stills/frames.test.mjs`
+  (after `npm run build`) checks a set against its frame list.
 - `bash scripts/house3d-copy.sh <commit>`, run from a consumer's root, writes
   that consumer's pinned copy; `--check` checks it. The script travels in the
   copy.
@@ -170,8 +178,10 @@ scripts/           house3d_model.py (the model format: its docstring is the
                    house3d-models.sh with house3d_models.py,
                    house3d_make_models.py and house3d_model_kit.py (Foto's
                    models, in Blender), house3d-stills.sh with
-                   house3d-stills-frames.mjs, house3d-stills-export.mjs
-                   and house3d_stills.py (the winter stills, in Blender),
+                   house3d-stills-frames.mjs, house3d-stills-export.mjs,
+                   house3d-stills-page.js (the export's page over v2, bundled
+                   by house3d-stills.vite.mjs) and house3d_stills.py (the
+                   winter stills, in Blender),
                    house3d-copy.sh (a consumer's copy), house3d-test.sh,
                    check.sh
 tests/house3d/     made-up houses: the test houses (fixture-model.md, the
@@ -245,6 +255,8 @@ src/runtime/       v2's runtime shell on top of the themes: `createViewer` (rend
                    import it
 dev/               the laptop-only dev pages over the compiler, the themes and the
                    runtime (compiled, runtime, pictures for the picture tests, flip)
+tests/stills/      the stills frames' tests (node --test over the built core;
+                   check.sh runs them after npm run check)
 tests/pictures/    Playwright picture tests of the themes on the made-up
                    houses (baselines in __snapshots__)
 tests/measure/     laptop-only headed real-GPU measurement suite (not in CI or

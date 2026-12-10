@@ -7,9 +7,10 @@
 //
 // Usage: node scripts/house3d-stills-frames.mjs --place LAT,LON --bearing DEG [--frames N]
 //        [--only clear|overcast]   prints { cars, frames } as JSON, each frame with its file
-//        name per car state in files
-import { sunPosition, gridBearing, sunDirection, realLight } from '../house3d/scene/sun.js';
+//        name per car state in files. The sun is the engine's built core (npm run build).
+import { sunPosition, gridBearing, sunDirection, realLight } from '../dist/core/index.js';
 import { pathToFileURL } from 'node:url';
+import { realpathSync } from 'node:fs';
 
 export const AZ_STEP = 5, ALT_STEP = 2;
 // the car states a set holds, each frame once in each: the car parked and the car away
@@ -103,4 +104,5 @@ function main(argv) {
   console.log(JSON.stringify({ cars: CARS, frames: spread(frames, Number(arg('--frames')) || 0).map(f => ({ ...f, files: files(f) })) }));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) main(process.argv.slice(2));
+// Node gives the module's real path, argv the path as typed, which may go through a symlink
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) main(process.argv.slice(2));
