@@ -140,7 +140,7 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
     const fixtureNight = new Map((house.fixtures ?? []).map((f) => [f.id, f.night !== false] as const));
     compiled.drivers.forEach((ref, i) => {
       if (ref.startsWith('fixture:') && fixtureNight.get(ref.slice('fixture:'.length)) !== false) theme.setDriver(i, night);
-      else if (ref.startsWith('festive:') || ref === 'car:lamp' || ref === 'on') theme.setDriver(i, nightGoal(ref, night));
+      else if (ref.startsWith('festive:') || ref === 'car:lamp' || ref === 'on' || ref === 'pergola') theme.setDriver(i, nightGoal(ref, night));
     });
   }
 

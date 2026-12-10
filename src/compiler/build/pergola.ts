@@ -34,12 +34,12 @@ export const buildPergola: LayerBuilder = (ctx) => {
   for (let u = 0; u < n; u++) {
     const lx0 = x0 + u * W + 0.12, lx1 = x0 + (u + 1) * W - 0.12, y = Hp - 0.23, a = z0 + 0.18, b = z1 - 0.2, t = 0.012;
     for (const q of [[lx0, a - t, lx1, a + t], [lx0, b - t, lx1, b + t], [lx0 - t, a, lx0 + t, b], [lx1 - t, a, lx1 + t, b]] as const) {
-      add({ role: 'glow', geometry: centred(box(q, [y - t, y + t])), decor: true, tag: 'led' });
+      add({ role: 'glow', geometry: centred(box(q, [y - t, y + t])), decor: true, drive: 'pergola', tag: 'led' });
     }
     const pool = new PlaneGeometry(W + POOL_SPILL, D + POOL_SPILL).rotateX(-Math.PI / 2).translate(x0 + (u + 0.5) * W, POOL_Y, (z0 + z1) / 2);
     // dimmed to a faint light: the pool's grey shade is its strength
     pool.setAttribute('color', new Float32BufferAttribute(new Float32Array(pool.attributes.position!.count * 3).fill(POOL_LIGHT), 3));
-    add({ role: 'glow', geometry: pool, decor: true, tag: 'pool' });
+    add({ role: 'glow', geometry: pool, decor: true, drive: 'pergola', tag: 'pool' });
   }
   return parts;
 };

@@ -41,5 +41,8 @@ Differences that are not renames:
 - The home view keeps a margin of 0.15 of the view's width and height by default (v1: 0.12);
   `homeMargin` sets it, and the home camera equals v1's for the same margin (a test holds it to 1 mm).
 - A door's open glow is not hidden from `snapshot`; v1 took the poster without it.
+- A marker with `role: 'pergola-light'` lights the pergola as its state says; with no such marker the
+  pergola's light follows the night. `busy()` is true while the car drives, a door glows or such a
+  marker's light is on.
 - `onFeature` gives a future item's id; the tap also reaches items on the roof, and none in a house room while the roof is on.
 - The studio has no fog and no night; `setSun` does not move it.

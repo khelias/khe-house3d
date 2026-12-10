@@ -92,6 +92,8 @@ export interface OverlayMarker {
   at?: Vec3 | undefined;
   /** The device's position, which a view fan keeps. */
   pos?: Vec3 | undefined;
+  /** The model's device role: 'pergola-light' drives the pergola's LED line and its light (else they follow the night). */
+  role?: string | undefined;
   /** Light brightness 0 to 1 (defaults to 1 while 'on'). */
   level?: number | undefined;
   /** False keeps an 'on' marker from warming its room's floor. */

@@ -33,6 +33,8 @@ export class GlowDrivers {
   private readonly bound = new Map<string, number>();
   private readonly doorOn = new Set<string>();
   private readonly byMarker = new Map<string, DoorRef>();
+  /** The pergola light as its marker gives it, null with no marker for it: then it follows the night. */
+  private pergola: number | null = null;
 
   constructor(
     private readonly drivers: readonly string[],
@@ -63,7 +65,13 @@ export class GlowDrivers {
     this.bound.clear();
     this.doorOn.clear();
     this.byMarker.clear();
+    this.pergola = null;
     for (const m of list) {
+      if (m.role === 'pergola-light') {
+        // v1's strength: dimmed it shows from a third up, at level 0 not at all. Several lights: the brightest counts.
+        const level = m.state === 'on' ? (m.level ?? 1) : 0;
+        this.pergola = Math.max(this.pergola ?? 0, level ? 0.35 + 0.65 * level : 0);
+      }
       if (m.fixture) {
         this.bound.set(m.fixture, Math.max(this.bound.get(m.fixture) ?? 0, m.state === 'on' ? (m.level ?? 1) : 0));
       }
@@ -90,9 +98,18 @@ export class GlowDrivers {
     return d.at;
   }
 
-  /** Whether any glow driver is lit (a door's, a fixture's, the night's): what a still picture of the scene would not show. */
+  /**
+   * Whether a door glows or the pergola's own light is on (or still fading): what a still picture of
+   * the scene would not show. A lamp a light marker switches does not count, as in v1.
+   */
   lit(): boolean {
-    return this.cur.some((v) => v > 0.01);
+    return this.drivers.some((ref, i) => this.cur[i]! > 0.01 && (ref.startsWith('door:') || (ref === 'pergola' && this.pergola !== null)));
+  }
+
+  /** The pergola light's strength as drawn now, or null when no marker gives it (it follows the night). */
+  pergolaLight(): number | null {
+    const i = this.drivers.indexOf('pergola');
+    return this.pergola === null || i < 0 ? null : this.cur[i]!;
   }
 
   /** Eases every glow driver slot toward its goal; returns true while any slot is still moving. */
@@ -105,6 +122,8 @@ export class GlowDrivers {
       if (ref.startsWith('fixture:')) {
         const id = ref.slice('fixture:'.length);
         goal = this.bound.has(id) ? this.bound.get(id)! : this.fixtureNight.get(id) === false ? 0 : night;
+      } else if (ref === 'pergola') {
+        goal = this.pergola ?? night;
       } else if (ref.startsWith('door:')) {
         const d = this.doorByRef.get(ref);
         goal = d && this.doorOn.has(ref) && this.doorShown(d) ? 1 : 0;

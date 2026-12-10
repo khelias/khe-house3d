@@ -138,7 +138,7 @@ export interface ViewerOptions {
   onSun?: (sun: SunNow | null) => void;
   /** The view is at home (the home camera, the roof on, no room focused) or left it: where a picture may stand in for the live scene. */
   onHome?: (home: boolean) => void;
-  /** Something that a still picture would hide moves or lights (the car driving, a door's glow, the night lights): the live scene must show. */
+  /** Something that a still picture would hide moves or lights (the car driving, a door's glow, the pergola light on): the live scene must show. */
   onBusy?: (busy: boolean) => void;
 }
 
@@ -541,6 +541,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     if (snow?.mesh.visible) moving = true;
     if (roomTints.update(k, night)) moving = true;
     if (glowDrivers.update(dt, k, night)) moving = true;
+    lights.setPergola(glowDrivers.pergolaLight());
     if (overlay.frame(dt)) moving = true;
     if (governor && dt > 0) {
       const next = governor.update(dt * 1000);

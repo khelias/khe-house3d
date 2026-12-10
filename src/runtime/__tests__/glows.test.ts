@@ -66,6 +66,56 @@ describe('GlowDrivers', () => {
     expect(values.slice(1)).toEqual([1, 1, 1]);
   });
 
+  test('the pergola light follows its marker, else the night', () => {
+    const slot = compiled.drivers.indexOf('pergola');
+    const values = new Array<number>(compiled.drivers.length).fill(0);
+    const ctrl = new GlowDrivers(compiled.drivers, compiled.doors, model, storeys, { setDriver(i, v) { values[i] = v; } }, () => 1);
+
+    ctrl.update(0.1, 1, 1);
+    expect(values[slot]).toBe(1);
+    expect(ctrl.pergolaLight()).toBeNull();
+
+    ctrl.setMarkers([{ id: 'p', role: 'pergola-light', state: 'idle' }]);
+    ctrl.update(0.1, 1, 1);
+    expect(values[slot]).toBe(0);
+    expect(ctrl.pergolaLight()).toBe(0);
+
+    ctrl.setMarkers([{ id: 'p', role: 'pergola-light', state: 'on', level: 0.5 }]);
+    ctrl.update(0.1, 1, 0);
+    expect(values[slot]).toBeCloseTo(0.675, 5);
+
+    ctrl.setMarkers([{ id: 'p', role: 'pergola-light', state: 'on', level: 0 }]);
+    ctrl.update(0.1, 1, 1);
+    expect(values[slot]).toBe(0);
+
+    // with two lights the one that is on counts, whatever the order
+    ctrl.setMarkers([{ id: 'p', role: 'pergola-light', state: 'on' }, { id: 'q', role: 'pergola-light', state: 'idle' }]);
+    ctrl.update(0.1, 1, 0);
+    expect(values[slot]).toBe(1);
+  });
+
+  test('only an open door and the pergola light count as lit: not the night, the car\'s lamps, the fans or the festive lights', () => {
+    const ctrl = new GlowDrivers(compiled.drivers, compiled.doors, model, storeys, {}, () => 1);
+    ctrl.update(0.5, 1, 0);
+    ctrl.update(0.5, 1, 1);
+    expect(ctrl.lit()).toBe(false);
+
+    const door = compiled.doors[0]!;
+    ctrl.setMarkers([{ id: 'd', icon: 'door', state: 'alert', pos: [door.x, door.at[1], door.z] }]);
+    ctrl.update(0.5, 1, 0);
+    expect(ctrl.lit()).toBe(true);
+    ctrl.setMarkers([]);
+    ctrl.update(0.5, 1, 0);
+    expect(ctrl.lit()).toBe(false);
+
+    ctrl.setMarkers([{ id: 'p', role: 'pergola-light', state: 'on' }]);
+    ctrl.update(0.5, 1, 0);
+    expect(ctrl.lit()).toBe(true);
+    ctrl.setMarkers([{ id: 'p', role: 'pergola-light', state: 'idle' }]);
+    ctrl.update(0.5, 1, 0);
+    expect(ctrl.lit()).toBe(false);
+  });
+
   test('fixtures follow bound markers, else night, and stay 0 when night is false', () => {
     const values = new Array<number>(compiled.drivers.length).fill(0);
     const ctrl = new GlowDrivers(compiled.drivers, compiled.doors, model, storeys, {

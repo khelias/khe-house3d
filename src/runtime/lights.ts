@@ -20,6 +20,8 @@ export interface LightRig {
   lights: readonly Light[];
   /** 0 by day to 1 at night. */
   setNight(night: number): void;
+  /** The pergola spots' strength, 0 to 1, in place of the night's; null gives them back to the night. */
+  setPergola(level: number | null): void;
   /** The group a light belongs to is shown or not (the future group's switch). */
   setGroup(id: GroupId, on: boolean): void;
   /** The governor's last step: lights off, glow only; the lights stay in the scene. */
@@ -43,18 +45,26 @@ export function createLightRig(anchors: readonly LightAnchor[], { real, max = MA
       light.target.position.set(...(a.target ?? [a.position[0], 0, a.position[2]]));
       root.add(light.target);
     }
-    return { light, power: a.intensity, group: a.group };
+    return { light, power: a.intensity, group: a.group, kind: a.kind };
   });
-  let night = 0, enabled = true;
+  let night = 0, enabled = true, pergola: number | null = null;
   const shown = new Map<GroupId, boolean>();
   const apply = (): void => {
-    for (const { light, power, group } of entries) light.intensity = enabled && shown.get(group) !== false ? power * night : 0;
+    for (const { light, power, group, kind } of entries) {
+      const level = kind === 'pergola' ? (pergola ?? night) : night;
+      light.intensity = enabled && shown.get(group) !== false ? power * level : 0;
+    }
   };
   return {
     root,
     lights: entries.map((e) => e.light),
     setNight(n) {
       night = Math.min(1, Math.max(0, n));
+      apply();
+    },
+    setPergola(level) {
+      if (level === pergola) return;
+      pergola = level;
       apply();
     },
     setGroup(id, on) {

@@ -37,6 +37,17 @@ describe('the light rig', () => {
     expect(rig.lights).toHaveLength(count);
   });
 
+  test('the pergola spots take their own level in place of the night, the others keep the night', () => {
+    const rig = createLightRig([point(0), { ...point(1), kind: 'pergola' }], { real: true });
+    rig.setPergola(0.5);
+    expect(rig.lights.map((l) => l.intensity)).toEqual([0, 3.5]);
+    rig.setNight(1);
+    rig.setPergola(0);
+    expect(rig.lights.map((l) => l.intensity)).toEqual([7, 0]);
+    rig.setPergola(null);
+    expect(rig.lights.map((l) => l.intensity)).toEqual([7, 7]);
+  });
+
   test('switching the future group and the governor change intensity only', () => {
     const rig = createLightRig([point(0, 'future'), point(1, 'static')], { real: true });
     rig.setNight(1);
