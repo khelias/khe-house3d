@@ -40,6 +40,8 @@ export function finishKey(cls: string, finish: Finish): string {
 }
 
 const SIDE: Record<string, Side> = { glass: DoubleSide, sheer: DoubleSide };
+/** v1's trampoline net, thinner than a curtain; it shares the sheer material, so the role tells them apart. */
+const NET_OPACITY = 0.4;
 
 export interface LitOptions {
   /** Kinds the theme draws as models (a slot each); none for Päris. */
@@ -205,11 +207,12 @@ export class LitTheme implements Theme {
     if (opacity !== undefined || pattern?.alpha || pattern?.transparent) {
       m.transparent = true;
       m.userData.alwaysTransparent = true;
+      let o: Node<'float'> = fade.mul(opacity ?? 1);
       if (base === 'sheer') {
         m.depthWrite = false;
         m.forceSinglePass = true;
+        o = fade.mul(select(attribute('role', 'float').round().equal(ROLES.indexOf('net')), float(NET_OPACITY), float(opacity)));
       }
-      let o: Node<'float'> = fade.mul(opacity ?? 1);
       if (pattern?.alpha) o = o.mul(pattern.alpha);
       m.opacityNode = o;
     } else {
