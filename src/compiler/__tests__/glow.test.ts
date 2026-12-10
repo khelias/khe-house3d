@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { collectParts, lightAnchors } from '../index.js';
 import { modelOf } from './parity-helpers.js';
+import { isLight } from '../types.js';
 
 const EXTRA = { as_of: 'x', items: [
   { id: 't', kind: 'tub', name: 't', shape: 'octagon', pos: [30, 12], rot: 0, size: [2, 2] },
@@ -29,8 +30,8 @@ describe('night glows are decor in the glow role, each with its anchor', () => {
   test('the pergola: an LED line of four strips and a pool per module, and a spot each', () => {
     const m = modelOf('fixture-demo.md'), parts = collectParts(m, 'pergola'), n = m.site.pergola!.modules ?? 1;
     expect(parts.filter((p) => p.tag === 'led')).toHaveLength(4 * n);
-    expect(parts.filter((p) => p.tag === 'pool')).toHaveLength(n);
-    expect(parts.filter((p) => p.role === 'glow').every((p) => p.decor && p.group === 'static')).toBe(true);
+    expect(parts.filter((p) => p.tag === 'pool' && p.role === 'halo')).toHaveLength(n);
+    expect(parts.filter((p) => isLight(p.role)).every((p) => p.decor && p.group === 'static')).toBe(true);
     expect(lightAnchors(m).filter((a) => a.kind === 'pergola')).toHaveLength(n);
   });
 

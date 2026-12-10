@@ -5,7 +5,7 @@
 // writes, so the material reads `vertexColor` and the pattern multiplies it.
 import { AdditiveBlending, Color, DoubleSide, Vector4, type Side } from 'three';
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, LineBasicNodeMaterial, type Material, type Node } from 'three/webgpu';
-import { attribute, float, mix, select, smoothstep, uniform, uniformArray, uv, vec2, vec3, vec4, vertexColor } from 'three/tsl';
+import { attribute, float, mix, remapClamp, select, smoothstep, uniform, uniformArray, uv, vec2, vec3, vec4, vertexColor } from 'three/tsl';
 import { ROLES, type CompileOptions, type Finish, type MaterialRole } from '../compiler/index.js';
 import { litClassOf } from './classes.js';
 import { OPACITY, roleColor, sheenOf } from './finishes.js';
@@ -157,9 +157,10 @@ export class LitTheme implements Theme {
   }
 
   /**
-   * An emissive light or door alert, drawn additively so a dimmer vertex colour is a fainter light: opaque in the
-   * middle of its uv and fading to nothing at the plane's edge (a bulb, lens, cap, LED or door pane has its uv at
-   * the middle, so is full). Unlit, transparent, DoubleSide; reads its per-vertex `drive` slot (0 reads `night`).
+   * An emissive light or door alert, drawn additively so a dimmer vertex colour is a fainter light. Its role shapes
+   * it over its uv: a `halo` falls off softly from the middle, a `beam` is a cone opening from the lamp at v = 0, and
+   * any other is full in the middle and fades to the plane's edge (a bulb, lens, cap or door pane has its uv at the
+   * middle, so is full). Unlit, transparent, DoubleSide; reads its per-vertex `drive` slot (0 reads `night`).
    */
   private glow(fade: Fade): Material {
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
@@ -169,16 +170,24 @@ export class LitTheme implements Theme {
     const idx = d.round().max(0).min(this.driverCap - 1).toInt();
     const drv = select(d.lessThan(0.5), this.night, this.drivers.element(idx) as unknown as Node<'float'>);
     // an LED's quad is its halo's size: the sprites of v1 summed (the LED's sharp core by the driver, which shrinks it by day, and the
-    // halo's soft one at HALO_LEVEL by the night); every other glow is a plateau to half its radius by its driver. r is 0 at the
-    // quad's middle and 1 at the middle of its edge
-    const r = uv().sub(vec2(0.5, 0.5)).length().mul(2), isLed = attribute('role', 'float').round().equal(ROLES.indexOf('led'));
+    // halo's soft one at HALO_LEVEL by the night); a halo and a beam have v1's light textures' shapes; every other glow is a plateau
+    // to half its radius. r is 0 at the quad's middle and 1 at the middle of its edge
+    const role = attribute('role', 'float').round(), r = uv().sub(vec2(0.5, 0.5)).length().mul(2), isLed = role.equal(ROLES.indexOf('led'));
+    // v1's halo gradient (lights.js), its pools' within a few hundredths: 0.85 in the middle, 0.34 at a third of the radius, 0.09 at two thirds
+    const haze = mix(mix(mix(float(0.85), float(0.34), remapClamp(r, 0, 0.32)), float(0.09), remapClamp(r, 0.32, 0.68)), float(0), remapClamp(r, 0.68, 1));
+    // v1's facade wash (lights.js coneTexture): a soft triangle from the lamp, v its way out, with a faint spill beside it
+    const v = uv().y, aside = uv().x.sub(0.5).abs();
+    const along = float(1).sub(v).pow(1.45).mul(v.mul(12).min(1).mul(0.5).add(0.5));
+    const cone = along.mul(float(1).sub(aside.div(v.mul(0.365).add(0.065))).max(0).pow(1.55));
+    const spill = float(1).sub(vec2(aside.mul(2.1), v.mul(1.15)).length()).max(0).pow(2.2).mul(0.28).mul(float(1).sub(v));
     const plateau = float(1).sub(smoothstep(0.5, 1, r));
     const grown = drv.sub(LED_DAY_LEVEL).div(1 - LED_DAY_LEVEL).clamp(0, 1);
     const x = r.div(mix(float(LED_DAY_SIZE), float(1), grown).mul(LED_SIZE));
     // a sprite's gradient: `peak` at the middle, `level` at `knee` of the radius, 0 at the edge
     const sprite = (t: Node<'float'>, knee: number, level: number, peak: number): Node<'float'> => select(t.lessThan(knee), float(peak).sub(t.div(knee).mul(peak - level)), float(level).mul(float(1).sub(t.sub(knee).div(1 - knee))).max(0));
     const core = sprite(x, LED_CORE, LED_CORE_LEVEL, 1), soft = sprite(r, HALO_CORE, HALO_CORE_LEVEL, HALO_PEAK);
-    m.opacityNode = fade.mul(select(isLed, core.mul(drv).add(soft.mul(HALO_LEVEL).mul(this.night)), plateau.mul(drv)));
+    const shape = select(role.equal(ROLES.indexOf('halo')), haze, select(role.equal(ROLES.indexOf('beam')), cone.add(spill).min(1), plateau));
+    m.opacityNode = fade.mul(select(isLed, core.mul(drv).add(soft.mul(HALO_LEVEL).mul(this.night)), shape.mul(drv)));
     return m;
   }
 

@@ -39,7 +39,7 @@ export const buildPergola: LayerBuilder = (ctx) => {
     const pool = new PlaneGeometry(W + POOL_SPILL, D + POOL_SPILL).rotateX(-Math.PI / 2).translate(x0 + (u + 0.5) * W, POOL_Y, (z0 + z1) / 2);
     // dimmed to a faint light: the pool's grey shade is its strength
     pool.setAttribute('color', new Float32BufferAttribute(new Float32Array(pool.attributes.position!.count * 3).fill(POOL_LIGHT), 3));
-    add({ role: 'glow', geometry: pool, decor: true, drive: 'pergola', tag: 'pool' });
+    add({ role: 'halo', geometry: pool, decor: true, drive: 'pergola', tag: 'pool' });
   }
   return parts;
 };

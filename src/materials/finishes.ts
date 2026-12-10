@@ -31,6 +31,8 @@ export const REAL_COLORS: Record<MaterialRole, string> = {
   // the studio stage's base (house3d.js STUDIO.base)
   studioBase: '#f4f3ef',
   tuft: '#ffffff', needleCard: '#44633d', frondCard: '#ffffff',
+  // the warm tints of v1's light textures (lights.js)
+  halo: '#ffca85', beam: '#ffc87d',
 };
 
 export interface Sheen {

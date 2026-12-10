@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { collectParts } from '../index.js';
-import { ROLES, type LayerId } from '../types.js';
+import { ROLES, isLight, type LayerId } from '../types.js';
 import { expectLayerParity, FIXTURES, modelOf } from './parity-helpers.js';
 
 const LAYERS = ['site', 'props', 'gates', 'pergola'] as const satisfies readonly LayerId[];
@@ -39,7 +39,7 @@ describe('outdoor parts', () => {
   });
 
   test('pergola: the frame is static, in the trim role, and casts', () => {
-    const parts = collectParts(modelOf('fixture-model.md'), 'pergola').filter((p) => p.role !== 'glow');
+    const parts = collectParts(modelOf('fixture-model.md'), 'pergola').filter((p) => !isLight(p.role));
     expect(parts.length).toBeGreaterThan(0);
     for (const p of parts) {
       expect(p.group).toBe('static');

@@ -1,5 +1,5 @@
 // Indoor lamps (model.fixtures, v1 scene/layers/fixtures.js): each lamp's body on its storey's band
-// in its finish's role, and its caps, washes and halos in the `glow` role driven by `fixture:<id>`.
+// in its finish's role, and its caps in the `glow` role, its washes and halos in `halo`, all driven by `fixture:<id>`.
 // Decor only (lit themes); nothing casts a shadow.
 import { BoxGeometry, BufferAttribute, CylinderGeometry, Float32BufferAttribute, PlaneGeometry, SphereGeometry } from 'three';
 import { centred } from '../shapes.js';
@@ -15,7 +15,8 @@ const ARM_T = 0.015, HEAD_R = 0.045, HEAD_L = 0.1;
 const SHADE_H = 0.35, SHADE_W = 0.45, CORD_R = 0.004;
 const SPOT_HALO = 0.5, PENDANT_HALO = 1.2, HALO_DROP = 0.08;
 const SEGMENTS = 20;
-const WASH_STRENGTH = 0.8, HALO_STRENGTH = 0.7;
+// v1's 0.8 and 0.7 over the `halo` shape's 0.85 centre (v1's textures were full there)
+const WASH_STRENGTH = 0.94, HALO_STRENGTH = 0.82;
 
 function dim<T extends { attributes: { position?: unknown }; setAttribute: (name: string, attr: BufferAttribute) => unknown }>(geo: T, strength: number): T {
   const n = (geo.attributes.position as BufferAttribute).count;
@@ -71,7 +72,7 @@ export const buildFixtures: LayerBuilder = (ctx) => {
         for (const [dir, at, room] of [[1, top, st.cut - top], [-1, foot, foot - st.floor]] as const) {
           if (room <= 0) continue;
           const h = Math.min(WASH_L, room);
-          add({ role: 'glow', geometry: washQuad(h, dir).rotateY(turn).translate(wx, at, wz), band, decor: true, drive, tag: 'wash' });
+          add({ role: 'halo', geometry: washQuad(h, dir).rotateY(turn).translate(wx, at, wz), band, decor: true, drive, tag: 'wash' });
         }
       } else {
         const [px, pz] = out(PLATE[2] / 2);
@@ -85,7 +86,7 @@ export const buildFixtures: LayerBuilder = (ctx) => {
           band, decor: true, drive, tag: 'cap',
         });
         add({
-          role: 'glow',
+          role: 'halo',
           geometry: dim(new PlaneGeometry(SPOT_HALO, SPOT_HALO).rotateX(-Math.PI / 2).translate(x, y - HEAD_L / 2 - HALO_DROP, z), HALO_STRENGTH),
           band, decor: true, drive, tag: 'halo',
         });
@@ -101,7 +102,7 @@ export const buildFixtures: LayerBuilder = (ctx) => {
       }
       add({ role: 'glow', geometry: centred(new SphereGeometry(0.06, 10, 6).translate(x, y - SHADE_H * 0.25, z)), band, decor: true, drive, tag: 'cap' });
       add({
-        role: 'glow',
+        role: 'halo',
         geometry: dim(new PlaneGeometry(PENDANT_HALO, PENDANT_HALO).rotateX(-Math.PI / 2).translate(x, y - SHADE_H / 2 - HALO_DROP, z), HALO_STRENGTH),
         band, decor: true, drive, tag: 'halo',
       });

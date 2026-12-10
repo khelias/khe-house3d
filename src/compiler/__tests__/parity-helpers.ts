@@ -8,7 +8,7 @@ import { loadModel, storeysOf, type HouseModel } from '../../core/index.js';
 import { fixtureText } from '../../core/__tests__/helpers.js';
 import { batchParts, drawn } from '../batch.js';
 import { collectParts } from '../index.js';
-import type { LayerId, Part } from '../types.js';
+import { ROLES, isLight, type LayerId, type Part } from '../types.js';
 import { BY_ROLE, PLAIN_FINISH } from './options.js';
 import stats from './v1-stats.json';
 
@@ -16,7 +16,7 @@ import stats from './v1-stats.json';
 export const AREA_REL = 1e-5, BBOX_M = 1e-4;
 
 /** Roles whose v1 counterparts are Points, lines or sprites, so no mesh parity: the glows, the festive LEDs, the cable and the car's lamps. */
-const DRAWN_OTHERWISE = new Set<string>(['glow', 'led', 'cable', 'carLamp', 'carLampRear']);
+const DRAWN_OTHERWISE = new Set<string>([...ROLES.filter(isLight), 'led', 'cable', 'carLamp', 'carLampRear']);
 
 export const FIXTURES = ['fixture-model.md', 'fixture-twostorey.md', 'fixture-storeys.md', 'fixture-demo.md'] as const;
 export type Fixture = (typeof FIXTURES)[number];

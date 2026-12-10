@@ -6,7 +6,7 @@ import { BufferAttribute, BufferGeometry, EdgesGeometry, Float32BufferAttribute 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Finish } from './finish.js';
 import { sceneStats } from './stats.js';
-import { ROLES, batchKey, edgeKey, type Batch, type CompileOptions, type CompiledScene, type DoorRef, type EdgeBatch, type GroupId, type LightAnchor, type MaterialRole, type Mover, type Part, type Range, type Season, type Slot } from './types.js';
+import { ROLES, batchKey, edgeKey, isLight, type Batch, type CompileOptions, type CompiledScene, type DoorRef, type EdgeBatch, type GroupId, type LightAnchor, type MaterialRole, type Mover, type Part, type Range, type Season, type Slot } from './types.js';
 
 /** Where v1's `EdgesGeometry` threshold sits: faces turning less than this draw no line. */
 export const EDGE_THRESHOLD_DEG = 15;
@@ -82,7 +82,7 @@ export function batchParts(
   for (const [key, list] of byKey) {
     const first = list[0]!, cls = classOf(first.role);
     const withColor = list.some((p) => p.geometry.attributes.color);
-    const withDrive = list.some((p) => p.role === 'glow' || p.drive !== undefined);
+    const withDrive = list.some((p) => isLight(p.role) || p.drive !== undefined);
     const geos = list.map((p) => shaped(p, !!withColor, withDrive ? driverOf(p.drive ?? 'night') : null));
     const ranges: Range[] = [];
     let start = 0;

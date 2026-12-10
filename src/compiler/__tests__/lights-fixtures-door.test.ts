@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { compileScene, collectParts } from '../index.js';
 import { BY_ROLE } from './options.js';
 import { FIXTURES, expectLayerParity, modelOf } from './parity-helpers.js';
+import { isLight } from '../types.js';
 
 describe.each(FIXTURES)('lights and fixtures parity on %s', (fixture) => {
   test('lights matches v1', () => expectLayerParity(fixture, 'lights'));
@@ -11,7 +12,7 @@ describe.each(FIXTURES)('lights and fixtures parity on %s', (fixture) => {
 describe.each(['fixture-demo.md', 'fixture-model.md'] as const)('per-kind lights, fixtures and door glow on %s', (fixture) => {
   const model = modelOf(fixture);
   const compiled = compileScene(model, BY_ROLE);
-  const glowBatches = compiled.batches.filter((b) => b.roles.includes('glow'));
+  const glowBatches = compiled.batches.filter((b) => b.roles.some(isLight));
   const driveSlots = new Set<number>();
   for (const b of glowBatches) {
     const d = b.geometry.attributes.drive!;
@@ -28,7 +29,7 @@ describe.each(['fixture-demo.md', 'fixture-model.md'] as const)('per-kind lights
 
     expect(parts.filter((p) => p.role === 'frame' && p.tag === 'fixture')).toHaveLength(wallCount + ceilCount + lampCount);
     if (wallCount > 0) {
-      expect(parts.filter((p) => p.role === 'glow' && p.tag === 'wash').length).toBeGreaterThanOrEqual(wallCount * 2);
+      expect(parts.filter((p) => p.role === 'beam' && p.tag === 'wash').length).toBeGreaterThanOrEqual(wallCount * 2);
     }
     if (ceilCount > 0) {
       expect(parts.filter((p) => p.role === 'glow' && p.tag === 'lens').length).toBeGreaterThanOrEqual(ceilCount);
@@ -39,7 +40,8 @@ describe.each(['fixture-demo.md', 'fixture-model.md'] as const)('per-kind lights
       // lamp heads stay drawn over Foto's glTF lamp-post slot
       expect(heads.every((p) => p.replaces === undefined)).toBe(true);
     }
-    expect(parts.filter((p) => p.role === 'glow').every((p) => p.drive === 'night' && p.decor)).toBe(true);
+    expect(parts.filter((p) => p.tag === 'halo' || p.tag === 'pool').every((p) => p.role === 'halo')).toBe(true);
+    expect(parts.filter((p) => isLight(p.role)).every((p) => p.drive === 'night' && p.decor)).toBe(true);
     expect(compiled.drivers[0]).toBe('night');
     expect(driveSlots.has(0)).toBe(true);
   });
@@ -51,14 +53,14 @@ describe.each(['fixture-demo.md', 'fixture-model.md'] as const)('per-kind lights
       expect(items.length, `${fixture} ${kind}`).toBeGreaterThan(0);
       for (const f of items) {
         const ref = `fixture:${f.id}`;
-        const glows = parts.filter((p) => p.role === 'glow' && p.drive === ref);
+        const glows = parts.filter((p) => isLight(p.role) && p.drive === ref);
         expect(glows.length, `${fixture} ${ref} glows`).toBeGreaterThan(0);
         const slot = compiled.drivers.indexOf(ref);
         expect(slot, `${fixture} ${ref} driver slot`).toBeGreaterThan(0);
         expect(driveSlots.has(slot), `${fixture} ${ref} vertex drive`).toBe(true);
       }
     }
-    expect(parts.filter((p) => p.role !== 'glow' && p.tag === 'fixture').length).toBeGreaterThan(0);
+    expect(parts.filter((p) => !isLight(p.role) && p.tag === 'fixture').length).toBeGreaterThan(0);
     expect(parts.some((p) => p.tag === 'cord')).toBe(true);
   });
 
