@@ -9,7 +9,10 @@ import { WIREFRAME } from './options.js';
 
 const compiled = (f: (typeof FIXTURES)[number]) => compileScene(modelOf(f), WIREFRAME);
 
-function buildBudget(options: CompileOptions, units: number): void {
+// Each budget is about 1.5 times what the build cost on 2026-12-11. The unit weighs differently by architecture, so there
+// are two: the wireframe cost 0.82 units on the ARM laptop and 1.26 on the x86 runner, Foto-high 1.26 and 1.73.
+function buildBudget(options: CompileOptions, arm: number, x86: number): void {
+  const units = process.arch === 'arm64' ? arm : x86;
   test(`build costs <= ${units} calibration units of CPU`, { timeout: 60_000 }, () => {
     const model = modelOf('fixture-demo.md');
     const cost = buildCost(() => compileScene(model, options));
@@ -23,8 +26,7 @@ describe('compiled scene budgets (ADR-002 point 8, fixture-demo)', () => {
   test('draw calls (fills + edges) <= 100', () => expect(demo.stats.fillBatches + demo.stats.edgeBatches).toBeLessThanOrEqual(100));
   test('shadow draws <= 60', () => expect(demo.stats.shadowBatches).toBeLessThanOrEqual(60));
   test('triangles <= 150000', () => expect(demo.stats.triangles).toBeLessThanOrEqual(150_000));
-  // About 1.5 times the 0.85 units this build cost on the reference laptop on 2026-12-11.
-  buildBudget(WIREFRAME, 1.3);
+  buildBudget(WIREFRAME, 1.3, 1.9);
   test('prints the counts', () => {
     console.info('fixture-demo', JSON.stringify(demo.stats));
   });
@@ -48,8 +50,7 @@ describe('compiled scene budgets with a foliage tier (ADR-002 point 8, fixture-d
     expect(grass).toBeGreaterThan(0);
     expect(grass).toBeLessThanOrEqual(15_000);
   });
-  // About 1.5 times the 1.29 units the Foto-high build, cards, branches and tufts included, cost there.
-  buildBudget(FOLIAGE, 1.9);
+  buildBudget(FOLIAGE, 1.9, 2.6);
 });
 
 describe('bands follow the storeys', () => {
