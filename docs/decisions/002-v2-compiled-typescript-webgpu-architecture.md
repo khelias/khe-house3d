@@ -130,12 +130,14 @@ consumers have moved (estate ADR-053):
    (`src/compiler/__tests__/build-cost.ts`). It replaces milliseconds (80 and 92
    on the laptop, 250 and 280 in CI), which moved with the runner and the
    laptop's load. The ratio holds under load but differs by processor, so each
-   budget is two numbers, about 1.5 times the cost that day: the wireframe 1.3
-   units on ARM (the laptop) and 1.9 on x86 (the CI runner), the Foto-high
-   build, cards and tufts included, 1.9 and 2.6. That cost includes the winter
-   layer and the movers (M3c), which made the wireframe build about 45 % and
-   Foto-high about 30 % slower than when the milliseconds were set; the new
-   budgets accept it.
+   budget is two numbers, about 1.5 times the highest ordinary cost that day:
+   the wireframe 1.3 units on ARM (the laptop) and 1.9 on x86 (the CI runner),
+   the Foto-high build, cards and tufts included, 1.9 and 3 (it swung from 1.7
+   to 2.1 between two runners, so a slowdown there may need to near twice
+   before CI sees it; the laptop sees it from about 1.5). That cost includes
+   the winter layer and the movers (M3c), which made the wireframe build about
+   45 % and Foto-high about 30 % slower than when the milliseconds were set;
+   the new budgets accept it.
 
 When the consumers have moved, this supersedes only these clauses of
 ADR-001: the vendored three.js and no-bundler clause of point 3; WebGL2's

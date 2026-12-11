@@ -9,8 +9,9 @@ import { WIREFRAME } from './options.js';
 
 const compiled = (f: (typeof FIXTURES)[number]) => compileScene(modelOf(f), WIREFRAME);
 
-// Each budget is about 1.5 times what the build cost on 2026-12-11. The unit weighs differently by architecture, so there
-// are two: the wireframe cost 0.82 units on the ARM laptop and 1.26 on the x86 runner, Foto-high 1.26 and 1.73.
+// Each budget is about 1.5 times the highest ordinary cost measured on 2026-12-11. The unit weighs differently by
+// architecture, so there are two: the wireframe cost 0.8 to 0.85 units on the ARM laptop and 1.1 to 1.3 on the x86
+// runner, Foto-high 1.2 to 1.3 and, swinging more on the shared runner, 1.7 to 2.1.
 function buildBudget(options: CompileOptions, arm: number, x86: number): void {
   const units = process.arch === 'arm64' ? arm : x86;
   test(`build costs <= ${units} calibration units of CPU`, { timeout: 60_000 }, () => {
@@ -50,7 +51,7 @@ describe('compiled scene budgets with a foliage tier (ADR-002 point 8, fixture-d
     expect(grass).toBeGreaterThan(0);
     expect(grass).toBeLessThanOrEqual(15_000);
   });
-  buildBudget(FOLIAGE, 1.9, 2.6);
+  buildBudget(FOLIAGE, 1.9, 3);
 });
 
 describe('bands follow the storeys', () => {
