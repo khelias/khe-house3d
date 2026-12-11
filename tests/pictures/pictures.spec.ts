@@ -11,6 +11,16 @@ interface Stats {
 }
 type Win = { __ready?: boolean; __error?: string; __stats?: Stats; __tileMean?: [number, number, number] };
 
+// A test in a browser of its own, for a page that is still compiling Foto's shaders or drawing snow when it closes: in a shared
+// browser SwiftShader finishes that work first, and on the runner the next test's page timed out behind it.
+const alone = test.extend({
+  context: async ({ playwright, launchOptions, contextOptions, baseURL, viewport, deviceScaleFactor }, use) => {
+    const browser = await playwright.chromium.launch(launchOptions);
+    await use(await browser.newContext({ ...contextOptions, baseURL: baseURL!, viewport, deviceScaleFactor: deviceScaleFactor! }));
+    await browser.close();
+  },
+});
+
 /** Opens the page and waits for its frame; returns the console errors seen. */
 async function open(page: Page, query: string): Promise<string[]> {
   const errors: string[] = [];
@@ -117,7 +127,7 @@ test.describe('photo', () => {
 });
 
 // The runtime viewer's dev page (and so the governor's readout) only has to load and draw.
-test('runtime page loads', async ({ page }) => {
+alone('runtime page loads', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
@@ -141,13 +151,13 @@ test.describe('the overcast panorama download', () => {
     await then?.();
     return files;
   };
-  test('a summer load does not fetch it', async ({ page }) => {
+  alone('a summer load does not fetch it', async ({ page }) => {
     expect(await asked(page, 'season=summer')).not.toContain('sky-winter.ktx2');
   });
-  test('a winter load fetches it with the others, once', async ({ page }) => {
+  alone('a winter load fetches it with the others, once', async ({ page }) => {
     expect((await asked(page, 'season=winter')).filter((f) => f === 'sky-winter.ktx2')).toHaveLength(1);
   });
-  test('winter arriving late fetches it then', async ({ page }) => {
+  alone('winter arriving late fetches it then', async ({ page }) => {
     const files = await asked(page, 'season=summer', async () => {
       await page.evaluate(() => (window as unknown as { runtime: { viewer: { setSeason(s: string): void } } }).runtime.viewer.setSeason('winter'));
       await page.waitForTimeout(3000);
@@ -237,7 +247,7 @@ test('an orbit with the car driving in draws once a frame plus the shadow pass',
 // The runtime viewer's budgets in winter with the car parked and the snow falling (ADR-002 point 8): what the compiled scene counts, plus
 // the flakes' own draw, and at most 25 permanently transparent draws.
 for (const theme of ['real', 'photo'] as const) {
-  test(`${theme} runtime budgets: winter, car parked, snowfall on`, async ({ page }) => {
+  alone(`${theme} runtime budgets: winter, car parked, snowfall on`, async ({ page }) => {
     test.setTimeout(150_000);
     await page.goto(`/runtime.html?theme=${theme}&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0&season=winter&sun=-8&car=parked&snowfall=1${FLAT.replace('&flat=1', '')}`);
     // the falling snow keeps the loop drawing, so the page never goes idle: the stats line is the sign it is up
