@@ -15,7 +15,8 @@ const compiled = (f: (typeof FIXTURES)[number]) => compileScene(modelOf(f), WIRE
 // runner, Foto-high 1.2 to 1.3 and, swinging more on the shared runner, 1.7 to 2.1.
 function buildBudget(options: CompileOptions, arm: number, x86: number): void {
   const units = process.arch === 'arm64' ? arm : x86;
-  test(`build costs <= ${units} calibration units of CPU`, { timeout: 60_000 }, () => {
+  // A noisy moment on a shared runner passes on a retry; a build that got slower fails all three.
+  test(`build costs <= ${units} calibration units of CPU`, { timeout: 60_000, retry: 2 }, () => {
     const model = modelOf('fixture-demo.md');
     const cost = buildCost(() => compileScene(model, options));
     console.info(`build cost ${cost.toFixed(2)} units on ${cpus()[0]?.model}`);
