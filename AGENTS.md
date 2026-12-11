@@ -74,7 +74,7 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   CI, a tile per patterned class checked against its pattern-off mean, and the
   theme budgets re-asserted in the browser. `npm run pictures:build &&
   npx playwright test --update-snapshots` rewrites the baselines (fixtures only, never a real
-  house). It is not in `check.sh`; CI runs it as the `pictures` job (15 minutes,
+  house). It is not in `check.sh`; CI runs it as the `pictures` job (25 minutes,
   uploads `test-results/` when it fails).
 - `npm run pictures:build && MEASURE_OUT=DIR/measure.json npx playwright test
   -c tests/measure/playwright.measure.config.ts` runs the laptop-only headed

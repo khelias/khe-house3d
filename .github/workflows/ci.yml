@@ -49,7 +49,8 @@ jobs:
   pictures:
     name: Picture tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A guard against a hang, not a budget: 10 to 14 minutes is usual, and a slow runner has gone past 15.
+    timeout-minutes: 25
 
     steps:
       - name: Checkout
