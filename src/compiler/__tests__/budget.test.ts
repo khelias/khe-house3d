@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { cpus } from 'node:os';
 import { describe, expect, test } from 'vitest';
 import { loadModel } from '../../core/index.js';
 import { compileScene, sceneStats } from '../index.js';
@@ -17,7 +18,7 @@ function buildBudget(options: CompileOptions, arm: number, x86: number): void {
   test(`build costs <= ${units} calibration units of CPU`, { timeout: 60_000 }, () => {
     const model = modelOf('fixture-demo.md');
     const cost = buildCost(() => compileScene(model, options));
-    console.info(`build cost ${cost.toFixed(2)} units`);
+    console.info(`build cost ${cost.toFixed(2)} units on ${cpus()[0]?.model}`);
     expect(cost).toBeLessThanOrEqual(units);
   });
 }
