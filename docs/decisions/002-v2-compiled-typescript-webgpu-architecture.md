@@ -124,10 +124,14 @@ consumers have moved (estate ADR-053):
    one static batch of at most 2,000 tufts (8,000 triangles) inside a 15,000
    triangle budget, where v1 sows 900,000 over the whole lawn and the
    programme once planned chunks with a distance level, which 8,000
-   triangles in one batch do not need; and the Foto-high build, cards and
-   tufts included, has its own CPU budget of 92 ms on the laptop (61 ms
-   measured on 2026-12-09, times 1.5) and 280 ms in CI, while the
-   wireframe's stays at 80 ms.
+   triangles in one batch do not need. Amended 2026-12-11: build time is a
+   budget relative to the machine, the build's CPU time over that of a fixed
+   workload timed in turns with it on the same thread
+   (`src/compiler/__tests__/build-cost.ts`): at most 1.3 units for the
+   wireframe and 1.9 for the Foto-high build, cards and tufts included, about
+   1.5 times what each cost on the laptop. It replaces milliseconds (80 and 92
+   on the laptop, 250 and 280 in CI), which a slow runner or a busy laptop
+   exceeded with the code unchanged.
 
 When the consumers have moved, this supersedes only these clauses of
 ADR-001: the vendored three.js and no-bundler clause of point 3; WebGL2's

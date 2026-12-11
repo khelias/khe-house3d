@@ -3,32 +3,28 @@ import { describe, expect, test } from 'vitest';
 import { loadModel } from '../../core/index.js';
 import { compileScene, sceneStats } from '../index.js';
 import type { CompileOptions, MaterialRole } from '../types.js';
+import { buildCost } from './build-cost.js';
 import { FIXTURES, modelOf } from './parity-helpers.js';
 import { WIREFRAME } from './options.js';
 
 const compiled = (f: (typeof FIXTURES)[number]) => compileScene(modelOf(f), WIREFRAME);
+
+function buildBudget(options: CompileOptions, units: number): void {
+  test(`build costs <= ${units} calibration units of CPU`, { timeout: 60_000 }, () => {
+    const model = modelOf('fixture-demo.md');
+    const cost = buildCost(() => compileScene(model, options));
+    console.info(`build cost ${cost.toFixed(2)} units`);
+    expect(cost).toBeLessThanOrEqual(units);
+  });
+}
 
 describe('compiled scene budgets (ADR-002 point 8, fixture-demo)', () => {
   const demo = compileScene(modelOf('fixture-demo.md'), WIREFRAME);
   test('draw calls (fills + edges) <= 100', () => expect(demo.stats.fillBatches + demo.stats.edgeBatches).toBeLessThanOrEqual(100));
   test('shadow draws <= 60', () => expect(demo.stats.shadowBatches).toBeLessThanOrEqual(60));
   test('triangles <= 150000', () => expect(demo.stats.triangles).toBeLessThanOrEqual(150_000));
-  // CPU time, not wall time: the suite runs in parallel, so wall time swings. 80 ms is the budget on the reference
-  // machine (a laptop); a GitHub runner's cores take about three times as long for the same work (150 ms measured
-  // for this compile), so CI holds 250 ms, which still catches a compile that has gone slower by far.
-  const BUILD_CPU_MS = process.env.CI ? 250 : 80;
-  test(`build <= ${BUILD_CPU_MS} ms of CPU (best of 5 warm samples)`, () => {
-    const model = modelOf('fixture-demo.md');
-    compileScene(model, WIREFRAME);
-    // A sample is the mean of 4 builds: Windows counts CPU time in 15.6 ms steps, too coarse for one.
-    const cpu = (): number => {
-      const before = process.cpuUsage();
-      for (let i = 0; i < 4; i++) compileScene(model, WIREFRAME);
-      const used = process.cpuUsage(before);
-      return (used.user + used.system) / 4000;
-    };
-    expect(Math.min(...Array.from({ length: 5 }, cpu))).toBeLessThanOrEqual(BUILD_CPU_MS);
-  });
+  // About 1.5 times the 0.85 units this build cost on the reference laptop on 2026-12-11.
+  buildBudget(WIREFRAME, 1.3);
   test('prints the counts', () => {
     console.info('fixture-demo', JSON.stringify(demo.stats));
   });
@@ -52,20 +48,8 @@ describe('compiled scene budgets with a foliage tier (ADR-002 point 8, fixture-d
     expect(grass).toBeGreaterThan(0);
     expect(grass).toBeLessThanOrEqual(15_000);
   });
-  // The Foto-high build with its cards, branches and tufts took 61 ms of CPU on the reference laptop, so 92 ms
-  // (1.5 times) there; a runner's cores take several times as long, so CI holds three times that.
-  const FOTO_BUILD_CPU_MS = process.env.CI ? 280 : 92;
-  test(`build <= ${FOTO_BUILD_CPU_MS} ms of CPU (best of 5 warm samples)`, () => {
-    const model = modelOf('fixture-demo.md');
-    compileScene(model, FOLIAGE);
-    const cpu = (): number => {
-      const before = process.cpuUsage();
-      for (let i = 0; i < 4; i++) compileScene(model, FOLIAGE);
-      const used = process.cpuUsage(before);
-      return (used.user + used.system) / 4000;
-    };
-    expect(Math.min(...Array.from({ length: 5 }, cpu))).toBeLessThanOrEqual(FOTO_BUILD_CPU_MS);
-  });
+  // About 1.5 times the 1.29 units the Foto-high build, cards, branches and tufts included, cost there.
+  buildBudget(FOLIAGE, 1.9);
 });
 
 describe('bands follow the storeys', () => {
