@@ -2,6 +2,8 @@
 // the governor's level and frame time. Laptop-only; `npm run dev:build` bundles it.
 // For the picture tests: &markers=1 (the sample markers on) &governor=0 (a fixed pixel ratio) &panel=0 (no panel); window.__ready is set at the first idle.
 // ?fixture=fixture-demo &weather=clear|overcast (Foto's sky; the season's when unset) &car=away|parked|arrive &snowfall=1 &off=future,car,fans,winter &theme=simple|real|photo &season=auto|summer|winter (default auto: by the date) &sun=<degrees> &level=<k|roof> &forcewebgl=1 &nowarm=1 (skip the warm-up compile) &off=future (Tulevik starts off)
+// &quality=low (the light tier the HA card gives a phone or tablet) &model=<url> (a model file served beside the page in place of the fixture, for a
+// measurement on a real house on the laptop; never commit one)
 import { Raycaster, Vector2, type Mesh } from 'three';
 import { TimestampQuery } from 'three/webgpu';
 import { createViewer, type LiveViewer, type SeasonChoice } from '../src/runtime/index.js';
@@ -29,6 +31,9 @@ sunIn.value = query.get('sun') ?? '40';
 markers.checked = query.get('markers') === '1';
 if (query.get('panel') === '0') el('panel').style.display = 'none';
 
+const modelUrl = query.get('model');
+const modelText = modelUrl ? await (await fetch(modelUrl)).text() : null;
+
 const events: string[] = [];
 const log = (e: string): void => { events.push(e); };
 let viewer: LiveViewer | null = null, token = 0, stats = 0;
@@ -42,13 +47,14 @@ async function show(): Promise<void> {
   const level = query.get('level');
   const padLights = query.get('lights') ? Number(query.get('lights')) : undefined;
   let mounted = false;
-  const v = await createViewer(el('view'), FIXTURES[fixtureSel.value] ?? demo, {
+  const v = await createViewer(el('view'), modelText ?? FIXTURES[fixtureSel.value] ?? demo, {
     theme: themeSel.value as 'simple' | 'real' | 'photo',
     assets: 'house3d/assets/',
     sun: Number(sunIn.value),
     season: seasonSel.value as SeasonChoice,
     ...(weatherSel.value && { weather: weatherSel.value as 'clear' | 'overcast' }),
     forceWebGL: query.get('forcewebgl') === '1',
+    ...(query.get('quality') === 'low' && { quality: 'low' as const }),
     warmUp: query.get('nowarm') !== '1',
     governor: query.get('governor') !== '0',
     reduceMotion: query.get('instant') === '1',

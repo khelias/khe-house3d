@@ -4,7 +4,7 @@
 // lowest storey, else the band under it); a wall that runs up to a roof or above its storey's cut
 // is cut there, standing up to the lower of the roof and the cut, its part above in the band over
 // that storey; the roofs and the chimneys' upper parts go in the top band.
-import { BoxGeometry, PlaneGeometry } from 'three';
+import { BoxGeometry, PlaneGeometry, type BufferGeometry } from 'three';
 import { cornerBoards, type Rect2D, type Vec2, type Wall, type WallFace } from '../../core/index.js';
 import { byGroup, frameAt } from './building-geo.js';
 import { buildRoofs } from './building-roof.js';
@@ -172,11 +172,28 @@ export const buildBuilding: LayerBuilder = (ctx: BuildContext) => {
   // filler is cladding with the wall face's metre UVs, so the boards run on from the face
   corners.forEach((c) => {
     const w = walls[c.wall] as Wall, { u, side, t } = c.f;
-    const topAt = roof.topFn(w.top)(c.p[0], c.p[1]);
+    const roofAt = roof.topFn(w.top), topAt = roofAt(c.p[0], c.p[1]);
     const s = levelOf(w), cut = W.cutOf(w), y0 = levels[s] ?? 0, here = bandOf(ctx, s);
     const spans: [number, number, number][] = cut ? [[here, y0, Math.min(topAt, cut)], [bandAbove(ctx, s), cut, topAt]] : [[here, y0, topAt]];
     const M = frameAt(w.a[0], 0, w.a[1], Math.atan2(-u[1], u[0]));
-    spans.forEach(([band, ya, yb]) => {
+    // a piece's top, made at the corner's height, follows the roof over its width and depth as the wall's does, under
+    // `cap` (a lower piece's cut) and never under its foot; a filler's uv is its point, so it moves with it
+    const follow = (geo: BufferGeometry, ya: number, yb: number, cap: number): BufferGeometry => {
+      const p = geo.attributes.position!, uv = geo.attributes.uv;
+      let moved = false;
+      for (let i = 0; i < p.count; i++) {
+        if (Math.abs(p.getY(i) - yb) > 1e-6) continue;
+        const y = Math.max(ya, Math.min(roofAt(p.getX(i), p.getZ(i)), cap));
+        if (Math.abs(y - yb) < 1e-7) continue;
+        moved = true;
+        if (uv && c.filler) uv.setY(i, uv.getY(i) + y - yb);
+        p.setY(i, y);
+      }
+      if (moved) geo.computeVertexNormals();
+      return geo;
+    };
+    spans.forEach(([band, ya, yb], piece) => {
+      const cap = piece === 0 && cut ? cut : Infinity;
       if (yb - ya < 0.01) return;
       const cx = (c.lo + c.hi) / 2, cy = (ya + yb) / 2;
       if (c.filler) {
@@ -184,10 +201,10 @@ export const buildBuilding: LayerBuilder = (ctx: BuildContext) => {
         if (side < 0) geo.rotateY(Math.PI);
         const pos = geo.attributes.position!, uv = geo.attributes.uv!;
         for (let k = 0; k < pos.count; k++) uv.setXY(k, cx + pos.getX(k), cy + pos.getY(k));
-        add({ role: 'cladding', geometry: geo.translate(cx, cy, side * (t / 2 + 0.001)).applyMatrix4(M), band, cast: true, receive: true, decor: true, tag: 'corner' });
+        add({ role: 'cladding', geometry: follow(geo.translate(cx, cy, side * (t / 2 + 0.001)).applyMatrix4(M), ya, yb, cap), band, cast: true, receive: true, decor: true, tag: 'corner' });
       } else {
         const geo = new BoxGeometry(c.hi - c.lo, yb - ya, PROUD).translate(cx, cy, side * (t / 2 + PROUD / 2));
-        add({ role: trimRole, geometry: geo.applyMatrix4(M), band, cast: true, receive: true, decor: true, tag: 'corner' });
+        add({ role: trimRole, geometry: follow(geo.applyMatrix4(M), ya, yb, cap), band, cast: true, receive: true, decor: true, tag: 'corner' });
       }
     });
   });

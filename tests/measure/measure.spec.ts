@@ -13,6 +13,7 @@ interface RuntimeHandle {
     quality(): { level: Level | null; frameMs: number };
     invalidate(): void;
     setSeason(season: 'summer' | 'winter' | 'auto'): void;
+    reset(): void;
     assembled: { root: { traverse(f: (o: { isMesh?: boolean; visible: boolean; castShadow: boolean; userData: Record<string, unknown> }) => void): void }; stats(): { triangles: number; drawCalls: number; shadowDraws: number } };
   } | null;
   measureFrames(count: number, warm?: number): Promise<{ medianRafMs: number | null; medianGpuMs: number | null }>;
@@ -255,38 +256,40 @@ test.describe.serial('real-window GPU measurements', () => {
 const V1_URL = process.env.V1_URL ?? 'http://localhost:4411/cmp.html?pos=22,14,24&tgt=8,1,5&style=real';
 const SHOTS = process.env.SHOTS;
 interface MovingSample { who: string; backend: string; width: number; scenario: string; frames: number; over33: number; p50: number; p95: number; maxRenders: number | null }
+/** An orbit drag and a wheel zoom on the page's canvas (the car driving in when `drive`): frames over 33 ms, p50 and p95 frame time, renders per frame. */
+async function gesture(page: Page, drive: boolean): Promise<Omit<MovingSample, 'who' | 'backend' | 'width' | 'scenario'>> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __dts: number[]; __run: boolean; runtime?: { viewer: { renderer: { render: (...a: unknown[]) => unknown } } }; __renders: number; __perFrame: number[] };
+    w.__dts = []; w.__run = true; w.__renders = 0; w.__perFrame = [];
+    const r = w.runtime?.viewer.renderer;
+    if (r) { const render = r.render.bind(r); r.render = (...a) => (w.__renders++, render(...a)); }
+    let last = performance.now(), seen = 0;
+    const tick = (t: number): void => { w.__dts.push(t - last); last = t; w.__perFrame.push(w.__renders - seen); seen = w.__renders; if (w.__run) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
+  const box = (await page.locator('canvas').first().boundingBox())!;
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  for (let i = 1; i <= 40; i++) {
+    await page.mouse.move(cx + i * 6, cy + i * 1.5);
+    if (drive && i === 5) await page.evaluate(() => (window as unknown as { runtime: { viewer: { setCar(s: string): void } } }).runtime.viewer.setCar('arrive'));
+  }
+  await page.mouse.up();
+  for (let i = 0; i < 10; i++) { await page.mouse.wheel(0, i < 5 ? -240 : 240); await page.waitForTimeout(40); }
+  await page.waitForTimeout(500);
+  return page.evaluate(() => {
+    const w = window as unknown as { __dts: number[]; __run: boolean; __perFrame: number[]; runtime?: unknown };
+    w.__run = false;
+    const dts = w.__dts.slice(2), sorted = [...dts].sort((a, b) => a - b);
+    const at = (q: number): number => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]! * 10) / 10;
+    return { frames: dts.length, over33: dts.filter((d) => d > 33).length, p50: at(0.5), p95: at(0.95), maxRenders: w.runtime ? Math.max(...w.__perFrame.slice(2)) : null };
+  });
+}
+
 test('(f) moving in winter at night: orbit, wheel zoom and a drive, against v1', async ({ context }) => {
   test.setTimeout(1_800_000);
   const out: MovingSample[] = [];
-  const gesture = async (page: Page, drive: boolean): Promise<Omit<MovingSample, 'who' | 'backend' | 'width' | 'scenario'>> => {
-    await page.evaluate(() => {
-      const w = window as unknown as { __dts: number[]; __run: boolean; runtime?: { viewer: { renderer: { render: (...a: unknown[]) => unknown } } }; __renders: number; __perFrame: number[] };
-      w.__dts = []; w.__run = true; w.__renders = 0; w.__perFrame = [];
-      const r = w.runtime?.viewer.renderer;
-      if (r) { const render = r.render.bind(r); r.render = (...a) => (w.__renders++, render(...a)); }
-      let last = performance.now(), seen = 0;
-      const tick = (t: number): void => { w.__dts.push(t - last); last = t; w.__perFrame.push(w.__renders - seen); seen = w.__renders; if (w.__run) requestAnimationFrame(tick); };
-      requestAnimationFrame(tick);
-    });
-    const box = (await page.locator('canvas').first().boundingBox())!;
-    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-    await page.mouse.move(cx, cy);
-    await page.mouse.down();
-    for (let i = 1; i <= 40; i++) {
-      await page.mouse.move(cx + i * 6, cy + i * 1.5);
-      if (drive && i === 5) await page.evaluate(() => (window as unknown as { runtime: { viewer: { setCar(s: string): void } } }).runtime.viewer.setCar('arrive'));
-    }
-    await page.mouse.up();
-    for (let i = 0; i < 10; i++) { await page.mouse.wheel(0, i < 5 ? -240 : 240); await page.waitForTimeout(40); }
-    await page.waitForTimeout(500);
-    return page.evaluate(() => {
-      const w = window as unknown as { __dts: number[]; __run: boolean; __perFrame: number[]; runtime?: unknown };
-      w.__run = false;
-      const dts = w.__dts.slice(2), sorted = [...dts].sort((a, b) => a - b);
-      const at = (q: number): number => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]! * 10) / 10;
-      return { frames: dts.length, over33: dts.filter((d) => d > 33).length, p50: at(0.5), p95: at(0.95), maxRenders: w.runtime ? Math.max(...w.__perFrame.slice(2)) : null };
-    });
-  };
   for (const width of [390, 1280]) {
     const size = { width, height: width === 390 ? 844 : 800 };
     for (const theme of ['real', 'photo']) for (const gl of ['', '&forcewebgl=1']) for (const scenario of ['orbit', 'orbit+snow', 'drive+snow']) {
@@ -333,3 +336,65 @@ test('(f) moving in winter at night: orbit, wheel zoom and a drive, against v1',
   expect(out.filter((o) => o.who !== 'v1 real').length).toBe(24);
 });
 
+// (g) Tulevik as the HA card runs it on a phone or tablet: the light tier (quality=low, no real lights), the governor off (a fixed
+// pixel ratio), winter with the snow falling and not (the card lets it fall), CPU throttled 4x and 6x, 2 s standing (the snow keeps
+// the loop drawing) and an orbit drag and zoom, with Tulevik off and then switched on in the same page, and the longest frame right
+// after the switch. GPU time is the median of 30 still frames at the same camera. MEASURE_MODEL=<url under .pictures-build> adds a real house (laptop only:
+// copy it in for the run, delete it after, never commit or quote it).
+interface TulevikMoving { house: string; theme: string; snow: boolean; rate: number; future: boolean; switchMs: number | null; idle: { frames: number; over33: number; p95: number }; backend: string; draws: number; triangles: number; gpuMs: number | null; frames: number; over33: number; p50: number; p95: number; futureItems: number }
+test('(g) Tulevik on and off in the light tier under CPU throttling, orbiting', async ({ context }) => {
+  test.setTimeout(1_800_000);
+  const out: TulevikMoving[] = [];
+  const houses: [string, string][] = [['fixture-model', 'fixture=fixture-model'], ...(process.env.MEASURE_MODEL ? [['real', `model=${encodeURIComponent(process.env.MEASURE_MODEL)}`] as [string, string]] : [])];
+  for (const [house, q] of houses) for (const theme of ['real', 'photo']) for (const snow of [false, true]) for (const rate of [4, 6]) {
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const cdp = await context.newCDPSession(page);
+    try {
+      // falling snow keeps the loop drawing, so the page never goes idle: the stats line is the sign it is up
+      await page.goto(`/runtime.html?theme=${theme}&${q}&season=winter&sun=30&quality=low&governor=0&panel=0&timestamps=1&off=future${snow ? '&snowfall=1' : '&instant=1'}`);
+      await page.waitForFunction(() => /quality:/.test(document.getElementById('stats')?.textContent ?? ''), null, { timeout: 90_000 });
+      await page.waitForTimeout(1500);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+      for (const future of [false, true]) {
+        // the longest of the first 12 frames after the switch (a first draw that builds what the warm-up left was the stall)
+        let switchMs: number | null = null;
+        if (future) {
+          switchMs = await page.evaluate(async () => {
+            const v = (window as MeasureWin).runtime!.viewer!, frames: number[] = [];
+            let last = performance.now();
+            v.setLayer('future', true);
+            for (let i = 0; i < 12; i++) { v.invalidate(); const t = await new Promise<number>((res) => requestAnimationFrame(res)); frames.push(t - last); last = t; }
+            return Math.round(Math.max(...frames));
+          });
+          await page.waitForTimeout(1500);
+        }
+        const still = await page.evaluate(async () => {
+          const rt = (window as MeasureWin).runtime!, v = rt.viewer!, st = v.assembled.stats();
+          let items = 0;
+          v.assembled.root.traverse((o) => { if (o.isMesh && o.visible && o.userData.group === 'future') items++; });
+          const m = await rt.measureFrames(30, 5);
+          return { backend: v.backend, draws: st.drawCalls, triangles: st.triangles, gpuMs: m.medianGpuMs, futureItems: items };
+        });
+        const idle = await page.evaluate(async () => {
+          const dts: number[] = [];
+          let last = performance.now();
+          const t0 = last;
+          await new Promise<void>((res) => { const f = (t: number): void => { dts.push(t - last); last = t; if (t - t0 < 2000) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+          const s = dts.slice(1).sort((a, b) => a - b);
+          return { frames: s.length, over33: s.filter((d) => d > 33).length, p95: Math.round(s[Math.floor(s.length * 0.95)]! * 10) / 10 };
+        });
+        out.push({ house, theme, snow, rate, future, switchMs, idle, ...still, gpuMs: round2(still.gpuMs), ...(await gesture(page, false)) });
+        // the gesture leaves the camera where it went: back home for the next run
+        await page.evaluate(() => (window as MeasureWin).runtime!.viewer!.reset());
+        await page.waitForTimeout(800);
+      }
+    } finally {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }).catch(() => {});
+      await page.close();
+    }
+  }
+  console.info(JSON.stringify(out, null, 1));
+  writeFileSync(resolve(process.env.MEASURE_OUT ? dirname(process.env.MEASURE_OUT) : '.', 'measure-tulevik.json'), JSON.stringify(out, null, 1));
+  expect(out.length).toBe(houses.length * 16);
+});

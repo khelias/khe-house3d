@@ -114,15 +114,18 @@ export function wallBuilder(ctx: BuildContext, add: Emit) {
     const ops = w.openings ?? [];
     const doors = ops.filter((o) => o.kind !== 'window').sort((p, q) => p.c - q.c);
     const steps = Math.max(1, Math.ceil(L / 0.25));
-    shape.moveTo(0, bot(0));
-    if (w.bot) for (let i = 1; i < steps; i++) shape.lineTo((L * i) / steps, bot((L * i) / steps));
+    // the contour's top and (as a function) bottom points by their u, as the extrusion stores them (float32)
+    const tops = new Map<number, number>(), bots = new Map<number, number>();
+    const mark = (m: Map<number, number>, u: number, y: number): number => (m.set(Math.fround(u), Math.fround(y)), y);
+    shape.moveTo(0, w.bot ? mark(bots, 0, bot(0)) : 0);
+    if (w.bot) for (let i = 1; i < steps; i++) shape.lineTo((L * i) / steps, mark(bots, (L * i) / steps, bot((L * i) / steps)));
     doors.forEach((d) => {
       shape.lineTo(d.c - d.w / 2, 0);
       shape.lineTo(d.c - d.w / 2, d.h);
       shape.lineTo(d.c + d.w / 2, d.h);
       shape.lineTo(d.c + d.w / 2, 0);
     });
-    shape.lineTo(L, bot(L));
+    shape.lineTo(L, w.bot ? mark(bots, L, bot(L)) : 0);
     const us: number[] = [];
     for (let i = steps; i >= 0; i--) us.push((L * i) / steps);
     const extra: number[] = [];
@@ -138,7 +141,7 @@ export function wallBuilder(ctx: BuildContext, add: Emit) {
         if ([...us, ...extra].every((v) => Math.abs(v - u) > 1e-4)) extra.push(u);
       }
     }
-    (extra.length ? [...us, ...extra].sort((p, q) => q - p) : us).forEach((u) => shape.lineTo(u, topAt(u)));
+    (extra.length ? [...us, ...extra].sort((p, q) => q - p) : us).forEach((u) => shape.lineTo(u, mark(tops, u, topAt(u))));
     ops.filter((o) => o.kind === 'window').forEach((o) => {
       const sill = o.sill ?? 0, h = new Path();
       h.moveTo(o.c - o.w / 2, sill);
@@ -149,6 +152,44 @@ export function wallBuilder(ctx: BuildContext, add: Emit) {
       shape.holes.push(h);
     });
     const solid = new ExtrudeGeometry(shape, { depth: w.t, bevelEnabled: false }).translate(0, 0, -w.t / 2);
+    // the top, and a bottom that is a function, follow it across the thickness too: extruded flat at the centreline's
+    // height, a wall's outer face would stand 0.106 m under a 28-degree eave and its inner face as far into the roof.
+    // A top never goes under the bottom (the part of a wall over its cut thins to nothing where the roof comes down to
+    // the cut). Local +z is (-uz, ux) on the plan. The uvs stay in metres: a lid's is its shape point; a side quad's
+    // (three's WorldUVGenerator) is its height along a steep contour edge, else its depth, now across a slope
+    {
+      const p = solid.attributes.position!, uv = solid.attributes.uv!, lidEnd = solid.groups[0]?.count ?? 0, half = w.t / 2;
+      const at = (u: number, z: number, f: HeightFn): number => f(w.a[0] + ux * u - uz * z, w.a[1] + uz * u + ux * z) - y0;
+      // every vertex is on a face (z = -t/2 or t/2): a contour point's heights there, [-t/2, t/2], once per point
+      const topFaces = new Map<number, [number, number]>(), botFaces = new Map<number, [number, number]>();
+      const heights = (u: number, top: boolean): [number, number] => {
+        const cache = top ? topFaces : botFaces;
+        let h = cache.get(u);
+        if (!h) {
+          const low: [number, number] = w.bot ? [at(u, -half, w.bot), at(u, half, w.bot)] : [0, 0];
+          h = top ? [Math.max(at(u, -half, w.top), low[0]), Math.max(at(u, half, w.top), low[1])] : low;
+          cache.set(u, h);
+        }
+        return h;
+      };
+      let moved = false;
+      for (let i = 0; i < p.count; i++) {
+        const u = p.getX(i), y = p.getY(i), t = tops.get(u), b = bots.get(u);
+        const top = t !== undefined && Math.abs(y - t) <= 1e-6;
+        if (!top && !(b !== undefined && Math.abs(y - b) <= 1e-6)) continue;
+        const z = p.getZ(i), h = heights(u, top), to = z < 0 ? h[0] : h[1];
+        if (Math.abs(to - y) < 1e-7) continue;
+        moved = true;
+        p.setY(i, to);
+        if (i < lidEnd) uv.setY(i, to);
+        else if (Math.abs(uv.getX(i) - y) <= 1e-6 && Math.abs(uv.getX(i) - u) > 1e-6) uv.setX(i, to);
+        else {
+          const s = (h[1] - h[0]) / w.t;
+          uv.setY(i, 1 - (z + half) * Math.sqrt(1 + s * s));
+        }
+      }
+      if (moved) solid.computeVertexNormals();
+    }
     const M = frameAt(w.a[0], y0, w.a[1], Math.atan2(-uz, ux));
     const side = outerSide(w, L);
     const ref = id === undefined ? {} : { ref: { kind: 'wall' as const, id } }, tag = id === undefined ? 'roof-step' : 'wall';

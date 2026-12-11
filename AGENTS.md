@@ -54,7 +54,10 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   `?theme=real&fixture=fixture-demo&sun=-8&level=0`, and `&season=summer|winter`
   for Foto's foliage and sky, by the date when unset, `&weather=clear|overcast` for Foto's sky (the
   season's when unset: overcast in winter); the picture page takes `&season=` and `&weather=`
-  too, summer by default, and `&view=edge` for a close look at a deck's edge).
+  too, summer by default, `&view=edge` for a close look at a deck's edge, `&view=gable|eave|tub` for
+  fixture-demo's gable wall and eave from below and the hot tub at v1's field of view, and `&tub=octagon`
+  for the tub as an octagon on a deck; the runtime page takes `&quality=low`, the HA card's phone and
+  tablet tier, and `&model=<url>` for a model served beside it, a real house only on the laptop).
 - `npm run build` is the package build: the library (`dist/`, the core, the compiler,
   the themes, the runtime and `cli.js`), the `.d.ts` from `tsconfig.build.json`, the
   standalone viewer (`vite.viewer.config.ts`: `dist/viewer/viewer.js` with three.js
@@ -80,8 +83,10 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   -c tests/measure/playwright.measure.config.ts` runs the laptop-only headed
   real-GPU measurement suite (`tests/measure/`, not in CI or `check.sh`): 8 real
   lights default vs `ClusteredLighting` on WebGPU/WebGL2, Tulevik warm-up first
-  frame, the governor under 4x/6x CPU throttling and Foto's foliage (GPU time
-  with the cards shown and hidden and with their shadows on and off, both seasons).
+  frame, the governor under 4x/6x CPU throttling, Foto's foliage (GPU time
+  with the cards shown and hidden and with their shadows on and off, both seasons)
+  and (g) Tulevik switched on in the light tier under throttling (`MEASURE_MODEL`
+  adds a real house copied into `.pictures-build/` for the run, never committed).
 - `node scripts/house3d-v1-uvs.mjs --json > src/compiler/__tests__/v1-uvs.json`
   rewrites the UV densities per patterned role that the compiler's UV test reads.
 - `node scripts/house3d-haze.mjs SCRATCH` (laptop, network) downloads Foto's

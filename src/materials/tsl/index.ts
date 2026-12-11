@@ -17,6 +17,9 @@ export type { Pattern } from './types.js';
  */
 const MEAN: Partial<Record<string, number>> = { deck: 0.86, pavers: 0.884, planks: 0.93, tiles: 0.861, lawn: 0.913, road: 0.939, staves: 0.871 };
 
+/** v1's octagon tub: its water's normalScale. */
+const POOL_RIPPLE = 0.22;
+
 const keepColour = (cls: string, p: Pattern | null): Pattern | null => {
   const mean = MEAN[cls];
   return p?.color && mean ? { ...p, color: p.color.div(mean) } : p;
@@ -41,6 +44,7 @@ function pattern(cls: string, finish: Finish): Pattern | null {
     case 'lawn': return lawn();
     case 'road': return road();
     case 'water': return water();
+    case 'pool': return water(POOL_RIPPLE);
     default: return null;
   }
 }

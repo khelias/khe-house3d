@@ -4,7 +4,7 @@
 // the pixel ratio when frames run slow. Rendering is on demand: it draws while something moves or after
 // `invalidate()`. The method names follow v1's `mount` result where they say the same thing; v1's getters are
 // methods here, and the README maps each v1 call to its v2 form.
-import { Mesh, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3 } from 'three';
+import { Mesh, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, Vector4, type Object3D } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { WebGPURenderer } from 'three/webgpu';
@@ -109,7 +109,7 @@ export interface ViewerOptions {
   ao?: unknown;
   /** Accepted and ignored: v2 reads no bake (v1's Blender contact-shadow atlas). */
   bake?: unknown;
-  /** False skips the warm-up compile of the future group and the fades (to measure what it saves). Default true. */
+  /** False skips the warm-up: the compile of the future group and the fades and one draw of every batch (to measure what it saves). Default true. */
   warmUp?: boolean;
   /** Turns the adaptive pixel ratio off: the device's ratio, capped at 2. */
   governor?: boolean;
@@ -720,12 +720,29 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     await renderer.compileAsync(scene, camera);
     if (lit) await assembled.warmFades(() => renderer.compileAsync(scene, camera));
   }
+  if (theme instanceof PhotoTheme) options.onLook?.();
+  updateSun();
+  // compileAsync builds the pipelines, but a batch's first draw still makes its render object, uploads its buffers and
+  // binds it, a stall of a frame or more when Tulevik is switched on. So one draw now, with the sun's light and sky set
+  // (they change Foto's shaders), the warm-up's groups shown and every batch in it whether in view or not, through one
+  // pixel that the first frame draws over
+  if (options.warmUp !== false) {
+    const culled: Object3D[] = [];
+    scene.traverse((o) => { if ((o as Mesh).isMesh && o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    const viewport = renderer.getViewport(new Vector4()), scissor = renderer.getScissor(new Vector4()), scissorOn = renderer.getScissorTest();
+    renderer.setViewport(0, 0, 1, 1);
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.setScissorTest(true);
+    renderer.render(scene, camera);
+    renderer.setScissorTest(scissorOn);
+    renderer.setScissor(scissor);
+    renderer.setViewport(viewport);
+    culled.forEach((o) => { o.frustumCulled = true; });
+  }
   if (compiled.groups.includes('future')) assembled.setGroup('future', futureOn);
   if (carRig && carRig.state === 'away') assembled.setGroup('car', false);
   syncSnow();
   lights.setGroup('future', futureOn);
-  if (theme instanceof PhotoTheme) options.onLook?.();
-  updateSun();
   const sunTimer = setInterval(() => { if (!sunTime && place) updateSun(); }, SUN_TICK_MS);
   loop.start();
 

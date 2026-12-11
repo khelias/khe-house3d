@@ -33,6 +33,8 @@ export const REAL_COLORS: Record<MaterialRole, string> = {
   tuft: '#ffffff', needleCard: '#44633d', frondCard: '#ffffff',
   // the warm tints of v1's light textures (lights.js)
   halo: '#ffca85', beam: '#ffc87d',
+  // v1's octagon tub water (future.js), see-through to the liner
+  tubWater: '#1d4b58',
 };
 
 export interface Sheen {
@@ -45,12 +47,12 @@ const MATT: Sheen = { roughness: 0.85, metalness: 0 };
 /** What differs from a matt surface, by class: whatever is polished takes the sky's sheen, the sofa's fabric none. */
 const SHEEN: Partial<Record<string, Partial<Sheen>>> = {
   glass: { roughness: 0.15 }, kitchenTop: { roughness: 0.32 }, sofa: { roughness: 1 }, polish: { roughness: 0.12 },
-  steel: { roughness: 0.38, metalness: 0.65 }, water: { roughness: 0.06 }, liner: { roughness: 0.16, metalness: 0.08 },
+  steel: { roughness: 0.38, metalness: 0.65 }, water: { roughness: 0.06 }, pool: { roughness: 0.07, metalness: 0.12 }, liner: { roughness: 0.16, metalness: 0.08 },
   sanitary: { roughness: 0.18 }, mirror: { roughness: 0.08, metalness: 0.2 }, splash: { roughness: 0.42 },
 };
 
-/** Opacity of the classes that stay transparent (v1 GLASS_OPACITY, SHEER_OPACITY, SHADE_OPACITY). */
-export const OPACITY: Record<string, number> = { glass: 0.35, sheer: 0.55, shade: 0.18 };
+/** Opacity of the classes that stay transparent (v1 GLASS_OPACITY, SHEER_OPACITY, SHADE_OPACITY, the octagon tub's water). */
+export const OPACITY: Record<string, number> = { glass: 0.35, sheer: 0.55, shade: 0.18, pool: 0.72 };
 
 /** The role whose look entry a class takes its finish from: `matt:oak` is oak's, a lone class its only member. */
 function roleOfClass(cls: string): MaterialRole | undefined {

@@ -103,7 +103,10 @@ consumers have moved (estate ADR-053):
    draws (at most 25) is asserted for the lit themes only. Amended 2026-12-09
    (M3c): the snow's dust over paving and decks (class `sheer`), the camera fans'
    fill and outline (`glow`) and the snowfall are translucent at rest too, and
-   count against the 25.
+   count against the 25. Amended 2026-12-11: the octagon hot tub's water
+   (role `tubWater`, class `pool`) is see-through at rest, as v1 drew it (0.72
+   over the dark liner), one batch; a house with that tub in winter with Tulevik
+   on draws 15 permanently transparent batches and the snowfall.
 7. **An adaptive quality governor** scales pixel ratio and effects from the
    measured frame time instead of guessing a tier from the device. Its input is
    a rolling median of about 30 frames against a 45 fps budget: it drops a level

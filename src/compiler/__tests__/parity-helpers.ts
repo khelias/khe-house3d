@@ -14,6 +14,11 @@ import stats from './v1-stats.json';
 
 // float32 positions baked at build against v1's matrices applied in double: a few 1e-6 m of drift
 export const AREA_REL = 1e-5, BBOX_M = 1e-4;
+/**
+ * The building's area against v1's: v2's wall tops, corner boards and fillers follow the roof across their thickness and v1's are flat
+ * (roof-closed.test.ts), which moved the fixtures' building area by 0.005 to 0.2 %; its triangles and bounding box still match.
+ */
+export const BUILDING_AREA_REL = 2.5e-3;
 
 /** Roles whose v1 counterparts are Points, lines or sprites, so no mesh parity: the glows, the festive LEDs, the cable and the car's lamps. */
 const DRAWN_OTHERWISE = new Set<string>([...ROLES.filter(isLight), 'led', 'cable', 'carLamp', 'carLampRear']);
@@ -82,7 +87,7 @@ export function expectLayerParity(fixture: Fixture, layer: LayerId, all: Part[] 
   const bands = storeysOf(modelOf(fixture)).list.length;
   const check = (label: string, got: GeoStats): void => {
     expect(got.triangles, `${fixture} ${layer} ${label} triangles`).toBe(want.triangles);
-    expect(Math.abs(got.area - want.area) / Math.max(want.area, 1e-9), `${fixture} ${layer} ${label} relative area`).toBeLessThan(AREA_REL);
+    expect(Math.abs(got.area - want.area) / Math.max(want.area, 1e-9), `${fixture} ${layer} ${label} relative area`).toBeLessThan(layer === 'building' ? BUILDING_AREA_REL : AREA_REL);
     if (want.bbox) {
       expect(got.bbox.isEmpty(), `${fixture} ${layer} ${label} bbox`).toBe(false);
       [got.bbox.min, got.bbox.max].forEach((p, k) => p.toArray().forEach((v, d) => expect(Math.abs(v - want.bbox![k]![d]!), `${fixture} ${layer} ${label} bbox ${k}:${d}`).toBeLessThan(BBOX_M)));

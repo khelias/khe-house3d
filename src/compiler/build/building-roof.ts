@@ -6,6 +6,7 @@ import { BoxGeometry, BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32
 import { isShed, type FaceSet, type PlaneEq, type Roof, type Vec2 } from '../../core/index.js';
 import type { MaterialRole } from '../types.js';
 import { flipWinding, slice } from './building-geo.js';
+import { inside } from './outdoor-slabs.js';
 import type { Emit, Roles, WallSpec } from './building-wall.js';
 import type { BuildContext } from './context.js';
 
@@ -90,7 +91,14 @@ export function buildRoofs(ctx: BuildContext, add: Emit, band: number, lifted: R
       const a = at(plane, p, d0), b = at(plane, q, d0), c = at(plane, q, d1), d = at(plane, p, d1);
       out.push(...a, ...b, ...c, ...a, ...c, ...d);
     };
-    outer.forEach(([p, q, plane]) => {
+    // a quad from p to q faces (q - p) x up, (-(qz - pz), qx - px) in plan; the core's outline comes either way round (held to
+    // v1's), so that side is probed just off the edge's middle and the edge turned when the roof lies there
+    const outward = ([px, pz]: Vec2, [qx, qz]: Vec2): boolean => {
+      const L = Math.hypot(qx - px, qz - pz) || 1, front: Vec2 = [(px + qx) / 2 - ((qz - pz) / L) * 1e-4, (pz + qz) / 2 + ((qx - px) / L) * 1e-4];
+      return !faces.some(({ poly }) => inside(front, poly));
+    };
+    outer.forEach(([p0, q0, plane]) => {
+      const [p, q] = outward(p0, q0) ? [p0, q0] : [q0, p0];
       quad(band_, p, q, plane, 0, cut);
       if (cut < thick) quad(lipBand, p, q, plane, cut, thick);
     });

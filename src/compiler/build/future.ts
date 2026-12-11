@@ -203,7 +203,7 @@ export function buildFuture(ctx: BuildContext): Part[] {
     // the water, its UVs the plan position
     const waterGeo = flatShape(inner), wp = waterGeo.attributes.position!, wuv = waterGeo.attributes.uv!;
     for (let i = 0; i < wuv.count; i++) wuv.setXY(i, wp.getX(i), wp.getZ(i));
-    e('water', waterGeo, at3(0, rimY - OCT.water, 0), { edges: true, cast: false, tag: 'water' });
+    e('tubWater', waterGeo, at3(0, rimY - OCT.water, 0), { edges: true, cast: false, tag: 'water' });
     // the blue night glow of the water, a hair over it
     e('glow', centred(flatShape(inner)), at3(0, rimY - OCT.water + 0.003, 0), { decor: true, cast: false, tag: 'glow' });
     if (!deck) return;

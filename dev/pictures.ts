@@ -2,6 +2,8 @@
 // in a fixed rig, or one flat tile of a patterned class measured unlit. Not shipped.
 // ?fixture=fixture-demo|fixture-model|fixture-twostorey|fixture-storeys &theme=simple|real|photo &view=iso|annex|edge (edge: a close look along the first deck's long edge, for the tufts) &season=summer|winter (default summer: a picture never reads the clock)
 // &sun=<altitude degrees, below 0 is night: the moon and the night sky, no real lights on WebGL2> &view=iso|annex (annex: fixture-model's low roofs beside the roof step at x = 31) &fade=0..1 (the top band's)  or  ?tile=<class>&pattern=on|off&theme=real
+// close views at v1's field of view, for a side by side with v1 at the same camera: &view=gable (fixture-demo's east gable wall meeting the roof, from below) |
+// eave (fixture-demo's front eave from below) | tub (the hot tub by day); &tub=octagon draws the fixture's tub as an octagon on a deck
 import {
   AmbientLight, BufferAttribute, BufferGeometry, Box3, Color, FloatType, Mesh, NoToneMapping,
   OrthographicCamera, PerspectiveCamera, RenderTarget, Scene, Vector3,
@@ -42,6 +44,12 @@ const BACKGROUND = 0xdfe8f0;
 const VIEW = { azimuth: 45, elevation: 32, fov: 40 };
 /** Ambient light of intensity I on a matt surface reads albedo * I / PI (three r155+ physical lights, no tone mapping), so I = PI makes it read its albedo; measured on a matt white tile it reads 0.98 of it (the diffuse term shares energy with the specular). */
 const AMBIENT = Math.PI;
+/** The close views' cameras on fixture-demo, and v1's field of view (house3d.js mount). */
+const CLOSE: Record<string, { position: [number, number, number]; target: [number, number, number] }> = {
+  gable: { position: [17.0, 2.3, 2.2], target: [16, 4.3, 4.2] },
+  eave: { position: [3.2, 1.5, -2.6], target: [4.6, 3.1, 0.2] },
+};
+const V1_FOV = 38;
 const TILE_PX = 128;
 
 const rad = (d: number): number => (d * Math.PI) / 180;
@@ -95,13 +103,17 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
   const name = params.get('fixture') ?? 'fixture-demo', text = FIXTURES[name];
   if (!text) throw new Error(`unknown fixture ${name}`);
   const view = params.get('view') ?? 'iso';
-  if (view !== 'iso' && view !== 'annex' && view !== 'edge') throw new Error(`unknown view ${view}`);
+  if (!['iso', 'annex', 'edge', 'tub', ...Object.keys(CLOSE)].includes(view)) throw new Error(`unknown view ${view}`);
+  if (CLOSE[view] && name !== 'fixture-demo') throw new Error(`view=${view} is fixture-demo's`);
   const theme = await themeOf(params.get('theme') ?? 'simple', true, renderer);
   const raw = loadModel(text);
   const outside = params.get('outside');
-  const house = outside && /^#?[0-9a-f]{6}$/i.test(outside)
+  const coloured = outside && /^#?[0-9a-f]{6}$/i.test(outside)
     ? { ...raw, look: { ...raw.look, surfaces: { ...raw.look?.surfaces, outside: outside.startsWith('#') ? outside : `#${outside}` } } }
     : raw;
+  const house = params.get('tub') === 'octagon' && coloured.future
+    ? { ...coloured, future: { ...coloured.future, items: coloured.future.items.map((i) => (i.kind === 'tub' ? { ...i, shape: 'octagon' as const, deck: { size: [4.4, 4.4] as [number, number], offset: [0, 0] as [number, number] } } : i)) } }
+    : coloured;
   const compiled = compileScene(house, theme.compile);
   const assembled = assembleScene(compiled, theme);
   const season = params.get('season') === 'winter' ? 'winter' : 'summer';
@@ -146,11 +158,22 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
 
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h);
-  const camera = new PerspectiveCamera(VIEW.fov, w / h, view === 'edge' ? 0.05 : 0.5, radius * 10);
+  const v1View = view === 'tub' || !!CLOSE[view];
+  const camera = new PerspectiveCamera(v1View ? V1_FOV : VIEW.fov, w / h, v1View || view === 'edge' ? 0.05 : 0.5, radius * 10);
   const half = Math.min(rad(VIEW.fov) / 2, Math.atan(Math.tan(rad(VIEW.fov) / 2) * (w / h)));
   if (view === 'annex') {
     camera.position.set(27, 8.5, 26.5);
     camera.lookAt(28, 4.1, 19.5);
+  } else if (CLOSE[view]) {
+    const c = CLOSE[view];
+    camera.position.set(...c.position);
+    camera.lookAt(...c.target);
+  } else if (view === 'tub') {
+    const tub = house.future?.items.find((i) => i.kind === 'tub');
+    if (!tub) throw new Error('view=tub: the fixture has no tub');
+    const [x, z] = tub.pos;
+    camera.position.set(x + 2.4, 2.3, z + 2.4);
+    camera.lookAt(x, 0.5, z);
   } else if (view === 'edge') {
     // 1.4 m out from the longest edge of the first deck that has lawn beside it, 0.7 m up, looking along it
     const deck = house.site?.decks?.[0], ring = deck ? (Array.isArray(deck[0]) ? (deck as [number, number][]) : ([[deck[0], deck[1]], [deck[2], deck[1]], [deck[2], deck[3]], [deck[0], deck[3]]] as [number, number][])) : [[0, 0], [4, 0], [4, 4], [0, 4]] as [number, number][];

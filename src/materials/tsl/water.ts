@@ -13,7 +13,8 @@ const WAVES = [
   [4, 3, 0.16, 0.9], [-3, -4, 0.14, 2.3], [6, -1, 0.09, 4.2],
 ] as const;
 
-export function water(): Pattern {
+/** `scale` the ripples' strength, as v1's normalScale (its octagon tub's 0.22). */
+export function water(scale = 1): Pattern {
   const st = surfaceUv(), u = st.x.div(WATER_TILE), v = st.y.div(WATER_TILE), f = max(fwidth(u), fwidth(v));
   let dx: F = float(0), dy: F = float(0);
   for (const [fx, fy, amp, ph] of WAVES) {
@@ -22,6 +23,6 @@ export function water(): Pattern {
     dx = dx.add(c.mul(fx));
     dy = dy.add(c.mul(fy));
   }
-  const n = vec3(dx.mul(-SLOPE), dy.mul(-SLOPE), 1).normalize();
+  const n = vec3(dx.mul(-SLOPE * scale), dy.mul(-SLOPE * scale), 1).normalize();
   return { normal: normalMap(n.mul(0.5).add(0.5)) };
 }

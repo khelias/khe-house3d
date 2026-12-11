@@ -5,7 +5,7 @@
 // a new role fails to compile until it has a class.
 import type { Finish, MaterialRole } from '../compiler/index.js';
 
-export const LIT_CLASSES = ['matt', 'cladding', 'roof', 'deck', 'staves', 'pavers', 'planks', 'tiles', 'splash', 'mesh', 'lawn', 'road', 'glass', 'sheer', 'water', 'shade', 'kitchenTop', 'sofa', 'polish', 'steel', 'liner', 'sanitary', 'mirror', 'glow', 'card'] as const;
+export const LIT_CLASSES = ['matt', 'cladding', 'roof', 'deck', 'staves', 'pavers', 'planks', 'tiles', 'splash', 'mesh', 'lawn', 'road', 'glass', 'sheer', 'water', 'pool', 'shade', 'kitchenTop', 'sofa', 'polish', 'steel', 'liner', 'sanitary', 'mirror', 'glow', 'card'] as const;
 export type LitClass = (typeof LIT_CLASSES)[number];
 
 export const LIT_CLASS_OF: Record<MaterialRole, LitClass> = {
@@ -24,6 +24,7 @@ export const LIT_CLASS_OF: Record<MaterialRole, LitClass> = {
   glass: 'glass',
   sheer: 'sheer',
   water: 'water',
+  tubWater: 'pool',
   shade: 'shade',
   kitchenTop: 'kitchenTop',
   sofa: 'sofa',
