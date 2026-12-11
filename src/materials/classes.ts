@@ -33,7 +33,7 @@ export const LIT_CLASS_OF: Record<MaterialRole, LitClass> = {
   tubLiner: 'liner',
   sanitary: 'sanitary',
   mirror: 'mirror',
-  glow: 'glow', halo: 'glow', beam: 'glow', led: 'glow', wash: 'glow', carLamp: 'glow', carLampRear: 'glow', fanFill: 'glow',
+  glow: 'glow', tubGlow: 'glow', halo: 'glow', beam: 'glow', led: 'glow', wash: 'glow', carLamp: 'glow', carLampRear: 'glow', fanFill: 'glow',
   dust: 'sheer', net: 'sheer',
   baubleRed: 'matt', baubleGold: 'matt', baubleSilver: 'matt',
   leafCard: 'card', hedgeCard: 'card', bareCard: 'card', birchCard: 'card', hedgeWinter: 'card', tuft: 'card', needleCard: 'card', frondCard: 'card',

@@ -18,6 +18,8 @@ const PANEL_SNOW = { t: 0.045, inset: 0.03 };
 const SIZE = { greenhouse: [3, 4], woodstore: [2, 0.75], tub: [2, 2] } as const;
 const EAVES = 1.8, RIDGE = 2.4, BAR = 0.05, SILL = [0.15, 0.08] as const;
 export const TUB = { h: 1.05, flare: 0.94, wall: 0.06, floor: 0.12, water: 0.87, hoops: [0.22, 0.85], pipe: 0.06, chimney: 1.0, step: [0.7, 0.42, 0.4] } as const;
+/** The tub's wall light stands this far in from the wall, with this much of its light at the water, halfway up and at the rim. */
+const GLOW_IN = 0.005, WALL_LIGHT = [1, 0.22, 0.02] as const;
 export const OCT = { rim: 0.89, bottom: -0.25, water: 0.16, wall: 0.06, lip: [0.035, 0.03], bench: 0.34, benchDrop: 0.44, floorDrop: 0.82 } as const;
 const DECK = { top: 0.295, walk: 0.12, step: 0.3, nudge: 0.0005 };
 const SCREEN = { h: 2.0, post: 0.09, inset: 0.045, every: 1.2, board: [0.095, 0.02], pitch: 0.06, rail: [0.1, 0.06], panel: 1.5, joint: 0.1 } as const;
@@ -200,12 +202,19 @@ export function buildFuture(ctx: BuildContext): Part[] {
     e('tubLiner', slab(inner, [], floorY - 0.04, floorY), null, { tag: 'floor' });
     // the rim lip
     e('tubLiner', slab(octagon(w + 2 * OCT.lip[0], d + 2 * OCT.lip[0]), [inner], rimY, rimY + OCT.lip[1]), null, { edges: true, tag: 'lip' });
-    // the water, its UVs the plan position
-    const waterGeo = flatShape(inner), wp = waterGeo.attributes.position!, wuv = waterGeo.attributes.uv!;
-    for (let i = 0; i < wuv.count; i++) wuv.setXY(i, wp.getX(i), wp.getZ(i));
-    e('tubWater', waterGeo, at3(0, rimY - OCT.water, 0), { edges: true, cast: false, tag: 'water' });
-    // the blue night glow of the water, a hair over it
-    e('glow', centred(flatShape(inner)), at3(0, rimY - OCT.water + 0.003, 0), { decor: true, cast: false, tag: 'glow' });
+    // a flat sheet inside the walls, its uv the plan position scaled and shifted
+    const sheet = (sx: number, sz: number, shift: number): BufferGeometry => {
+      const geo = flatShape(inner), p = geo.attributes.position!, uv = geo.attributes.uv!;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) * sx + shift, p.getZ(i) * sz + shift);
+      return geo;
+    };
+    e('tubWater', sheet(1, 1, 0), at3(0, rimY - OCT.water, 0), { edges: true, cast: false, tag: 'water' });
+    // the blue night glow of the water, a hair over it, its uv from wall to wall
+    e('tubGlow', sheet(1 / (w - 2 * OCT.wall), 1 / (d - 2 * OCT.wall), 0.5), at3(0, rimY - OCT.water + 0.003, 0), { decor: true, cast: false, tag: 'glow' });
+    // and the same light on the inner walls from the water up, nearly gone at the rim: two bands, as it falls off fast at first
+    const inside = octagon(w - 2 * (OCT.wall + GLOW_IN), d - 2 * (OCT.wall + GLOW_IN)), low = rimY - OCT.water, high = rimY - GLOW_IN, mid = (low + high) / 2;
+    const walls = centred(merge([ringWall(inside, low, mid), ringWall(inside, mid, high)]));
+    e('tubGlow', shade(walls, (_x, y) => WALL_LIGHT[Math.round((2 * (y - low)) / (high - low))]!), null, { decor: true, cast: false, tag: 'glow-liner' });
     if (!deck) return;
     if (!isPair(deck.size) || !isPair(deck.offset)) return;
     const [dw, dd] = deck.size, rectD: Rect2D = [ox - dw / 2, oz - dd / 2, ox + dw / 2, oz + dd / 2];

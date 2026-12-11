@@ -34,6 +34,9 @@ const LED_DAY_SIZE = 0.05 / 0.11, LED_SIZE = 0.11 / 0.45, HALO_LEVEL = 0.13, LED
 // v1's car lamp sprite (car.js): 1 in the middle, 0.4 at 0.3 of its radius, 0 at the edge. v1 added it to the frame in sRGB and v2
 // adds in linear colour, where the faint tail would lift into a flat disc, so the gradient is taken to linear
 const LAMP_CORE = 0.3, LAMP_CORE_LEVEL = 0.4, LAMP_GAMMA = 2.2;
+// v1's hot tub water at night (future.js blueWater): brightest in the middle, a deeper and darker blue towards the walls, as
+// shares of the role's colour halfway out and at the wall
+const TUB_HALFWAY = [0.32, 0.55, 0.88] as const, TUB_WALL = [0.09, 0.11, 0.35] as const;
 
 /** The cladding and roof depend on the model's pattern; every other class has one look. */
 export function finishKey(cls: string, finish: Finish): string {
@@ -164,7 +167,8 @@ export class LitTheme implements Theme {
   /**
    * An emissive light or door alert, drawn additively so a dimmer vertex colour is a fainter light. Its role shapes
    * it over its uv: a `halo` falls off softly from the middle, a `beam` is a cone opening from the lamp at v = 0, a
-   * car's lamp falls off faster than a halo, and any other is full in the middle and fades to the plane's edge (a
+   * car's lamp falls off faster than a halo, the hot tub's is full all over and deepens in colour from the middle
+   * of its uv, and any other is full in the middle and fades to the plane's edge (a
    * bulb, lens, cap or door pane has its uv at the middle, so is full). Unlit, transparent, DoubleSide; reads its
    * per-vertex `drive` slot (0 reads `night`).
    */
@@ -193,7 +197,11 @@ export class LitTheme implements Theme {
     const sprite = (t: Node<'float'>, knee: number, level: number, peak: number): Node<'float'> => select(t.lessThan(knee), float(peak).sub(t.div(knee).mul(peak - level)), float(level).mul(float(1).sub(t.sub(knee).div(1 - knee))).max(0));
     const core = sprite(x, LED_CORE, LED_CORE_LEVEL, 1), soft = sprite(r, HALO_CORE, HALO_CORE_LEVEL, HALO_PEAK);
     const isLamp = role.equal(ROLES.indexOf('carLamp')).or(role.equal(ROLES.indexOf('carLampRear')));
-    const shape = select(role.equal(ROLES.indexOf('halo')), haze, select(role.equal(ROLES.indexOf('beam')), cone.add(spill).min(1), select(isLamp, sprite(r, LAMP_CORE, LAMP_CORE_LEVEL, 1).pow(LAMP_GAMMA), plateau)));
+    const isTub = role.equal(ROLES.indexOf('tubGlow'));
+    const deeper = mix(mix(vec3(1, 1, 1), vec3(...TUB_HALFWAY), remapClamp(r, 0, 0.5)), vec3(...TUB_WALL), remapClamp(r, 0.5, 1));
+    // the vertex colour still multiplies it
+    m.colorNode = select(isTub, deeper, vec3(1, 1, 1));
+    const shape = select(isTub, float(1), select(role.equal(ROLES.indexOf('halo')), haze, select(role.equal(ROLES.indexOf('beam')), cone.add(spill).min(1), select(isLamp, sprite(r, LAMP_CORE, LAMP_CORE_LEVEL, 1).pow(LAMP_GAMMA), plateau))));
     m.opacityNode = fade.mul(select(isLed, core.mul(drv).add(soft.mul(HALO_LEVEL).mul(this.night)), shape.mul(drv)));
     return m;
   }

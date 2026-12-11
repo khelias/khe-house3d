@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { Box3, Vector3, type BufferAttribute } from 'three';
 import { drawn } from '../batch.js';
 import { collectParts } from '../index.js';
-import { ROLES, type GroupId, type LayerId, type Part } from '../types.js';
+import { isLight, ROLES, type GroupId, type LayerId, type Part } from '../types.js';
 import { WIREFRAME } from './options.js';
 import stats from './v1-stats.json';
 import { AREA_REL, BBOX_M, expectLayerParity, FIXTURES, geoStats, modelOf } from './parity-helpers.js';
@@ -131,7 +131,7 @@ describe('future items no fixture has', () => {
   const parts = collectParts(model, 'future').filter((p) => p.tag !== 'pv-snow');
   // v1's numbers leave the glows out (it hides them by day)
   test('match v1 in triangles, area and box', () => {
-    const got = geoStats(parts.filter((p) => p.role !== 'glow').map((p) => p.geometry));
+    const got = geoStats(parts.filter((p) => !isLight(p.role)).map((p) => p.geometry));
     expect(got.triangles).toBe(EXTRA_V1.triangles);
     expect(Math.abs(got.area - EXTRA_V1.area) / EXTRA_V1.area).toBeLessThan(AREA_REL);
     [got.bbox.min, got.bbox.max].forEach((p, k) => p.toArray().forEach((v, d) => expect(Math.abs(v - EXTRA_V1.bbox[k]![d]!)).toBeLessThan(BBOX_M)));

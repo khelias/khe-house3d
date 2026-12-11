@@ -49,6 +49,14 @@ const shots: { name: string; fixture: string; viewport: { width: number; height:
   { name: 'storeys-desktop-fade-off', fixture: 'fixture-storeys', viewport: DESKTOP, fade: 0 },
 ];
 
+// The octagon tub up close at night: its blue light on the water and the walls, which once came out in the lamps' warm yellow.
+test('real picture tub-night', async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  const errors = await open(page, 'theme=real&fixture=fixture-demo&view=tub&tub=octagon&sun=-8');
+  await expect(page).toHaveScreenshot('real-tub-night.png');
+  expect(errors, 'console errors').toEqual([]);
+});
+
 // Night (the sun 8 degrees under the horizon): the moon, the night sky and hemisphere. Through WebGL2 there are no real
 // lights, so the glows (outdoor lamps, fixtures, pergola, tub) are the night look.
 for (const theme of THEMES) {

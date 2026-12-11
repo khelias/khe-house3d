@@ -13,10 +13,16 @@ describe('night glows are decor in the glow role, each with its anchor', () => {
   (model as { future: unknown }).future = EXTRA;
   const future = collectParts(model, 'future'), anchors = lightAnchors(model);
 
-  test('the octagon tub: a blue water glow over the water, and its point light', () => {
-    const glow = future.filter((p) => p.role === 'glow' && p.tag === 'glow');
-    expect(glow).toHaveLength(1);
-    expect(glow[0]!.decor && !glow[0]!.cast).toBe(true);
+  test('the octagon tub: blue light on the water and on the walls above it, and its point light', () => {
+    const glow = future.filter((p) => p.role === 'tubGlow');
+    expect(glow.map((p) => p.tag).sort()).toEqual(['glow', 'glow-liner']);
+    expect(glow.every((p) => p.decor && !p.cast)).toBe(true);
+    // the water's uv runs from wall to wall; the walls' light is full at the water and nearly gone at the rim
+    const water = glow.find((p) => p.tag === 'glow')!.geometry.attributes.uv!, walls = glow.find((p) => p.tag === 'glow-liner')!.geometry.attributes.color!;
+    const us = Array.from({ length: water.count }, (_, i) => water.getX(i)), lights = Array.from({ length: walls.count }, (_, i) => walls.getX(i));
+    expect([Math.min(...us), Math.max(...us)].map((u) => Math.round(u * 100) / 100)).toEqual([0, 1]);
+    expect(Math.max(...lights)).toBe(1);
+    expect(Math.min(...lights)).toBeLessThan(0.05);
     expect(anchors.some((a) => a.kind === 'tub' && a.id === 't')).toBe(true);
   });
 

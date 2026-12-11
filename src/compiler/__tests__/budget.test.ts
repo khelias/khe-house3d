@@ -38,7 +38,7 @@ describe('compiled scene budgets (ADR-002 point 8, fixture-demo)', () => {
 // What a Foto-high theme asks for: the foliage tier (cards, branches, edge tufts) on top of the lit classes. The class per role
 // is the role itself here (the theme-free count of fills); a theme's own classes only merge more.
 // The roles that share a class in a lit theme take it (the lit table puts snow, the tree, the tyres, the car and the baubles in matt, the lights in glow, the dust and the trampoline's net in sheer).
-const LIT_CLASS: Partial<Record<MaterialRole, string>> = { snow: 'matt', farSnow: 'matt', hedgeWinter: 'card', carLampRear: 'glow', spruce: 'matt', tyre: 'matt', car: 'matt', baubleRed: 'matt', baubleGold: 'matt', baubleSilver: 'matt', led: 'glow', halo: 'glow', beam: 'glow', wash: 'glow', cable: 'matt', carLamp: 'glow', fanFill: 'glow', dust: 'sheer', net: 'sheer', cut: 'matt', anthracite: 'matt', trunk: 'matt', cabinet: 'matt', timber: 'matt', frame: 'matt' };
+const LIT_CLASS: Partial<Record<MaterialRole, string>> = { snow: 'matt', farSnow: 'matt', hedgeWinter: 'card', carLampRear: 'glow', spruce: 'matt', tyre: 'matt', car: 'matt', baubleRed: 'matt', baubleGold: 'matt', baubleSilver: 'matt', led: 'glow', halo: 'glow', beam: 'glow', tubGlow: 'glow', wash: 'glow', cable: 'matt', carLamp: 'glow', fanFill: 'glow', dust: 'sheer', net: 'sheer', cut: 'matt', anthracite: 'matt', trunk: 'matt', cabinet: 'matt', timber: 'matt', frame: 'matt' };
 const FOLIAGE: CompileOptions = { classOf: (role) => LIT_CLASS[role] ?? role, decor: true, edges: false, foliage: 'high' };
 describe('compiled scene budgets with a foliage tier (ADR-002 point 8, fixture-demo)', () => {
   const foto = compileScene(modelOf('fixture-demo.md'), FOLIAGE);
