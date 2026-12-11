@@ -1,15 +1,22 @@
 // The car (v1 scene/layers/car.js): the body extruded from the profile's side outline with its greenhouse narrowed above the
 // beltline, the glass panes, four tyres and the lamps, in the car's frame turned and set at the path's end, where it parks. Every
 // part is the `car` mover's, so the runtime sets one matrix on the car's batches to drive it along the path; the wheels do not
-// turn. The lit themes draw the body in matt (Foto's lacquer is not drawn: the 40-material budget), the lamps as glow quads.
+// turn. The lit themes draw the body in matt (Foto's lacquer is not drawn: the 40-material budget), each lamp as v1 does: a lit bar
+// along its segment and a soft halo round its middle.
 import { CatmullRomCurve3, CylinderGeometry, ExtrudeGeometry, Matrix4, Shape, ShapeGeometry, Vector2, Vector3, type BufferGeometry } from 'three';
 import type { Car, CarProfile, Vec2 } from '../../core/index.js';
+import { shade } from '../shapes.js';
 import { sink, type LayerBuilder } from './context.js';
-import { quads } from './winter-lights.js';
+import { quads, ribbon } from './winter-lights.js';
 
 /** The car's greenhouse narrows by this above the beltline. */
 const NARROW = 0.16;
-const LAMP_SIZE = 0.5;
+const LAMP_BAR = 0.018;
+/** The bar's near and far faces both add their light. */
+const LAMP_BAR_STRENGTH = 0.6;
+/** v1's lamp sprite is this wide, at 0.6 in sRGB, about 0.32 in linear colour; less here, since the halo's two quads add up. */
+const LAMP_HALO = 0.75;
+const LAMP_HALO_STRENGTH = 0.22;
 
 /** The path's curve as v1 draws the car along it: centripetal Catmull-Rom through the waypoints. */
 export const carCurve = (path: readonly Vec2[]): CatmullRomCurve3 => new CatmullRomCurve3(path.map(([x, z]) => new Vector3(x, 0, z)), false, 'centripetal');
@@ -45,12 +52,15 @@ export function carParts(p: CarProfile): { role: 'car' | 'glass' | 'tyre' | 'car
     out.push({ role: 'tyre', geometry: new CylinderGeometry(r, r, tw, 20).rotateX(Math.PI / 2).translate(x, r, (s * track) / 2), cast: true, edges: 'solid', tag: 'tyre' });
   }));
 
-  // lamps: a glow quad at the middle of each lit segment, white in front and red behind
+  // lamps, white in front and red behind; the bar's uv sits at a glow's middle, so it is full light all over
   ([['front', 'carLamp'], ['rear', 'carLampRear']] as const).forEach(([k, role]) => {
     const segs = p.lights?.[k] ?? [];
     if (!segs.length) return;
-    const g = quads(segs.map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] as [number, number, number]), LAMP_SIZE);
-    out.push({ role, geometry: g, cast: false, edges: 'none', drive: 'car:lamp', tag: `lamp-${k}` });
+    const lamp = { role, cast: false, edges: 'none', drive: 'car:lamp' } as const;
+    out.push({ ...lamp, geometry: shade(ribbon(segs.flat(), LAMP_BAR), () => LAMP_BAR_STRENGTH), tag: `lamp-${k}` });
+    // two crossed quads, so the halo shows from the side too, as v1's sprite did
+    const middles = segs.map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] as [number, number, number]);
+    out.push({ ...lamp, geometry: shade(quads(middles, LAMP_HALO), () => LAMP_HALO_STRENGTH), tag: `lamp-halo-${k}` });
   });
   return out;
 }

@@ -31,6 +31,9 @@ const FLOOR_CLASSES = new Set(['planks', 'tiles', 'pavers']);
 // 0.35 at 0.3 and 0, at 0.13 of the LED's colour by night
 export const LED_DAY_LEVEL = 0.35;
 const LED_DAY_SIZE = 0.05 / 0.11, LED_SIZE = 0.11 / 0.45, HALO_LEVEL = 0.13, LED_CORE = 0.35, LED_CORE_LEVEL = 0.9, HALO_PEAK = 0.9, HALO_CORE = 0.3, HALO_CORE_LEVEL = 0.35;
+// v1's car lamp sprite (car.js): 1 in the middle, 0.4 at 0.3 of its radius, 0 at the edge. v1 added it to the frame in sRGB and v2
+// adds in linear colour, where the faint tail would lift into a flat disc, so the gradient is taken to linear
+const LAMP_CORE = 0.3, LAMP_CORE_LEVEL = 0.4, LAMP_GAMMA = 2.2;
 
 /** The cladding and roof depend on the model's pattern; every other class has one look. */
 export function finishKey(cls: string, finish: Finish): string {
@@ -160,9 +163,10 @@ export class LitTheme implements Theme {
 
   /**
    * An emissive light or door alert, drawn additively so a dimmer vertex colour is a fainter light. Its role shapes
-   * it over its uv: a `halo` falls off softly from the middle, a `beam` is a cone opening from the lamp at v = 0, and
-   * any other is full in the middle and fades to the plane's edge (a bulb, lens, cap or door pane has its uv at the
-   * middle, so is full). Unlit, transparent, DoubleSide; reads its per-vertex `drive` slot (0 reads `night`).
+   * it over its uv: a `halo` falls off softly from the middle, a `beam` is a cone opening from the lamp at v = 0, a
+   * car's lamp falls off faster than a halo, and any other is full in the middle and fades to the plane's edge (a
+   * bulb, lens, cap or door pane has its uv at the middle, so is full). Unlit, transparent, DoubleSide; reads its
+   * per-vertex `drive` slot (0 reads `night`).
    */
   private glow(fade: Fade): Material {
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
@@ -172,7 +176,7 @@ export class LitTheme implements Theme {
     const idx = d.round().max(0).min(this.driverCap - 1).toInt();
     const drv = select(d.lessThan(0.5), this.night, this.drivers.element(idx) as unknown as Node<'float'>);
     // an LED's quad is its halo's size: the sprites of v1 summed (the LED's sharp core by the driver, which shrinks it by day, and the
-    // halo's soft one at HALO_LEVEL by the night); a halo and a beam have v1's light textures' shapes; every other glow is a plateau
+    // halo's soft one at HALO_LEVEL by the night); a halo, a beam and a car's lamps have v1's light textures' shapes; every other glow is a plateau
     // to half its radius. r is 0 at the quad's middle and 1 at the middle of its edge
     const role = attribute('role', 'float').round(), r = uv().sub(vec2(0.5, 0.5)).length().mul(2), isLed = role.equal(ROLES.indexOf('led'));
     // v1's halo gradient (lights.js), its pools' within a few hundredths: 0.85 in the middle, 0.34 at a third of the radius, 0.09 at two thirds
@@ -188,7 +192,8 @@ export class LitTheme implements Theme {
     // a sprite's gradient: `peak` at the middle, `level` at `knee` of the radius, 0 at the edge
     const sprite = (t: Node<'float'>, knee: number, level: number, peak: number): Node<'float'> => select(t.lessThan(knee), float(peak).sub(t.div(knee).mul(peak - level)), float(level).mul(float(1).sub(t.sub(knee).div(1 - knee))).max(0));
     const core = sprite(x, LED_CORE, LED_CORE_LEVEL, 1), soft = sprite(r, HALO_CORE, HALO_CORE_LEVEL, HALO_PEAK);
-    const shape = select(role.equal(ROLES.indexOf('halo')), haze, select(role.equal(ROLES.indexOf('beam')), cone.add(spill).min(1), plateau));
+    const isLamp = role.equal(ROLES.indexOf('carLamp')).or(role.equal(ROLES.indexOf('carLampRear')));
+    const shape = select(role.equal(ROLES.indexOf('halo')), haze, select(role.equal(ROLES.indexOf('beam')), cone.add(spill).min(1), select(isLamp, sprite(r, LAMP_CORE, LAMP_CORE_LEVEL, 1).pow(LAMP_GAMMA), plateau)));
     m.opacityNode = fade.mul(select(isLed, core.mul(drv).add(soft.mul(HALO_LEVEL).mul(this.night)), shape.mul(drv)));
     return m;
   }

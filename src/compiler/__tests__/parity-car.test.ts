@@ -1,14 +1,15 @@
 // The car parked and the drive gate open, against v1 (v1-stats.json: the car layer after setCar('parked'), the gates layer after
 // setGate(gate, 1)). Closed, the gates are parity-outdoor.test.ts's.
-import { Matrix4 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
+import { carParts } from '../build/car.js';
 import { collectParts } from '../index.js';
 import type { Mover } from '../types.js';
 import { FIXTURES, expectLayerParity, expectPartParity, modelOf, v1Real } from './parity-helpers.js';
 
 describe('the parked car matches v1 (lit)', () => {
   for (const f of FIXTURES) {
-    // the lamps are glow quads here and sprites and a line in v1, so they are left out of the count (DRAWN_OTHERWISE in the helper)
+    // the lamps are a bar and glow quads here and a line and sprites in v1, so they are left out of the count (DRAWN_OTHERWISE in the helper)
     test(`${f}: body, glass and tyres, in triangles, area and box`, () => {
       expectLayerParity(f, 'car', collectParts(modelOf(f), 'car'));
     });
@@ -21,6 +22,19 @@ describe('the parked car matches v1 (lit)', () => {
     expect(parts.some((p) => p.role === 'carLamp')).toBe(true);
     expect(parts.every((p) => p.mover === 'car' && p.group === 'car')).toBe(true);
     expect(v1Real('fixture-demo.md').layers.car!.triangles).toBeGreaterThan(300);
+  });
+  test('each end\'s lamps are a thin bar along their segments and a dimmed halo round them', () => {
+    const profile = modelOf('fixture-demo.md').car!.profile, parts = carParts(profile);
+    for (const end of ['front', 'rear'] as const) {
+      const bar = parts.find((p) => p.tag === `lamp-${end}`)!, halo = parts.find((p) => p.tag === `lamp-halo-${end}`)!;
+      bar.geometry.computeBoundingBox();
+      const size = bar.geometry.boundingBox!.getSize(new Vector3());
+      // in the car's frame both segments of an end lie on one line across it (z): the box is that line and the bar's thickness
+      const zs = profile.lights[end]!.flat().map((q) => q[2]);
+      expect(size.z).toBeCloseTo(Math.max(...zs) - Math.min(...zs), 1);
+      expect(Math.max(size.x, size.y)).toBeLessThan(0.05);
+      expect(halo.geometry.attributes.color!.getX(0)).toBeLessThan(0.5);
+    }
   });
   test('a fixture without a car has no car parts, as v1 builds no such layer', () => {
     for (const f of ['fixture-twostorey.md', 'fixture-storeys.md'] as const) expect(collectParts(modelOf(f), 'car')).toEqual([]);
