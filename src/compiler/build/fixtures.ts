@@ -92,10 +92,11 @@ export const buildFixtures: LayerBuilder = (ctx) => {
         });
       }
     } else {
-      const dome = new SphereGeometry(SHADE_W / 2, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-      dome.scale(1, SHADE_H / (SHADE_W / 2), 1);
-      dome.translate(x, y - SHADE_H / 2, z);
+      const domeAt = (grow: number): SphereGeometry => new SphereGeometry(SHADE_W / 2, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(grow, (grow * SHADE_H) / (SHADE_W / 2), grow).translate(x, y - SHADE_H / 2, z);
+      const dome = domeAt(1);
       add({ role: bodyRole, geometry: dome, band, decor: true, tag: 'fixture' });
+      // v1 lit the whole shade (its emissive BODY_GLOW): a second dome a hair out, in the lamp's own drive
+      add({ role: 'shadeGlow', geometry: domeAt(1.015), band, decor: true, drive, tag: 'body-glow' });
       const top = y + SHADE_H / 2;
       if (st.cut > top) {
         add({ role: 'anthracite', geometry: new CylinderGeometry(CORD_R, CORD_R, st.cut - top, SEGMENTS).translate(x, (top + st.cut) / 2, z), band, decor: true, tag: 'cord' });

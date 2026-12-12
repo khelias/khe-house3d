@@ -60,7 +60,7 @@ export function carParts(p: CarProfile): { role: 'car' | 'glass' | 'tyre' | 'car
     out.push({ ...lamp, geometry: shade(ribbon(segs.flat(), LAMP_BAR), () => LAMP_BAR_STRENGTH), tag: `lamp-${k}` });
     // two crossed quads, so the halo shows from the side too, as v1's sprite did
     const middles = segs.map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] as [number, number, number]);
-    out.push({ ...lamp, geometry: shade(quads(middles, LAMP_HALO), () => LAMP_HALO_STRENGTH), tag: `lamp-halo-${k}` });
+    out.push({ ...lamp, drive: 'car:halo', geometry: shade(quads(middles, LAMP_HALO), () => LAMP_HALO_STRENGTH), tag: `lamp-halo-${k}` });
   });
   return out;
 }

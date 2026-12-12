@@ -1,6 +1,6 @@
 {
   "name": "@khelias/house3d",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "KHE house 3D engine: JSON Schema, framework-free domain and geometry core, the scene compiler, its themes, the three.js viewer runtime and the house3d CLI",
   "type": "module",
   "license": "MIT",

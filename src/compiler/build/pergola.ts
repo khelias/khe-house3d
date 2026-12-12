@@ -32,7 +32,7 @@ export const buildPergola: LayerBuilder = (ctx) => {
   }
   // each module's warm LED line under its frame, and the pool of light it throws on the terrace
   for (let u = 0; u < n; u++) {
-    const lx0 = x0 + u * W + 0.12, lx1 = x0 + (u + 1) * W - 0.12, y = Hp - 0.23, a = z0 + 0.18, b = z1 - 0.2, t = 0.012;
+    const lx0 = x0 + u * W + 0.12, lx1 = x0 + (u + 1) * W - 0.12, y = Hp - 0.23, a = z0 + 0.18, b = z1 - 0.2, t = 0.02;
     for (const q of [[lx0, a - t, lx1, a + t], [lx0, b - t, lx1, b + t], [lx0 - t, a, lx0 + t, b], [lx1 - t, a, lx1 + t, b]] as const) {
       add({ role: 'glow', geometry: centred(box(q, [y - t, y + t])), decor: true, drive: 'pergola', tag: 'led' });
     }

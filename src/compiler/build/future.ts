@@ -5,12 +5,13 @@
 // are not drawn here. Whether an item shows is the viewer's: every item v1 builds is built.
 import {
   BoxGeometry, BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Matrix4,
-  QuadraticBezierCurve3, Quaternion, Shape, TorusGeometry, TubeGeometry, Vector2, Vector3, SphereGeometry } from 'three';
+  PlaneGeometry, QuadraticBezierCurve3, Quaternion, Shape, TorusGeometry, TubeGeometry, Vector2, Vector3, SphereGeometry } from 'three';
 import { D2R, PANEL, panelGrid, turned, type FutureItem, type Rect2D, type Vec2 } from '../../core/index.js';
 import { centred, flatShape, merge, seeded, shade } from '../shapes.js';
 import type { MaterialRole, Part, Season } from '../types.js';
 import { bandOf, sink, type BuildContext } from './context.js';
 import { bakeChain, matrixOf, matrixQ, slab } from './garden-geo.js';
+import { quads } from './winter-lights.js';
 
 const PANEL_T = 0.04, PANEL_LIFT = 0.05, PANEL_RIM = 0.015;
 /** The snow blanket on a panel in winter: its thickness and how far it stops short of the glass's edge (future.js PANEL_SNOW). */
@@ -25,9 +26,15 @@ const DECK = { top: 0.295, walk: 0.12, step: 0.3, nudge: 0.0005 };
 const SCREEN = { h: 2.0, post: 0.09, inset: 0.045, every: 1.2, board: [0.095, 0.02], pitch: 0.06, rail: [0.1, 0.06], panel: 1.5, joint: 0.1 } as const;
 const STOVE = { size: [0.4, 0.68, 0.665], out: 0.6, pad: [0.6, 1.15, 0.03], pipe: 0.075, top: 3.3, cap: 0.1, flue: 0.12, pipes: [[0.12, 0.45], [-0.12, 0.6]], pipeR: 0.025 } as const;
 const BENCH = [1.2, 0.4, 0.42, 0.3] as const;
+/** v1's bulb halo sprite is this wide (HALO) at 0.48 in sRGB; each of the two crossed quads adds, so each gets a little over half. */
+const BULB_HALO = 0.45, BULB_HALO_STRENGTH = 0.34;
 export const FEST = { sag: 0.025, sag0: 0.08, every: 0.5, bulb: 0.5, wire: 0.01, post: 0.09, arm: 0.5, bar: 0.04 };
 const STORE = { post: 0.07, front: 1.75, back: 1.95, inset: 0.05, sill: 0.15, sillT: 0.05, roofT: 0.04, over: [0.25, 0.1] } as const;
 const LOGS = { r: 0.065, top: 1.45 };
+/** The warm LED strips (a tub's walks, the firewood store's eave): v1's bar, and its pool of light with its strength in the part's colour. */
+const LED = { w: 0.03, h: 0.02, pool: 1.1, poolY: 0.03, poolStrength: 0.4, store: [0.02, 0.03] as const };
+/** A pool of light on the ground, `w` by `d`, its strength in the part's colour. */
+const poolOf = (w: number, d: number): BufferGeometry => shade(new PlaneGeometry(w, d).rotateX(-Math.PI / 2), () => LED.poolStrength);
 const CHARGER = { post: 1.2, w: 0.3, h: 0.45, d: 0.15 };
 const BATTERY = [0.6, 1.0, 0.3] as const;
 
@@ -239,6 +246,19 @@ export function buildFuture(ctx: BuildContext): Part[] {
       if (lapX > 0 && near(z1, dz0)) step((Math.max(x0, dx0) + Math.min(x1, dx1)) / 2, z1 - DECK.step / 2, lapX, DECK.step);
       if (lapX > 0 && near(z0, dz1)) step((Math.max(x0, dx0) + Math.min(x1, dx1)) / 2, z0 + DECK.step / 2, lapX, DECK.step);
     });
+    // an LED strip under both long edges of each walk in walk_leds, and a narrow pool of light beside it (v1 strips)
+    (it.walk_leds ?? []).filter((i) => it.walks?.[i]).forEach((i) => {
+      const [x0, z0, x1, z1] = it.walks![i]!, alongX = x1 - x0 >= z1 - z0, len = alongX ? x1 - x0 : z1 - z0, mid = alongX ? (x0 + x1) / 2 : (z0 + z1) / 2;
+      // a point in (along, across) as plan x and z
+      const xz = (along: number, across: number): [number, number] => (alongX ? [along, across] : [across, along]);
+      ([-1, 1] as const).forEach((side) => {
+        // on the slab's face, just outside its long edge; the pool's middle is a little under half its width out from it
+        const edge = alongX ? (side < 0 ? z0 : z1) : (side < 0 ? x0 : x1), inset = edge + side * (LED.w / 2 + 0.002), out = edge + (side * LED.pool) / 2.2;
+        const [bx, bz] = xz(len, LED.w), [lx, lz] = xz(mid, inset), [pw, pd] = xz(len + 0.6, LED.pool), [px, pz] = xz(mid, out);
+        e('glow', centred(box(bx, LED.h, bz)), at3(lx, DECK.walk - 0.025, lz), { decor: true, cast: false, tag: 'led' });
+        e('halo', poolOf(pw, pd), at3(px, LED.poolY, pz), { decor: true, cast: false, tag: 'pool' });
+      });
+    });
     // a point of an edge's frame: along it, and out from the deck's edge (negative is inside)
     const put2 = (E: Edge, along: number, out: number): Pt => (E.axis === 'x' ? [along, E.at - E.inward * out] : [E.at - E.inward * out, along]);
     const stoveEdge = it.stove ? edgeOf(it.stove, rectD) : null, stoveAt = 0; // centred on the tub
@@ -328,6 +348,11 @@ export function buildFuture(ctx: BuildContext): Part[] {
       ends.push({ m: matrixOf([jx, y, front - 0.002], [0, 0, 0], [r, r, 1]), tone: 0.85 + 0.3 * rand() });
     });
     if (!rows.length) return;
+    // the LED strip under the roof's front edge, its halo and its pool on the ground (v1: only the lit styles draw it)
+    const ly = height(zA) - 0.03, lz = zA + 0.06;
+    e('glow', centred(box(w - 0.3, LED.store[0], LED.store[1])), at3(0, ly, lz), { decor: true, cast: false, tag: 'led' });
+    e('bulbHalo', shade(quads([[0, ly - 0.05, lz]], BULB_HALO), () => BULB_HALO_STRENGTH), null, { decor: true, cast: false, tag: 'bulb-halo' });
+    e('halo', poolOf(w + 0.4, 1.2), at3(0, LED.poolY, zA - 0.35), { decor: true, cast: false, tag: 'pool' });
     e('timber', instances(new CylinderGeometry(1, 1, 1, 10).rotateX(Math.PI / 2), sides), null, { tag: 'logs' });
     e('timber', instances(new CircleGeometry(1, 10).rotateY(Math.PI), ends), null, { tag: 'logs' });
   }
@@ -336,6 +361,7 @@ export function buildFuture(ctx: BuildContext): Part[] {
     const path = it.path ?? [];
     if (path.length < 2) return;
     const P = path.map(([x, y, z]) => new Vector3(x, y, z));
+    const bulbs: [number, number, number][] = [];
     for (let i = 0; i + 1 < P.length; i++) {
       const a = P[i]!, b = P[i + 1]!, span = a.distanceTo(b), sag = FEST.sag * span + FEST.sag0;
       const c = a.clone().add(b).multiplyScalar(0.5);
@@ -346,8 +372,11 @@ export function buildFuture(ctx: BuildContext): Part[] {
       for (let k = i === 0 ? 0 : 1; k <= n; k++) {
         const p = wire.getPointAt(k / n);
         e('glow', centred(new SphereGeometry(0.035, 6, 4)), at3(p.x, p.y - 0.035, p.z), { decor: true, cast: false, tag: 'bulb' });
+        bulbs.push([p.x, p.y - 0.035, p.z]);
       }
     }
+    // v1 gave every bulb a halo sprite; two crossed quads show it from the side too
+    if (bulbs.length) e('bulbHalo', shade(quads(bulbs, BULB_HALO), () => BULB_HALO_STRENGTH), null, { decor: true, cast: false, tag: 'bulb-halo' });
     // a path point within ARM of a post hangs from a short arm from the post's top
     (it.posts ?? []).forEach(([px, pz, h]) => {
       P.filter((p) => Math.hypot(p.x - px, p.z - pz) <= FEST.arm).forEach((p) => {

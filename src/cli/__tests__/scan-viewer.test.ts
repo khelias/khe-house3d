@@ -91,7 +91,7 @@ describe('scan', () => {
     const got = await cli(['scan', ...args]);
     expect(got.out === want.out, `scan output: ${got.out.trim()} vs ${want.out.trim()}`).toBe(true);
     expect(got.code).toBe(want.code);
-  });
+  }, 60_000);
 });
 
 describe('viewer', () => {

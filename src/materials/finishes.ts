@@ -32,7 +32,7 @@ export const REAL_COLORS: Record<MaterialRole, string> = {
   studioBase: '#f4f3ef',
   tuft: '#ffffff', needleCard: '#44633d', frondCard: '#ffffff',
   // the warm tints of v1's light textures (lights.js)
-  halo: '#ffca85', beam: '#ffc87d',
+  halo: '#ffd49a', beam: '#ffd8a2', bulbHalo: '#ffe2aa', shadeGlow: '#ffcf8a',
   // v1's octagon tub water (future.js), see-through to the liner
   tubWater: '#1d4b58',
 };
@@ -50,6 +50,9 @@ const SHEEN: Partial<Record<string, Partial<Sheen>>> = {
   steel: { roughness: 0.38, metalness: 0.65 }, water: { roughness: 0.06 }, pool: { roughness: 0.07, metalness: 0.12 }, liner: { roughness: 0.16, metalness: 0.08 },
   sanitary: { roughness: 0.18 }, mirror: { roughness: 0.08, metalness: 0.2 }, splash: { roughness: 0.42 },
 };
+
+/** The open door's alert red: its panes (the glow role tinted to it), outline and halo. */
+export const DOOR_RED = '#ff3b2f';
 
 /** Opacity of the classes that stay transparent (v1 GLASS_OPACITY, SHEER_OPACITY, SHADE_OPACITY, the octagon tub's water). */
 export const OPACITY: Record<string, number> = { glass: 0.35, sheer: 0.55, shade: 0.18, pool: 0.72 };

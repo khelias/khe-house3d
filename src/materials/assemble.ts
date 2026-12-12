@@ -7,8 +7,11 @@ import { BufferAttribute, BufferGeometry, Color, Group, LineSegments, Matrix3, M
 import { GROUND_BAND, ROLES, bandIds, inSeason, type CompiledScene, type GroupId, type MaterialRole, type Season, type Slot } from '../compiler/index.js';
 import { newFade, type Fade, type PropModel, type PropPart, type Theme } from './theme.js';
 
-/** How far the distant surfaces darken at night in the lit themes (v1 OUT_NIGHT, SUR_NIGHT). */
-const NIGHT_FACTOR: Partial<Record<MaterialRole, number>> = { outside: 0.22, neighbour: 0.45, neighbourRoof: 0.45, road: 0.45 };
+/**
+ * How far the distant surfaces darken at night in the lit themes (v1 OUT_NIGHT, SUR_NIGHT). The snow beyond the lot is
+ * v1's white at 0.22 by night, not 0.22 of its day colour: 0.22 over that colour's mean in linear light.
+ */
+export const NIGHT_FACTOR: Partial<Record<MaterialRole, number>> = { outside: 0.22, neighbour: 0.45, neighbourRoof: 0.45, road: 0.45, farSnow: 0.63 };
 const ROLE_NIGHT = ROLES.map((r) => NIGHT_FACTOR[r] ?? 1);
 
 /** How far a lift band rises as it fades out, metres (house3d.js). */

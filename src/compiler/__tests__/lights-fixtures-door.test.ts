@@ -46,6 +46,16 @@ describe.each(['fixture-demo.md', 'fixture-model.md'] as const)('per-kind lights
     expect(driveSlots.has(0)).toBe(true);
   });
 
+  test('each pendant has a shade glow dome on its own lamp drive, decor, at full strength over the shade', () => {
+    const parts = collectParts(model, 'fixtures');
+    for (const f of (model.fixtures ?? []).filter((x) => x.kind === 'pendant')) {
+      const glows = parts.filter((p) => p.role === 'shadeGlow' && p.drive === `fixture:${f.id}`);
+      expect(glows, f.id).toHaveLength(1);
+      expect(glows[0]!.decor).toBe(true);
+      expect(glows[0]!.geometry.attributes.color, 'no dimming: v1 lit the whole shade').toBeUndefined();
+    }
+  });
+
   test('wall_updown, wall_spot and pendant each emit bodies and fixture-driven glows', () => {
     const parts = collectParts(model, 'fixtures');
     for (const kind of ['wall_updown', 'wall_spot', 'pendant'] as const) {

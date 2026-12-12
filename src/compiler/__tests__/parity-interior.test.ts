@@ -36,6 +36,27 @@ describe('interior layer facts', () => {
     expect(parts.filter((p) => p.tag === 'furniture').every((p) => !p.cast && p.receive)).toBe(true);
   });
 
+  test('the soft shade is darkest at its uv v = 1, the edge on the wall', () => {
+    // the lit shader fades the shade from v = 1 (as v1's strip texture), so v = 1 must lie on a wall's face, v = 0 away from it
+    for (const fixture of FIXTURES) {
+      const model = modelOf(fixture), walls = model.walls ?? [];
+      const shades = collectParts(model, 'interior').filter((p) => p.tag === 'shade');
+      expect(shades.length, fixture).toBeGreaterThan(0);
+      for (const { geometry: g } of shades) {
+        const pos = g.attributes.position!, uv = g.attributes.uv!;
+        const edge = (v: number) => [...Array(pos.count).keys()].filter((i) => Math.abs(uv.getY(i) - v) < 1e-6).map((i) => [pos.getX(i), pos.getZ(i)] as const);
+        // how far a point is off a wall's face, along the wall's line (null when the strip does not run along it)
+        const offFace = (w: (typeof walls)[number], pts: readonly (readonly [number, number])[]) => {
+          const dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1], len = Math.hypot(dx, dz);
+          const d = pts.map(([x, z]) => Math.abs(((x - w.a[0]) * dz - (z - w.a[1]) * dx) / len) - w.t / 2);
+          return Math.abs(d[0]! - d[1]!) < 1e-4 ? d[0]! : null;
+        };
+        const hi = edge(1), lo = edge(0);
+        expect(walls.some((w) => Math.abs(offFace(w, hi) ?? 1) < 1e-3 && (offFace(w, lo) ?? 0) > 0.05), fixture).toBe(true);
+      }
+    }
+  });
+
   test('furniture is not decor; solid edges mark only an item\'s own box', () => {
     const parts = collectParts(modelOf('fixture-demo.md'), 'interior');
     const solid = parts.filter((p) => p.edges === 'solid');

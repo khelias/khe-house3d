@@ -45,7 +45,9 @@ const GRADE = {
   second: 0.43, offset: [0.17, 0.53], blend: 5,
   dry: { scale: 13, offset: 0.37, tint: [1.1, 1.0, 0.68], amount: 0.45 },
   dark: { scale: 2.1, offset: 0.71, amount: 0.8 },
-  saturation: 0.88, value: 0.85, night: { grey: [0.8, 0.9, 1.05], toward: 0.4, darker: 0.4 },
+  // v1's saturation 0.88 and value 0.85 sat under its tufts over the whole lawn (dark olive blades), which v2 does not draw (ADR-002 point 8):
+  // the grade itself is deeper and greener to carry that look
+  saturation: 1.15, value: 0.62, night: { grey: [0.8, 0.9, 1.05], toward: 0.4, darker: 0.4 },
 } as const;
 /** Päris's lawn mottle depth (kit.js): its map runs from 1 - MOTTLE_DEPTH to 1. */
 const MOTTLE_DEPTH = 0.16;

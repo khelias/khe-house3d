@@ -19,6 +19,7 @@ export { finishOf, type Finish } from './finish.js';
 export { mulberry } from './build/winter-lights.js';
 export { carCurve, carPose } from './build/car.js';
 export { driveGateOf } from './build/gates.js';
+export { DOOR_GLOW_AT, DOOR_INSET } from './build/doorglow.js';
 export type { BuildContext, LayerBuilder } from './build/context.js';
 
 export function contextOf(model: HouseModel, foliage?: FoliageTier): BuildContext {

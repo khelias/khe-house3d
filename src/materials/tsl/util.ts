@@ -15,6 +15,10 @@ const num = (x: Num): F => (typeof x === 'number' ? float(x) : x);
 /** The surface's metre UV (v1's textures were repeated at 1 / tile of it). */
 export const surfaceUv = (): Node<'vec2'> => uv();
 
+/** A light sprite's radial gradient (v1's canvas textures): `peak` at the middle, `level` at `knee` of the radius `t`, 0 at the edge. */
+export const sprite = (t: F, knee: number, level: number, peak: number): F =>
+  select(t.lessThan(knee), float(peak).sub(t.div(knee).mul(peak - level)), float(level).mul(float(1).sub(t.sub(knee).div(1 - knee))).max(0));
+
 /** A grey shade as a vec3. */
 export const grey = (g: Num): V3 => vec3(num(g));
 

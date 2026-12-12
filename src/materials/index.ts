@@ -6,3 +6,5 @@ export { LED_DAY_LEVEL, LitTheme, MAX_DRIVERS, MAX_ROOMS } from './lit.js';
 export { RealTheme } from './real.js';
 export { LIT_CLASSES, LIT_CLASS_OF, litClassOf } from './classes.js';
 export { PROP_KINDS, PhotoTheme, type SkyName } from './photo/index.js';
+export { sprite } from './tsl/util.js';
+export { DOOR_RED } from './finishes.js';

@@ -112,8 +112,11 @@ async function show(): Promise<void> {
 
 function setMarkers(): void {
   if (!viewer) return;
-  if (query.get('door') === '1') {
-    const firstDoor = viewer.compiled.doors[0];
+  if (query.get('door') === '1' || query.get('door') === 'far') {
+    // `far`: the door farthest from the camera, behind the house's walls and roof
+    const cam = viewer.camera.position;
+    const doors = [...viewer.compiled.doors].sort((a, b) => Math.hypot(b.x - cam.x, b.z - cam.z) - Math.hypot(a.x - cam.x, a.z - cam.z));
+    const firstDoor = query.get('door') === 'far' ? doors[0] : viewer.compiled.doors[0];
     viewer.setMarkers(firstDoor ? [{ id: 'front-door', icon: 'door', state: 'alert', pos: [firstDoor.x, firstDoor.at[1], firstDoor.z] as const }] : []);
     return;
   }

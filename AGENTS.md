@@ -41,7 +41,7 @@ consumers move: [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-archi
   compiler's parity tests read: regenerate it when v1's geometry or the
   deferred lists change. It counts the interior's section caps, the winter layer (snow, wash, the tree, per part), the car after
   `setCar('parked')`, the drive gate open, the fans, and the Points (LEDs and halos) per tag; `flakes`, `halo`, the door glow and
-  the glows' sprites stay deferred (the cable and the fan outline are ribbons in v2, lines in v1: the suites list them).
+  the glows' sprites stay deferred (v2 draws the door's outline and halo at runtime, `src/runtime/doors.ts`, and a light string's bulb halos as `bulbHalo` quads; neither is counted against v1) (the cable and the fan outline are ribbons in v2, lines in v1: the suites list them).
 - `npm run dev:build -- --outDir DIR --emptyOutDir` bundles `dev/compiled.html`,
   a laptop-only page that compiles a fixture and shows it in Simple, Päris or
   Foto, day or dusk (orbit, fade each band, switch groups, read the counts);
@@ -246,7 +246,9 @@ src/runtime/       v2's runtime shell on top of the themes: `createViewer` (rend
                    light rig (fog, sky gradient, sun/moon), storey fades, layer
                    switches, real night lights from the compiler's anchors, room
                    picking/hover/tinting (`setSelection`), glow drivers and door
-                   alert ghost, the marker overlay and the adaptive quality
+                   alert ghost, the open door's red outline and halo over everything
+                   (doors.ts: runtime meshes, so the theme's 40-material budget
+                   is not spent), the marker overlay and the adaptive quality
                    governor (driving pixel ratio, shadows and lights),
                    the car and the drive gate in motion (car.ts: setCar,
                    carState, carScreen), the snowfall (snowfall.ts: an option,

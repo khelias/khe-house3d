@@ -14,6 +14,7 @@ import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type Assem
 import { CarRig } from './car.js';
 import { createSnowfall, type Snowfall } from './snowfall.js';
 import { frameLoop, frameStep, homeCamera, homeView, isTap, syncCamera, type HomeBox } from './frame.js';
+import { DoorAlerts } from './doors.js';
 import { GlowDrivers } from './glows.js';
 import { Governor, startLevel, type Level, type QualityHint } from './governor.js';
 import { Levels } from './levels.js';
@@ -431,6 +432,8 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const storeys = compiled.bands;
   const roomTints = new RoomTints(rooms, theme);
   const glowDrivers = new GlowDrivers(compiled.drivers, compiled.doors, model, storeysOf(model), theme, (b) => levels.fade(b));
+  const doorAlerts = new DoorAlerts(compiled.doors, (ref) => glowDrivers.doorLevel(ref));
+  scene.add(doorAlerts.root);
   let selection: string | null = null, focus: string | null = null;
   const shownBand = (): number | undefined => (levels.level === null ? undefined : levels.level <= 0 ? GROUND_BAND : levels.level - 1);
   const overlayDeps: OverlayDeps = {
@@ -542,6 +545,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     if (roomTints.update(k, night)) moving = true;
     if (glowDrivers.update(dt, k, night)) moving = true;
     lights.setPergola(glowDrivers.pergolaLight());
+    doorAlerts.update();
     if (overlay.frame(dt)) moving = true;
     if (governor && dt > 0) {
       const next = governor.update(dt * 1000);
@@ -920,6 +924,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       canvas.removeEventListener('wheel', onWheel);
       overlay.dispose();
       snow?.dispose();
+      doorAlerts.dispose();
       lights.dispose();
       rig.dispose();
       assembled.dispose();

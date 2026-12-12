@@ -344,6 +344,18 @@ test('picture real-runtime-door-alert', async ({ page }) => {
   expect(errors, 'console errors').toEqual([]);
 });
 
+// The far door's warning shows through the house's walls and roof (drawn over everything).
+test('picture real-runtime-door-alert-far', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&door=far&sun=-8&season=summer');
+  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await expect(page).toHaveScreenshot('real-runtime-door-alert-far.png', { timeout: 15_000 });
+  expect(errors, 'console errors').toEqual([]);
+});
+
 test.describe('theme stats in the browser', () => {
   // v2's budget: Real within 40 materials and 100 draws, Simple's demo within 100 draws
   test('real demo', async ({ page }) => {

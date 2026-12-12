@@ -10,13 +10,15 @@ import type { OverlayMarker, Vec3 } from './overlay.js';
 export const DOOR_MATCH = 1.6;
 const DOOR_SHOWN = 0.99;
 const DOOR_EASE = 15;
-/** The festive LEDs' share by day (v1 LED_DAY_LEVEL) and the car's lamps' (v1 holds them at 0.6; here the night takes them to 1). */
-export const LAMP_DAY_LEVEL = 0.6;
+/** The festive LEDs' share by day (v1 LED_DAY_LEVEL) and the car's lamps' (v1's bars stand dim by day: 0.2 here, the night takes them to 1) and of their halos (a trace). */
+export const LAMP_DAY_LEVEL = 0.2, LAMP_HALO_DAY_LEVEL = 0.1;
+
+const DAY_LEVEL: Record<string, number> = { 'festive:led': LED_DAY_LEVEL, 'car:lamp': LAMP_DAY_LEVEL, 'car:halo': LAMP_HALO_DAY_LEVEL };
 
 /** What a driver ref aims at for a night grade (0 day, 1 night), for the refs the night alone sets: the festive lights, the car's lamps, a constant `on`. */
 export function nightGoal(ref: string, night: number): number {
-  if (ref === 'festive:led') return LED_DAY_LEVEL + (1 - LED_DAY_LEVEL) * night;
-  if (ref === 'car:lamp') return LAMP_DAY_LEVEL + (1 - LAMP_DAY_LEVEL) * night;
+  const day = DAY_LEVEL[ref];
+  if (day !== undefined) return day + (1 - day) * night;
   if (ref === 'on') return 1;
   return night;
 }
@@ -29,6 +31,7 @@ export class GlowDrivers {
   private readonly cur: number[];
   private readonly fixtureNight: Map<string, boolean>;
   private readonly doorByRef: Map<string, DoorRef>;
+  private readonly slotOf: Map<string, number>;
   private readonly roomById: Record<string, { level?: number }>;
   private readonly bound = new Map<string, number>();
   private readonly doorOn = new Set<string>();
@@ -45,6 +48,7 @@ export class GlowDrivers {
     private readonly bandFade: (band: number) => number,
   ) {
     this.cur = new Array<number>(drivers.length).fill(0);
+    this.slotOf = new Map(drivers.map((ref, i) => [ref, i] as const));
     this.fixtureNight = new Map((model.fixtures ?? []).map((f) => [f.id, f.night !== false] as const));
     this.doorByRef = new Map(doors.map((d) => [d.ref, d] as const));
     this.roomById = Object.fromEntries((model.rooms ?? []).map((r) => [r.id, r] as const));
@@ -104,6 +108,12 @@ export class GlowDrivers {
    */
   lit(): boolean {
     return this.drivers.some((ref, i) => this.cur[i]! > 0.01 && (ref.startsWith('door:') || (ref === 'pergola' && this.pergola !== null)));
+  }
+
+  /** A door driver's level as drawn now (0 to 1): what the red warning over the door follows. */
+  doorLevel(ref: string): number {
+    const i = this.slotOf.get(ref);
+    return i === undefined ? 0 : this.cur[i]!;
   }
 
   /** The pergola light's strength as drawn now, or null when no marker gives it (it follows the night). */
