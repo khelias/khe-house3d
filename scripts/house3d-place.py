@@ -5,10 +5,10 @@ result back.
 Usage:  house3d-place.py serve MODEL [PORT]         serve the placement page on 127.0.0.1
         house3d-place.py apply MODEL CHANGES.json   write the page's changes into MODEL
 
-serve answers house3d/place.html with the geometry, rooms and
-private layers of MODEL (khe-meta house/house-model.md), family room names applied. The
-model is served from memory, so the private layer never lands next to the page. Default
-port 8731.
+serve answers scripts/place/place.html with the geometry, rooms and
+private layers of MODEL (khe-meta house/house-model.md), family room names applied, read
+through the engine's command line (`npm run build` first). The model is served from memory,
+so the private layer never lands next to the page. Default port 8731.
 
 apply takes the JSON the page's "Kopeeri muudatused" button copies,
 {"devices": {entity: {pos, look?, room}}, "trees": {id: {pos, height, crown}},
@@ -28,13 +28,17 @@ import functools
 import http.server
 import json
 import math
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import house3d_model
+import house3d_cli
 
-SRC = Path(__file__).resolve().parent.parent / "house3d"
+SRC = Path(__file__).resolve().parent / "place"
+# the model format's yard thing kinds and quarter turns (schema/house3d.schema.json)
+PROP_KINDS = ("bin", "mailbox", "garden_table", "pot", "lamp_post")
+QUARTER_TURNS = (0, 90, 180, 270)
 PRIVATE = "```json house3d:private"
 GEOMETRY = "```json house3d:geometry"
 SHAPE = (
@@ -45,26 +49,50 @@ SHAPE = (
 )
 
 
-def checked(layers):
-    problems = house3d_model.validate(layers)
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _point(v, n=2):
+    return isinstance(v, list) and len(v) == n and all(_num(x) for x in v)
+
+
+def checked(problems):
     if problems:
         sys.exit("model problems:\n" + "\n".join(problems))
-    return layers
+
+
+def icons_module():
+    """The engine's marker icons (src/runtime/icons.ts) as the browser module the page imports."""
+    src = Path(__file__).resolve().parent.parent / "src" / "runtime" / "icons.ts"
+    script = (
+        f"const m = await import({json.dumps(src.as_uri())});"
+        "process.stdout.write(JSON.stringify(Object.fromEntries(Object.keys(m.ICONS).map((k) => [k, m.icon(k)]))));"
+    )
+    svg = subprocess.run(
+        [house3d_cli.node(), "--input-type=module", "-e", script],
+        check=True,
+        capture_output=True,
+        encoding="utf-8",
+    ).stdout
+    return f"const SVG = {svg};\nexport const icon = (k) => SVG[k] ?? SVG.info;\n"
 
 
 def serve(model_path, port=8731):
-    layers = checked(house3d_model.read_layers(model_path))
-    model = house3d_model.with_room_names(
-        house3d_model.merge(layers, ("geometry", "rooms", "private"))
-    )
-    body = json.dumps(model, ensure_ascii=False).encode("utf-8")
+    model = house3d_cli.model(model_path, "geometry,rooms,private", room_names=True)
+    answers = {
+        "/model.json": ("application/json", json.dumps(model, ensure_ascii=False).encode("utf-8")),
+        "/icons.js": ("text/javascript", icons_module().encode("utf-8")),
+    }
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def do_GET(self):
-            if self.path.split("?")[0] != "/model.json":
+            answer = answers.get(self.path.split("?")[0])
+            if answer is None:
                 return super().do_GET()
+            kind, body = answer
             self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Type", f"{kind}; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -95,31 +123,31 @@ def parse_changes(raw):
     ):
         sys.exit(SHAPE)
     for entity, c in changes.get("devices", {}).items():
-        if not (isinstance(c, dict) and house3d_model._point(c.get("pos"), 3)):
+        if not (isinstance(c, dict) and _point(c.get("pos"), 3)):
             sys.exit(f"device {entity}: pos is not [x, y, z]; {SHAPE}")
     for tid, c in changes.get("trees", {}).items():
         if not isinstance(c, dict):
             sys.exit(f"tree {tid}: not an object; {SHAPE}")
-        if not house3d_model._point(c.get("pos")):
+        if not _point(c.get("pos")):
             sys.exit(f"tree {tid}: pos {c.get('pos')!r} is not two numbers [x, z]")
         for k in ("height", "crown"):
-            if not (house3d_model._num(c.get(k)) and c[k] > 0):
+            if not (_num(c.get(k)) and c[k] > 0):
                 sys.exit(f"tree {tid}: {k} {c.get(k)!r} is not a positive number")
     for fid, c in changes.get("future", {}).items():
-        if not (isinstance(c, dict) and house3d_model._point(c.get("pos"))):
+        if not (isinstance(c, dict) and _point(c.get("pos"))):
             sys.exit(f"future item {fid}: pos is not two numbers [x, z]; {SHAPE}")
-        if "rot" in c and c["rot"] not in house3d_model.QUARTER_TURNS:
+        if "rot" in c and c["rot"] not in QUARTER_TURNS:
             sys.exit(f"future item {fid}: rot {c['rot']!r} is not one of 0, 90, 180, 270")
     for pid, c in changes.get("props", {}).items():
         if c is None:
             continue
-        if not (isinstance(c, dict) and house3d_model._point(c.get("at"))):
+        if not (isinstance(c, dict) and _point(c.get("at"))):
             sys.exit(f"yard thing {pid}: at is not two numbers [x, z]; {SHAPE}")
-        if c.get("kind") not in house3d_model.PROP_KINDS:
+        if c.get("kind") not in PROP_KINDS:
             sys.exit(
-                f"yard thing {pid}: kind {c.get('kind')!r} is not one of {', '.join(house3d_model.PROP_KINDS)}"
+                f"yard thing {pid}: kind {c.get('kind')!r} is not one of {', '.join(PROP_KINDS)}"
             )
-        if c.get("rot", 0) not in house3d_model.QUARTER_TURNS:
+        if c.get("rot", 0) not in QUARTER_TURNS:
             sys.exit(f"yard thing {pid}: rot {c['rot']!r} is not one of 0, 90, 180, 270")
     return changes
 
@@ -256,6 +284,9 @@ def apply_future(lines, changes, path, report):
         report.append(
             f"future item {item['id']}: moved {math.dist(old['pos'], item['pos']):.2f} m{turned(old, item)}"
         )
+        if item.get("kind") == "pv":
+            # house3d validate does not check a PV item on its roof (the mutation test's gaps)
+            report.append(f"future item {item['id']}: check by eye that it still lies on its roof")
     unknown = sorted(set(changes) - seen)
     if unknown:
         sys.exit("not in the private block's future items list: " + ", ".join(unknown))
@@ -332,14 +363,14 @@ def apply(model_path, changes_path):
     path = Path(model_path)
     text = path.read_text(encoding="utf-8")
     # the old values feed the report, so they have to be valid too
-    checked(house3d_model.parse_layers(text))
+    checked(house3d_cli.problems(path))
     lines, report = text.split("\n"), []
     devices = apply_devices(lines, changes["devices"], path, report) if "devices" in changes else 0
     trees = apply_trees(lines, changes["trees"], path, report) if "trees" in changes else 0
     future = apply_future(lines, changes["future"], path, report) if "future" in changes else 0
     props = apply_props(lines, changes["props"], path, report) if "props" in changes else 0
     text = "\n".join(lines)
-    checked(house3d_model.parse_layers(text))
+    checked(house3d_cli.text_problems(text))
     path.write_text(text, encoding="utf-8")
     print(
         "\n".join(

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 const dist = 'dist';
 mkdirSync(dist, { recursive: true });
-cpSync('house3d/assets', join(dist, 'assets'), { recursive: true });
+cpSync('assets', join(dist, 'assets'), { recursive: true });
 cpSync('node_modules/three/examples/jsm/libs/basis', join(dist, 'assets', 'basis'), { recursive: true });
 cpSync('src/runtime/page.html', join(dist, 'viewer', 'index.html'));
 cpSync('src/runtime/page.css', join(dist, 'viewer', 'viewer.css'));

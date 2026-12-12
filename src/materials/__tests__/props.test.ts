@@ -1,4 +1,4 @@
-// Foto's glTF props at the compiler's slots, in Node: the .glb geometry parsed from house3d/assets
+// Foto's glTF props at the compiler's slots, in Node: the .glb geometry parsed from assets
 // (no textures), merged per (group, band, kind, part), fitted and turned as v1's placeModel.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -13,7 +13,7 @@ import { MODELS, PROP_KINDS, PhotoTheme, mapFile, parseModels } from '../photo/i
 import { RealTheme } from '../real.js';
 import type { PropModel } from '../theme.js';
 
-const ASSETS = new URL('../../../house3d/assets/', import.meta.url);
+const ASSETS = new URL('../../../assets/', import.meta.url);
 const REAL = new URL('../../../../../repos/khe-meta/house/house-model.md', import.meta.url);
 const BUDGET_OUT = process.env.PROPS_BUDGET_OUT;
 

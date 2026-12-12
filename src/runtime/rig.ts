@@ -35,6 +35,18 @@ export function fitFog(
   return { near, far: near * LOT_FOG };
 }
 
+/**
+ * Fog near/far distances for Simple (v1 fitFog): from just short of the orbit target, never nearer than from the home view (fixed to
+ * the home distance, a zoom-out sank the house into it), out to 2.2 times that.
+ */
+function fitSimpleFog(cameraPosition: { readonly x: number; readonly y: number; readonly z: number }, target: { readonly x: number; readonly y: number; readonly z: number }, home: number): { near: number; far: number } {
+  const d = Math.max(home, Math.hypot(cameraPosition.x - target.x, cameraPosition.y - target.y, cameraPosition.z - target.z));
+  return { near: d * 0.95, far: d * 2.2 };
+}
+
+/** Simple's backdrop, which its fog fades to. */
+const SIMPLE_BG = 0x070d24;
+
 export interface RigOptions {
   theme: Theme;
   /** The shadow box: the centre of the lot and its radius, metres. */
@@ -54,8 +66,12 @@ export interface Rig {
    * Päris and Simple ignore both.
    */
   apply(altitude: number, look?: { winter?: boolean; weather?: Weather | null; dir?: readonly [number, number, number] | null }): number;
-  /** Refits lit scene fog near/far from the camera position against the lot box. */
-  fitFog(cameraPosition: { readonly x: number; readonly y: number; readonly z: number } | readonly [number, number, number], lotBox?: readonly [number, number, number, number]): void;
+  /** Refits the fog: a lit style's from the camera position against the lot box, Simple's from the orbit (its target and the home view's distance). */
+  fitFog(
+    cameraPosition: { readonly x: number; readonly y: number; readonly z: number } | readonly [number, number, number],
+    lotBox?: readonly [number, number, number, number],
+    orbit?: { readonly target: { readonly x: number; readonly y: number; readonly z: number }; readonly home: number },
+  ): void;
   /** The sun's shadow map side; the old map is disposed so the next frame builds the new one. */
   setShadowMap(size: number): void;
   readonly sun: DirectionalLight;
@@ -71,7 +87,7 @@ export function createRig(renderer: WebGPURenderer, scene: Scene, { theme, mid, 
   sun.shadow.mapSize.set(shadowMap, shadowMap);
   Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: 0.1, far: radius * 5 });
   sun.shadow.camera.updateProjectionMatrix();
-  const fog = lit ? new Fog(0xdfe8f0, 34, 78) : null;
+  const fog = new Fog(lit ? 0xdfe8f0 : SIMPLE_BG, 34, 78);
   const defaultLot: readonly [number, number, number, number] = lotBox ?? [mid.x - radius, mid.z - radius, mid.x + radius, mid.z + radius];
   const skyTex = lit && !(theme instanceof PhotoTheme) ? new DataTexture(new Uint8Array(SKY_PX * 4), 1, SKY_PX) : null;
   if (skyTex) {
@@ -88,7 +104,9 @@ export function createRig(renderer: WebGPURenderer, scene: Scene, { theme, mid, 
     }
     renderer.shadowMap.enabled = true;
     if (toneMapping) renderer.toneMapping = NeutralToneMapping;
-  } else scene.background = new Color(0x070d24);
+  } else {
+    scene.background = new Color(SIMPLE_BG);
+  }
 
   // Paris's sky: a gradient sphere (horizon to zenith, to the ground below) rendered into the environment when it changes
   const sky = { zenith: uniform(new Color()), horizon: uniform(new Color()), ground: uniform(new Color()) };
@@ -144,11 +162,11 @@ export function createRig(renderer: WebGPURenderer, scene: Scene, { theme, mid, 
         scene.environment = e.environment;
         scene.environmentRotation.y = e.rotation;
         scene.environmentIntensity = e.environmentIntensity;
-        fog?.color.copy(e.fog);
+        fog.color.copy(e.fog);
         if (!backdrop) scene.add((backdrop = theme.backdrop()));
       } else {
         const horizon = linear(L.horizon), zenith = linear(L.zenith);
-        fog?.color.copy(horizon);
+        fog.color.copy(horizon);
         const key = [...L.zenith, ...L.horizon, ...L.env.zenith, ...L.env.horizon, ...L.env.ground].map((v) => Math.round(v * 40)).join();
         if (key !== envKey) {
           envKey = key;
@@ -165,8 +183,16 @@ export function createRig(renderer: WebGPURenderer, scene: Scene, { theme, mid, 
       }
       return L.night;
     },
-    fitFog(cameraPosition, box) {
-      if (!fog) return;
+    fitFog(cameraPosition, box, orbit) {
+      if (!lit) {
+        // Simple fogs only a scene fitted to its orbit (the viewer's), so a page that never passes one draws none
+        if (!orbit || !('x' in cameraPosition)) return;
+        const { near, far } = fitSimpleFog(cameraPosition, orbit.target, orbit.home);
+        fog.near = near;
+        fog.far = far;
+        scene.fog = fog;
+        return;
+      }
       const { near, far } = fitFog(cameraPosition, box ?? defaultLot);
       fog.near = near;
       fog.far = far;
@@ -180,7 +206,7 @@ export function createRig(renderer: WebGPURenderer, scene: Scene, { theme, mid, 
     dispose() {
       if (lit) scene.remove(sun, sun.target, hemi, fill);
       if (backdrop) scene.remove(backdrop);
-      if (fog && scene.fog === fog) scene.fog = null;
+      if (scene.fog === fog) scene.fog = null;
       if ((skyTex && scene.background === skyTex) || (photoEnv && scene.background === photoEnv.background)) scene.background = null;
       if ((envTarget && scene.environment === envTarget.texture) || (photoEnv && scene.environment === photoEnv.environment)) scene.environment = null;
       scene.backgroundRotation.y = 0;

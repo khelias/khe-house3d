@@ -4,10 +4,9 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { FIXTURES, close, fixturePath, python } from '../../core/__tests__/helpers.js';
-import { cli, pythonText, realHouse, tmp } from './helpers.js';
+import { cli, pythonText, tmp } from './helpers.js';
 
 const json = <T>(text: string): T => JSON.parse(text) as T;
-const REAL = realHouse();
 
 /** Python's own card model text (compact, insertion order) and its hash for a file, the validated way ha-dashboard.py reads it. */
 const pythonCard = (path: string): { text: string; hash: string } =>
@@ -202,50 +201,5 @@ print(json.dumps([m.roof_height(g['roofs'][i], x, z) for i, x, z in json.load(sy
     const r = await cli(['roofs', 'height', fixturePath('fixture-demo.md')], { stdin: '[["nowhere", 1, 2]]' });
     expect(r.code).toBe(1);
     expect(r.err).toContain('roof nowhere');
-  });
-});
-
-describe.skipIf(REAL === undefined)('the real house', () => {
-  test('card model, hash and roofs agree with Python (counts only, nothing printed)', async () => {
-    const path = REAL as string;
-    const py = pythonCard(path);
-    const card = await cli(['model', '--card', path]);
-    expect(card.code).toBe(0);
-    expect(card.out === `${py.text}\n`).toBe(true);
-    expect((await cli(['model', '--card', '--hash', path])).out === `${py.hash}\n`).toBe(true);
-    const roofs = python<{ roofs: Record<string, Record<string, unknown>> }>(
-      `
-import house3d_model as m
-g = m.load(${JSON.stringify(path)}, ('geometry',))
-print(json.dumps({'roofs': {k: {'kind': m._kind(r), 'planes': m.roof_planes(r), 'rects': m.roof_rects(r), 'bbox': m.roof_bbox(r)} for k, r in g['roofs'].items()}}))
-`,
-    );
-    const r = await cli(['roofs', path]);
-    const ts = json<{ roofs: Record<string, Record<string, unknown>> }>(r.out);
-    for (const [id, want] of Object.entries(roofs.roofs)) {
-      const got = ts.roofs[id] as Record<string, unknown>;
-      expect(close({ kind: got.kind, planes: got.planes, rects: got.rects, bbox: got.bbox }, want).diffs.length === 0, `roof ${id}`).toBe(true);
-    }
-    for (const set of ['all', 'public']) {
-      const want = json<unknown>(pythonText(`
-import house3d_model as m
-layers = m.read_layers(sys.argv[1])
-names = tuple(n for n in m.LAYERS if n in m.REQUIRED or n in layers) if '${set}' == 'all' else m.PUBLIC
-print(json.dumps(m.merge(layers, names)))
-`, [path]));
-      const got = await cli(['model', '--layers', set, path]);
-      expect(close(json(got.out), want).diffs.length === 0, `--layers ${set}`).toBe(true);
-    }
-    // roofs height: every roof at its rects' corners, centres and a point outside, against Python
-    const pts = Object.entries(ts.roofs).flatMap(([id, r]) => (r.rects as number[][]).flatMap(([x0, z0, x1, z1]) => [[id, x0, z0], [id, x1, z1], [id, ((x0 as number) + (x1 as number)) / 2, ((z0 as number) + (z1 as number)) / 2], [id, (x0 as number) - 3, (z1 as number) + 2]]));
-    const wantH = python<number[]>(`
-import house3d_model as m
-g = m.load(${JSON.stringify(path)}, ('geometry',))
-print(json.dumps([m.roof_height(g['roofs'][i], x, z) for i, x, z in json.load(sys.stdin)]))
-`, pts);
-    const gotH = await cli(['roofs', 'height', path], { stdin: JSON.stringify(pts) });
-    expect(close(json(gotH.out), wantH).diffs.length === 0, 'roofs height').toBe(true);
-    const v = await cli(['validate', path]);
-    expect(v.code === 0, 'the real house validates').toBe(true);
   });
 });

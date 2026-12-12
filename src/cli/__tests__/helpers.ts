@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { frozen } from '../../core/__tests__/frozen.js';
 import { ROOT, fixturePath } from '../../core/__tests__/helpers.js';
 import { run } from '../run.js';
 
@@ -21,6 +22,10 @@ export async function cli(argv: string[], opts: { stdin?: string; env?: Record<s
     out: (t) => void (out += t),
     err: (t) => void (err += t),
     stdin: () => Promise.resolve(opts.stdin ?? ''),
+    lines: () => (async function* () {
+      await Promise.resolve();
+      yield* (opts.stdin ?? '').split('\n');
+    })(),
     env: { HOUSE3D_DIST: distFolder(), ...opts.env },
   });
   return { code, out, err };
@@ -33,7 +38,7 @@ let fake: string | undefined;
 export function distFolder(): string {
   if (fake) return fake;
   fake = tmp('dist');
-  symlinkSync(`${ROOT}house3d/assets`, join(fake, 'assets'));
+  symlinkSync(`${ROOT}assets`, join(fake, 'assets'));
   mkdirSync(join(fake, 'fixtures'));
   for (const f of readdirSync(`${ROOT}tests/house3d`)) if (/^fixture-.*\.md$/.test(f)) symlinkSync(fixturePath(f), join(fake, 'fixtures', f));
   mkdirSync(join(fake, 'viewer'));
@@ -54,12 +59,6 @@ export function realHouse(): string | undefined {
   }
 }
 
-/** Python's stdout for a snippet run from the repo root with scripts/ importable (text, not parsed). */
-export function pythonText(snippet: string, args: string[] = [], input = ''): string {
-  return execFileSync('python3', ['-I', '-c', `import sys, json\nsys.path.insert(0, 'scripts')\n${snippet}`, ...args], {
-    cwd: ROOT,
-    input,
-    encoding: 'utf-8',
-    maxBuffer: 256 * 1024 * 1024,
-  });
-}
+/** Python's stdout (text, not parsed) for a snippet run with scripts/ importable, when the scripts were here: frozen. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export const pythonText = (snippet: string, args: string[] = [], input = ''): string => frozen<string>();

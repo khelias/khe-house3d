@@ -49,7 +49,7 @@ async function show(): Promise<void> {
   let mounted = false;
   const v = await createViewer(el('view'), modelText ?? FIXTURES[fixtureSel.value] ?? demo, {
     theme: themeSel.value as 'simple' | 'real' | 'photo',
-    assets: 'house3d/assets/',
+    assets: 'photo-assets/',
     sun: Number(sunIn.value),
     season: seasonSel.value as SeasonChoice,
     ...(weatherSel.value && { weather: weatherSel.value as 'clear' | 'overcast' }),

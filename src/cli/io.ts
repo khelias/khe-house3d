@@ -7,6 +7,8 @@ export interface Io {
   err: (text: string) => void;
   /** All of standard input. */
   stdin: () => Promise<string>;
+  /** Standard input line by line as it arrives, for a long-lived command (`roofs serve`). */
+  lines: () => AsyncIterable<string>;
   env: Readonly<Record<string, string | undefined>>;
 }
 

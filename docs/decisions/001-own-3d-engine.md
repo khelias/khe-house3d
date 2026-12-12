@@ -1,6 +1,6 @@
 # ADR-001: The 3D view is our own three.js engine over the measured house model
 
-- **Status:** Accepted (2026-12-06)
+- **Status:** Accepted (2026-12-06); in part superseded by [ADR-002](002-v2-compiled-typescript-webgpu-architecture.md) since 0.2.0 (2026-12-12), which retired v1: the clauses of points 3 to 7 it names
 - **Related:** [estate ADR-001](https://github.com/khelias/khe-architecture/blob/main/decisions/001-repo-per-product.md), [estate ADR-012](https://github.com/khelias/khe-architecture/blob/main/decisions/012-estate-architecture-is-public.md), [estate ADR-043](https://github.com/khelias/khe-architecture/blob/main/decisions/043-household-parts-are-public-source-built-into-khe-sites.md), [estate ADR-052](https://github.com/khelias/khe-architecture/blob/main/decisions/052-the-3d-house-engine-has-a-repo-of-its-own.md)
 
 ## Context
@@ -48,7 +48,8 @@ JSON:
    geometry names it from the private layer (amended 2026-11-29): the
    pergola's LED by `role`, an indoor lamp by a `fixture` key holding the
    lamp's id, so the lamp stays shareable and its entity private.
-3. **three.js is vendored**, versioned by directory, with no CDN (the view
+3. **three.js is vendored** (superseded since 0.2.0: three is a package dependency, bundled by Vite into the
+   standalone viewer and the consumers' builds; the no-CDN rule and the assets as files stay), versioned by directory, with no CDN (the view
    must work with the internet down) and no bundler (the code is served as
    static ES modules from HA's `/local`) (amended 2026-11-28). The Foto
    style's photographed surfaces and skies travel with the engine too, as
@@ -148,7 +149,8 @@ JSON:
    the ground round the house below floor 0. The views draw the first two
    and not the last, since their ground is floor 0: a lower one would move
    the lot, the car and everything in the yard with it.
-5. **The engine has a repo of its own** (amended 2026-11-24). It moved here
+5. **The engine has a repo of its own** (amended 2026-11-24; the consumers' copies give way to the npm
+   package, estate ADR-053). It moved here
    from khe-home-assistant with the format, the validator, the viewer build
    and the made-up test houses. khe-home-assistant keeps the HA card, and it
    and khe-makett each carry a pinned, checked copy of the engine, written
@@ -205,7 +207,8 @@ JSON:
    the roof colour), cited as its open-data licence asks, by the source, the
    dataset and its date. Never from Google Maps, Earth or Street View: the
    Maps Platform terms forbid building 3D models from their content.
-7. **A second stage and baked contact shadows** (amended 2026-11-26). The
+7. **A second stage and baked contact shadows** (amended 2026-11-26; the bake left with v1 in 0.2.0,
+   ADR-002). The
    real style has two stages, a mount option apart from the style: the
    garden, the lot under the sun's clock, and the studio, the house alone on
    a white base before a backdrop of one colour in soft, fixed studio light,

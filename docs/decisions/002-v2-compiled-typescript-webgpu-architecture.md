@@ -1,6 +1,6 @@
 # ADR-002: The engine is rebuilt as a compiled TypeScript library over a batched scene and node materials
 
-- **Status:** Accepted (2026-12-07)
+- **Status:** Accepted (2026-12-07); amended 2026-12-12: v1 retired in 0.2.0
 - **Related:** [ADR-001](001-own-3d-engine.md), [estate ADR-053](https://github.com/khelias/khe-architecture/blob/main/decisions/053-the-3d-house-engine-is-published-as-an-npm-package.md)
 
 ## Context
@@ -27,8 +27,8 @@ record traversal order, so any batching breaks them.
 
 ## Decision
 
-We rebuild the engine beside v1 in this repo, and v1 stays live until the
-consumers have moved (estate ADR-053):
+We rebuild the engine beside v1 in this repo; v1 stayed until the consumers
+could move (estate ADR-053) and left in 0.2.0 (amended 2026-12-12):
 
 1. **Strict TypeScript, built in library mode by Vite,** published as the
    package estate ADR-053 names, with its own types.
@@ -41,8 +41,8 @@ consumers have moved (estate ADR-053):
    shapes the code reads (a roof is a union by kind there, one open object in
    the schema); a compile-time check holds its model, roof, opening and wall keys
    to the schema's. The command-line interface (`house3d`) serves the domain
-   layer to the Python consumers, with the parity tests against the Python
-   scripts until they are retired.
+   layer to the Python consumers; since 0.2.0 retired the Python scripts, the
+   parity tests read their answers frozen.
 3. **Four layers, each a module boundary:** a domain and geometry layer with
    no three.js at all (walls, openings, roof planes, storeys, pits,
    chimneys, sun, solar yield, privacy scan), which the command-line
@@ -142,7 +142,7 @@ consumers have moved (estate ADR-053):
    45 % and Foto-high about 30 % slower than when the milliseconds were set;
    the new budgets accept it.
 
-When the consumers have moved, this supersedes only these clauses of
+Since 0.2.0 (2026-12-12), when v1 left, this supersedes only these clauses of
 ADR-001: the vendored three.js and no-bundler clause of point 3; WebGL2's
 real-light limit and its accepted recompiles in point 4; the vendored copy
 of point 5, which estate ADR-053 replaces; and the look hooks, the
@@ -169,8 +169,9 @@ never-Google-Maps sources all stay.
 
 ## Consequences
 
-- Until cutover, v1 and v2 live side by side and v1's rules still bind its
-  code; both test suites run in the check.
+- v1 and v2 lived side by side until 0.2.0 (2026-12-12), both test suites in
+  the check; since then v2's parity tests read v1's and the Python scripts'
+  answers frozen (`src/core/__tests__/frozen/`).
 - The baselines change from traversal order to the compiled scene's budgets
   and pictures.
 - A WebGPU edge case on an older Android WebView falls back to WebGL2,

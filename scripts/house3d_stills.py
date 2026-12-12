@@ -25,7 +25,6 @@ Blender finds one (Metal on the laptop, outside the Bash sandbox), else the CPU.
 
 import json
 import math
-import os
 import sys
 import time
 from pathlib import Path
@@ -34,8 +33,26 @@ import bpy
 import mathutils
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from house3d_bake import use_gpu
+
+def use_gpu(scene):
+    """Cycles on the first GPU kind this machine has (Metal, OptiX, CUDA, HIP, oneAPI), else the CPU;
+    returns the kind."""
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for kind in ("METAL", "OPTIX", "CUDA", "HIP", "ONEAPI"):
+        try:
+            prefs.compute_device_type = kind
+        except TypeError:
+            continue
+        prefs.get_devices()
+        gpus = [d for d in prefs.devices if d.type == kind]
+        if gpus:
+            for d in gpus:
+                d.use = True
+            scene.cycles.device = "GPU"
+            return kind
+    scene.cycles.device = "CPU"
+    return "CPU"
+
 
 DPR = 2
 QUALITY = 88

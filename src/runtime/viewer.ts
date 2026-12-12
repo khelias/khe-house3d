@@ -432,7 +432,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const storeys = compiled.bands;
   const roomTints = new RoomTints(rooms, theme);
   const glowDrivers = new GlowDrivers(compiled.drivers, compiled.doors, model, storeysOf(model), theme, (b) => levels.fade(b));
-  const doorAlerts = new DoorAlerts(compiled.doors, (ref) => glowDrivers.doorLevel(ref));
+  const doorAlerts = new DoorAlerts(compiled.doors, (ref) => glowDrivers.doorLevel(ref), theme instanceof SimpleTheme);
   scene.add(doorAlerts.root);
   let selection: string | null = null, focus: string | null = null;
   const shownBand = (): number | undefined => (levels.level === null ? undefined : levels.level <= 0 ? GROUND_BAND : levels.level - 1);
@@ -571,8 +571,10 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     options.onQuality?.(next);
     invalidate();
   }
+  // Simple's fog follows the orbit (v1 fitFog), a lit style's the lot
+  const refitFog = (): void => rig.fitFog(camera.position, undefined, { target: controls.target, home: home.position.distanceTo(home.target) });
   controls.addEventListener('change', () => {
-    rig.fitFog(camera.position);
+    refitFog();
     invalidate();
   });
 
@@ -586,7 +588,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     camera.position.copy(home.position);
     controls.target.copy(home.target);
     controls.update();
-    rig.fitFog(camera.position);
+    refitFog();
     invalidate();
   }
   const startView = options.view;
@@ -604,7 +606,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
         controls.target.fromArray(startView.target);
         camera.position.fromArray(startView.position);
         controls.update();
-        rig.fitFog(camera.position);
+        refitFog();
         invalidate();
       } else goHome();
     } else if (!userMoved) goHome();

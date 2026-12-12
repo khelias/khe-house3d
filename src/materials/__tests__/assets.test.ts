@@ -1,4 +1,4 @@
-// Foto's assets (house3d/assets): the normal maps at 512 px, every .ktx2 listed in sources.json at its size,
+// Foto's assets (assets): the normal maps at 512 px, every .ktx2 listed in sources.json at its size,
 // the card layers one size and level count (so they join into one array texture), the tuft card drawn
 // deterministically by scripts/house3d-tuft.mjs.
 import { execFileSync } from 'node:child_process';
@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { CARD_FILES } from '../photo/cards.js';
 
-const ASSETS = new URL('../../../house3d/assets/', import.meta.url);
+const ASSETS = new URL('../../../assets/', import.meta.url);
 const SCRIPT = fileURLToPath(new URL('../../../scripts/house3d-tuft.mjs', import.meta.url));
 const files = readdirSync(ASSETS).filter((f) => f.endsWith('.ktx2'));
 const sources = (JSON.parse(readFileSync(new URL('sources.json', ASSETS), 'utf-8')) as { files: Record<string, { bytes: number }> }).files;

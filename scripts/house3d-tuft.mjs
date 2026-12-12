@@ -5,7 +5,7 @@
 // 0.09 x 0.065 m quad they read as v1's do. Seeded: two runs write the same bytes.
 //
 //   node scripts/house3d-tuft.mjs --png OUT.png        the PNG only (no basisu needed)
-//   node scripts/house3d-tuft.mjs --ktx2 house3d/assets/tuft.ktx2   the PNG, then `basisu -ktx2 -mipmap` (ETC1S, like the other cards)
+//   node scripts/house3d-tuft.mjs --ktx2 assets/tuft.ktx2   the PNG, then `basisu -ktx2 -mipmap` (ETC1S, like the other cards)
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

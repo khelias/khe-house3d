@@ -1,23 +1,20 @@
 // Shared by the parity and validate tests: the fixtures, a Python call and a deep numeric comparison.
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { frozen } from './frozen.js';
 
 export const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 export const FIXTURES = ['fixture-model.md', 'fixture-demo.md', 'fixture-twostorey.md', 'fixture-storeys.md'] as const;
 export const fixturePath = (name: string): string => `${ROOT}tests/house3d/${name}`;
 export const fixtureText = (name: string): string => readFileSync(fixturePath(name), 'utf-8');
 
-/** Runs a Python snippet in isolated mode from the repo root, scripts/ importable, JSON in and out. */
-export function python<T>(snippet: string, input: unknown = null): T {
-  const out = execFileSync('python3', ['-I', '-c', `import sys, json\nsys.path.insert(0, 'scripts')\n${snippet}`], {
-    cwd: ROOT,
-    input: JSON.stringify(input),
-    encoding: 'utf-8',
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  return JSON.parse(out) as T;
-}
+/**
+ * What scripts/house3d_model.py answered to a snippet (run with scripts/ importable, the input as JSON on stdin) when
+ * the Python scripts were here, frozen (frozen.ts). The snippet and input say what was asked; the answer is read back
+ * in order.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export const python = <T>(snippet: string, input: unknown = null): T => frozen<T>();
 
 export const TOL = 1e-9;
 

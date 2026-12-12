@@ -1,11 +1,19 @@
 // The cross-field rules of scripts/house3d_model.py's validate() that a schema cannot say and that
 // are cheap to state: ranges between two numbers (a rect's corners, a y pair, a wall's top over its
 // floor), a point inside the lot, an outline that does not cross itself, and the references between
-// layers (a device's room, a PV item's roof). The Python validator stays the reference. What is not
-// ported (see validate.ts) is listed there and in the CLI's mutation test.
+// layers (a device's room, a PV item's roof), unique prop and tree ids, a door's glass strip, a
+// wall-hung item over its floor, a post's braces, gates that share a stretch of their line, the
+// winter layer's icicles and Christmas trees and the surroundings' outline areas. The Python
+// validator was the reference; what is not ported is listed in the CLI's mutation test.
 import { isObj, isRect, list } from './rule-util.js';
 import type { Obj } from './rule-util.js';
+import { storeyOfItem, storeysOf } from './storeys.js';
+import type { HouseModel } from './types.js';
 import { isNum, isPoint } from './util.js';
+
+/** How far a door's glass strip stays inside its opening on each side (house3d_model.DOOR_GLASS_MARGIN). */
+const DOOR_GLASS_MARGIN = 0.2;
+const WALL_HUNG = ['mirror', 'picture'];
 
 export type Report = (path: string, message: string) => void;
 
@@ -81,10 +89,28 @@ export function geometryRules(model: Obj, ctx: Context, bad: Report): void {
   };
   const site = isObj(model.site) ? model.site : {};
   const lot = lotOf(site);
+  // Python's item_level reads the storeys; a model too broken to give them places every item on the ground storey
+  let storeys: ReturnType<typeof storeysOf> | null = null;
+  try {
+    storeys = storeysOf(model as unknown as HouseModel);
+  } catch {
+    // as Python's falls back
+  }
 
   list(model.furniture).forEach((f, i) => {
     if (!isObj(f)) return;
     const p = `/furniture/${i}`;
+    if (WALL_HUNG.includes(f.kind as string) && yPair(f.y)) {
+      // Python's item_level: its level, else the room under it, else the highest floor at or below y0
+      let lv = ground;
+      try {
+        if (storeys) lv = storeyOfItem(model, storeys, f);
+      } catch {
+        // an item too broken to place reads as on the ground storey, as Python's falls back
+      }
+      const floor = floors[lv] ?? floors[ground] ?? 0;
+      if (((f.y as number[])[0] ?? 0) <= floor) bad(`${p}/y`, `a ${String(f.kind)} hangs on the wall, its y0 above its floor ${floor}`);
+    }
     if (!('rect' in f) && !(isPoint(f.circle, 3) && (f.circle[2] ?? 0) > 0)) bad(p, 'needs rect [x0, z0, x1, z1] or circle [x, z, r]');
     if (['base_units', 'wall_units', 'tall_units', 'vanity'].includes(f.kind as string) && (f.along === 'x' || f.along === 'z') && isRect(f.rect) && Array.isArray(f.fronts) && f.fronts.length) {
       // a run of units: its fronts fill its size on that axis
@@ -100,7 +126,14 @@ export function geometryRules(model: Obj, ctx: Context, bad: Report): void {
   });
 
   list(model.walls).forEach((w, i) => {
-    if (!isObj(w) || !isPoint(w.a) || !isPoint(w.b)) return;
+    if (!isObj(w)) return;
+    list(w.openings).forEach((o, j) => {
+      if (!isObj(o) || !isNum(o.c) || !isNum(o.w) || !('glass' in o || 'glass_c' in o)) return;
+      const g = o.glass, gc = 'glass_c' in o ? o.glass_c : o.c;
+      const ok = o.kind === 'door' && isNum(g) && isNum(gc) && g > 0 && Math.abs(gc - o.c) + g / 2 <= o.w / 2 - DOOR_GLASS_MARGIN + 1e-9;
+      if (!ok) bad(`/walls/${i}/openings/${j}/glass`, `glass is a door's strip, wider than 0 and at least ${DOOR_GLASS_MARGIN} inside the opening on each side, at glass_c if given`);
+    });
+    if (!isPoint(w.a) || !isPoint(w.b)) return;
     const floor = floors[levelIndex(w)] ?? 0, top = w.top;
     if (isNum(top)) {
       if (top <= floor) bad(`/walls/${i}/top`, `top ${top} is not above its level's floor ${floor}`);
@@ -153,6 +186,58 @@ export function geometryRules(model: Obj, ctx: Context, bad: Report): void {
     if ('rect' in gr && !('rects' in gr)) rect('/site/garage_roof/rect', gr.rect);
     else if ('rects' in gr && !('rect' in gr) && Array.isArray(gr.rects)) gr.rects.forEach((q, i) => rect(`/site/garage_roof/rects/${i}`, q));
     if (!yPair(gr.y)) bad('/site/garage_roof/y', 'y must be [y0, y1] with y0 < y1');
+  }
+
+  for (const key of ['props', 'trees']) {
+    const seen = new Set<string>();
+    list(site[key]).forEach((v, i) => {
+      if (!isObj(v) || typeof v.id !== 'string') return;
+      if (seen.has(v.id)) bad(`/site/${key}/${i}/id`, `id ${JSON.stringify(v.id)} is not unique`);
+      seen.add(v.id);
+    });
+  }
+  list(site.posts).forEach((po, i) => {
+    if (!isObj(po)) return;
+    const braces = po.braces ?? [];
+    if (!(Array.isArray(braces) && braces.every((d) => isPoint(d) && Math.hypot(d[0] ?? 0, d[1] ?? 0) > 0))) bad(`/site/posts/${i}/braces`, 'braces must be a list of [dx, dz] directions');
+  });
+  // two gates on one line may share a post, not a stretch of the line
+  const gates = list(site.gates).map((g, i) => [i, g] as const).filter((e): e is readonly [number, Obj & { a: number[]; b: number[] }] => isObj(e[1]) && isPoint(e[1].a) && isPoint(e[1].b));
+  gates.forEach(([i, g], k) => {
+    const [ax = 0, az = 0] = g.a, [bx = 0, bz = 0] = g.b;
+    const w = Math.hypot(bx - ax, bz - az);
+    if (!(w > 0)) return;
+    const ux = (bx - ax) / w, uz = (bz - az) / w;
+    const off = (p: number[]): number => Math.abs((bx - ax) * ((p[1] ?? 0) - az) - (bz - az) * ((p[0] ?? 0) - ax)) / w;
+    for (const [j, h] of gates.slice(k + 1)) {
+      if (off(h.a) > 0.01 || off(h.b) > 0.01) continue;
+      const [lo = 0, hi = 0] = [h.a, h.b].map((p) => ((p[0] ?? 0) - ax) * ux + ((p[1] ?? 0) - az) * uz).sort((x, y) => x - y);
+      if (Math.min(w, hi) - Math.max(0, lo) > 1e-6) bad(`/site/gates/${j}`, `site.gates[${i}] and site.gates[${j}] overlap along their line`);
+    }
+  });
+  // the winter layer's lights: icicle paths above the ground and trees on the lot, a tree's base no wider than it is tall
+  const festive = isObj(site.festive) ? site.festive : {};
+  list(festive.icicles).forEach((ic, i) => {
+    if (!isObj(ic) || !Array.isArray(ic.path) || ic.path.length < 2 || !ic.path.every((p) => isPoint(p, 3))) return;
+    for (const pt of ic.path) {
+      if ((pt[1] ?? 0) <= 0) return bad(`/site/festive/icicles/${i}/path`, "a point's y is not above 0");
+      if (lot && !inside([pt[0] ?? 0, pt[2] ?? 0], lot)) return bad(`/site/festive/icicles/${i}/path`, 'a point is outside the lot');
+    }
+  });
+  list(festive.christmas_trees).forEach((t, i) => {
+    if (!isObj(t)) return;
+    const p = `/site/festive/christmas_trees/${i}`;
+    if (isPoint(t.pos, 2) && lot && !inside(t.pos, lot)) bad(`${p}/pos`, 'pos is outside the lot');
+    if (!(isNum(t.height) && t.height >= 0.5 && t.height <= 4)) bad(`${p}/height`, 'height must be from 0.5 to 4');
+    else if (!(isNum(t.base) && t.base > 0 && t.base <= t.height)) bad(`${p}/base`, 'base must be above 0 and at most the height');
+  });
+  const sur = isObj(model.surroundings) ? model.surroundings : {};
+  for (const key of ['buildings', 'roads']) {
+    list(sur[key]).forEach((b, i) => {
+      if (!isObj(b) || !Array.isArray(b.outline) || b.outline.length < 3 || !b.outline.every((p) => isPoint(p))) return;
+      const a = area(b.outline);
+      if (a < 1) bad(`/surroundings/${key}/${i}/outline`, `area ${a.toFixed(2)} m2 is under 1 m2`);
+    });
   }
 
   if (lot) {

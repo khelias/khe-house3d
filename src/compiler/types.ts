@@ -85,11 +85,12 @@ export interface DoorRef {
   at: readonly [number, number, number];
   storey: number;
   band: number;
-  /** The opening's width and height, its bottom's height and the wall's turn about y (what an alert drawn over the opening needs). */
+  /** The opening's width and height, its bottom's height, the wall's turn about y and its thickness (what an alert drawn over the opening needs). */
   w: number;
   h: number;
   y0: number;
   turn: number;
+  t: number;
 }
 
 /** Vertices `[start, start + count)` of a batch's geometry belong to one wall or room. */

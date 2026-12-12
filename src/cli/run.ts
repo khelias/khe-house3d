@@ -24,6 +24,7 @@ export const USAGE = `usage: house3d <command> [args]
                                    of the card model's canonical JSON instead of the model
   roofs FILE                       roof planes, slopes, rects, bboxes and kinds, storeys, GROUND, BRACE_DROP
   roofs height FILE                heights for [roofId, x, z] points on stdin
+  roofs serve                      JSON-lines requests on stdin, the roof or model inline, one answer a line
   assets DIR                       the engine's assets and the Basis transcoder
   viewer MODEL DIR                 a static viewer folder of the public layers, scanned for private data
 

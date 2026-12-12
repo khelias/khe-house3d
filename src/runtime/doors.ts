@@ -6,10 +6,12 @@ import { DoubleSide, Group, Mesh, PlaneGeometry, Sprite } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBasicNodeMaterial, SpriteNodeMaterial } from 'three/webgpu';
 import { color, uniform, uv, vec2 } from 'three/tsl';
-import { DOOR_GLOW_AT, DOOR_INSET, type DoorRef } from '../compiler/index.js';
+import { DOOR_GLOW_AT, DOOR_INSET, DOOR_PANE_OUT, type DoorRef } from '../compiler/index.js';
 import { DOOR_RED, sprite } from '../materials/index.js';
 
 const OUTLINE = 0.7, HALO_OPACITY = 0.9, BAR = 0.09, HALO = 5.5;
+// v1's pane on both faces of the wall, for a theme whose compiled scene has none (Simple drops the compiler's `glow` decor)
+const PANE = 0.75;
 // v1's halo sprite: 0.95 in the middle, 0.5 at 0.3 of its radius, 0 at the edge
 const HALO_CORE = 0.3, HALO_CORE_LEVEL = 0.5, HALO_PEAK = 0.95;
 const ORDER = 20;
@@ -20,19 +22,32 @@ interface Alert {
   dispose(): void;
 }
 
-function alertOf(d: DoorRef): Alert {
+function alertOf(d: DoorRef, withPane: boolean): Alert {
   const root = new Group(), level = uniform(0);
   root.position.set(d.x, d.y0, d.z);
   root.rotation.y = d.turn;
-  const outline = new MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, side: DoubleSide });
+  const W = d.w * DOOR_INSET.w, H = d.h * DOOR_INSET.h;
+  let pane: { geometry: PlaneGeometry; material: MeshBasicNodeMaterial } | null = null;
+  if (withPane) {
+    const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
+    material.colorNode = color(DOOR_RED);
+    material.opacityNode = level.mul(PANE);
+    const geometry = new PlaneGeometry(W, H);
+    for (const side of [-1, 1]) {
+      const m = new Mesh(geometry, material);
+      m.position.set(0, H / 2, side * (d.t / 2 + DOOR_PANE_OUT));
+      root.add(m);
+    }
+    pane = { geometry, material };
+  }
+  const outline = new MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, side: DoubleSide, fog: false });
   outline.colorNode = color(DOOR_RED);
   outline.opacityNode = level.mul(OUTLINE);
-  const W = d.w * DOOR_INSET.w, H = d.h * DOOR_INSET.h;
   const bars = mergeGeometries([[W, BAR, 0, H - BAR / 2], [W, BAR, 0, BAR / 2], [BAR, H, -W / 2 + BAR / 2, H / 2], [BAR, H, W / 2 - BAR / 2, H / 2]].map(([bw, bh, bx, by]) => new PlaneGeometry(bw, bh).translate(bx!, by!, 0)));
   const frame = new Mesh(bars, outline);
   frame.renderOrder = ORDER;
   root.add(frame);
-  const halo = new SpriteNodeMaterial({ transparent: true, depthTest: false, depthWrite: false });
+  const halo = new SpriteNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false });
   const r = uv().sub(vec2(0.5, 0.5)).length().mul(2);
   const shape = sprite(r, HALO_CORE, HALO_CORE_LEVEL, HALO_PEAK);
   halo.colorNode = color(DOOR_RED);
@@ -43,14 +58,15 @@ function alertOf(d: DoorRef): Alert {
   glow.renderOrder = ORDER + 1;
   root.add(glow);
   root.traverse((o) => { o.castShadow = o.receiveShadow = false; });
-  return { root, level, dispose: () => { bars.dispose(); outline.dispose(); halo.dispose(); } };
+  return { root, level, dispose: () => { bars.dispose(); outline.dispose(); halo.dispose(); pane?.geometry.dispose(); pane?.material.dispose(); } };
 }
 
 export class DoorAlerts {
   readonly root = new Group();
   private readonly made = new Map<string, Alert>();
 
-  constructor(private readonly doors: readonly DoorRef[], private readonly levelOf: (ref: string) => number) {
+  /** `pane`: draw the red pane in the wall too, for a theme that does not (Simple). */
+  constructor(private readonly doors: readonly DoorRef[], private readonly levelOf: (ref: string) => number, private readonly pane = false) {
     this.root.name = 'door alerts';
   }
 
@@ -60,7 +76,7 @@ export class DoorAlerts {
       const level = this.levelOf(d.ref), on = level > 0.001;
       let a = this.made.get(d.ref);
       if (!a && on) {
-        a = alertOf(d);
+        a = alertOf(d, this.pane);
         this.made.set(d.ref, a);
         this.root.add(a.root);
       }

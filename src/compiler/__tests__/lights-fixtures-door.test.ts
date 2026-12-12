@@ -87,7 +87,10 @@ describe.each(['fixture-demo.md', 'fixture-model.md'] as const)('per-kind lights
       expect(mine).toHaveLength(2);
       expect(mine.every((p) => p.role === 'glow' && p.decor && p.tag === 'doorglow')).toBe(true);
     }
+    // without the panes (Simple) the doors and their drivers stay, for the runtime's warning
     const simple = compileScene(model, { ...BY_ROLE, decor: false });
-    expect(simple.doors).toEqual([]);
+    expect(simple.doors.map((d) => d.ref)).toEqual(compiled.doors.map((d) => d.ref));
+    for (const d of simple.doors) expect(simple.drivers.indexOf(d.ref), d.ref).toBeGreaterThan(0);
+    expect(collectParts(model, 'doorglow').every((p) => p.decor)).toBe(true);
   });
 });

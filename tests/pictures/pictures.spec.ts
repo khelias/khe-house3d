@@ -356,6 +356,43 @@ test('picture real-runtime-door-alert-far', async ({ page }) => {
   expect(errors, 'console errors').toEqual([]);
 });
 
+// Simple draws the door's warning too, the red pane in the wall included (v1 drew it in every style).
+test('picture simple-runtime-door-alert', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/runtime.html?theme=simple&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&door=1&season=summer');
+  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await expect(page).toHaveScreenshot('simple-runtime-door-alert.png', { timeout: 15_000 });
+  expect(errors, 'console errors').toEqual([]);
+});
+
+// Simple's fog follows the orbit: zoomed out to three times the home distance, the house stays clear and the land beyond fades.
+test('picture simple-runtime-fog', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize(DESKTOP);
+  await page.goto('/runtime.html?theme=simple&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&season=summer');
+  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await page.evaluate(() => { (window as Win).__ready = false; });
+  const fog = await page.evaluate(() => {
+    const v = (window as unknown as { runtime: { viewer: { camera: { position: { sub: (t: unknown) => { multiplyScalar: (k: number) => { add: (t: unknown) => void } }; clone: () => unknown } }; controls: { target: unknown; update: () => void; dispatchEvent: (e: { type: string }) => void }; scene: { fog: { near: number; far: number } | null } } } }).runtime.viewer;
+    const p = v.camera.position as unknown as { x: number; y: number; z: number; set: (x: number, y: number, z: number) => void };
+    const t = v.controls.target as { x: number; y: number; z: number };
+    p.set(t.x + (p.x - t.x) * 3, t.y + (p.y - t.y) * 3, t.z + (p.z - t.z) * 3);
+    v.controls.update();
+    v.controls.dispatchEvent({ type: 'change' });
+    return v.scene.fog ? { near: v.scene.fog.near, far: v.scene.fog.far } : null;
+  });
+  expect(fog, 'Simple has a fog').not.toBeNull();
+  expect(fog!.far / fog!.near).toBeCloseTo(2.2 / 0.95, 6);
+  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await expect(page).toHaveScreenshot('simple-runtime-fog.png', { timeout: 15_000 });
+  expect(errors, 'console errors').toEqual([]);
+});
+
 test.describe('theme stats in the browser', () => {
   // v2's budget: Real within 40 materials and 100 draws, Simple's demo within 100 draws
   test('real demo', async ({ page }) => {

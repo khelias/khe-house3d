@@ -114,6 +114,7 @@ export function batchParts(
   for (const p of all) p.geometry.dispose();
   const kept = slots.filter((s) => options.replace?.includes(s.kind));
   const groups = [...new Set([...batches.map((b) => b.group), ...edges.map((e) => e.group), ...kept.map((s) => s.group)])];
-  const keptDoors = doors.filter((d) => driverIndex.has(d.ref));
-  return { batches, edges, bands, rooms: maxRoom + 1, finish, slots: kept, anchors: [...anchors], drivers, doors: keptDoors, movers: movers.filter((m) => batches.some((b) => b.mover === m.id) || edges.some((e) => e.mover === m.id)), groups, stats: sceneStats(batches, edges, performance.now() - started) };
+  // every exterior door keeps a driver, so a theme without the red panes (Simple) still eases the runtime's warning
+  for (const d of doors) driverOf(d.ref);
+  return { batches, edges, bands, rooms: maxRoom + 1, finish, slots: kept, anchors: [...anchors], drivers, doors: [...doors], movers: movers.filter((m) => batches.some((b) => b.mover === m.id) || edges.some((e) => e.mover === m.id)), groups, stats: sceneStats(batches, edges, performance.now() - started) };
 }

@@ -31,7 +31,7 @@ export interface PhotoAssets {
   textures?: Readonly<Record<string, Texture>>;
   /** The skies' panoramas; a sky without one is drawn from the haze (flat). */
   skies?: Partial<Record<SkyName, Texture>>;
-  /** The glTF props by kind (house3d/assets/<kind>.glb), their maps among `textures`. */
+  /** The glTF props by kind (assets/<kind>.glb), their maps among `textures`. */
   models?: Readonly<Record<string, PropModel>>;
   /** Kinds drawn as models; by default those whose model and colour maps are all in (v1 `whole`). Only kinds with a model count. */
   replace?: readonly string[];
@@ -122,7 +122,7 @@ export class PhotoTheme extends LitTheme {
   }
 
   /**
-   * Loads the maps and skies from `base` (house3d/assets/ as served, the Basis transcoder in its
+   * Loads the maps and skies from `base` (assets/ as served, the Basis transcoder in its
    * `basis/`), through the renderer's compressed formats (`await renderer.init()` first). Whatever fails
    * to load is left out; the theme always comes back. `flatSky` skips the panoramas and draws the sky from the haze.
    * `skies` (default day and dusk) are the panoramas fetched now, the others come with `loadSky`.

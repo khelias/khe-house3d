@@ -1,18 +1,18 @@
 // `house3d scan`, `viewer` and `assets` against scripts/house3d_viewer.py: the same scan output,
 // the same model.json, and the viewer's privacy rules held.
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { frozen } from '../../core/__tests__/frozen.js';
 import { FIXTURES, ROOT, fixturePath, fixtureText } from '../../core/__tests__/helpers.js';
-import { cli, distFolder, pythonText, realHouse, tmp } from './helpers.js';
+import { cli, distFolder, realHouse, tmp } from './helpers.js';
 
 const REAL = realHouse();
 
-/** house3d_viewer.py's exit code and stdout for a command line, run from the repo root. */
-function pyViewer(args: string[]): { code: number; out: string; err: string } {
-  const r = spawnSync('python3', ['-I', 'scripts/house3d_viewer.py', ...args], { cwd: ROOT, encoding: 'utf-8', maxBuffer: 256 * 1024 * 1024 });
-  return { code: r.status ?? -1, out: r.stdout, err: r.stderr };
+/** house3d_viewer.py's exit code and stdout for a command line, frozen, with the planted folder's path, which changes each run, kept as <TMP>. */
+function pyViewer(_args: string[], tmpDir = ''): { code: number; out: string } {
+  const got = frozen<{ code: number; out: string }>();
+  return { code: got.code, out: tmpDir ? got.out.replaceAll('<TMP>', tmpDir) : got.out };
 }
 
 const MODEL = fixturePath('fixture-model.md');
@@ -53,11 +53,11 @@ describe('scan', () => {
     ['the test houses, their devices keys allowed', allowKeys, FIXTURES.map(fixturePath)],
     ['the test houses with nothing allowed', [], FIXTURES.map(fixturePath)],
     ['a device name allowed in one planted file', ['--allow-device-name', DEVICE, join(dir, 'a.txt')], [dir]],
-    ['the engine\'s assets, binary files skipped', [], [join(ROOT, 'house3d', 'assets')]],
+    ['the engine\'s assets, binary files skipped', [], [join(ROOT, 'assets')]],
   ];
 
   test.each(cases)('%s: same lines and exit code as the Python scan', async (_, flags, paths) => {
-    const want = pyViewer(['--scan', ...flags, MODEL, ...paths]);
+    const want = pyViewer(['--scan', ...flags, MODEL, ...paths], dir);
     const got = await cli(['scan', ...flags, MODEL, ...paths]);
     expect(got.out).toBe(want.out);
     expect(got.code).toBe(want.code);
@@ -80,38 +80,13 @@ describe('scan', () => {
     expect(r.out).toBe('scan: 0 hit(s) in 1 file(s)\n');
     expect((await cli(['scan', MODEL])).code).toBe(2);
   });
-
-  test.skipIf(REAL === undefined)('the real house over the repo agrees with Python (as check.sh runs it)', async () => {
-    const allow = FIXTURES.flatMap((f) => ['--allow-devices-key', `tests/house3d/${f}`]);
-    const targets = ['--allow-devices-key', 'schema/house3d.schema.json', '--allow-devices-key', 'src/core/generated/schema-validator.js'];
-    const paths = ['house3d', ...FIXTURES.map((f) => `tests/house3d/${f}`), 'schema'];
-    const args = ['--count', ...allow, ...targets, REAL as string, ...paths];
-    const want = pyViewer(['--scan', ...args]);
-    // the CLI resolves paths against the process's directory, the repo root under vitest
-    const got = await cli(['scan', ...args]);
-    expect(got.out === want.out, `scan output: ${got.out.trim()} vs ${want.out.trim()}`).toBe(true);
-    expect(got.code).toBe(want.code);
-  }, 60_000);
 });
 
 describe('viewer', () => {
   const build = async (model: string, dir = tmp('viewer')) => ({ dir, r: await cli(['viewer', model, dir]) });
-  // house3d_viewer.build() with only the copy of the engine (megabytes of three.js) left out
-  const pyModelJson = (model: string): string => {
-    const out = tmp('pyviewer');
-    pythonText(
-      `
-from pathlib import Path
-import house3d_viewer as v
-v.copy_engine = lambda outdir: (Path(outdir).mkdir(parents=True, exist_ok=True), Path(outdir))[1]
-v.build(sys.argv[1], sys.argv[2])
-`,
-      [model, out],
-    );
-    const text = readFileSync(join(out, 'model.json'), 'utf-8');
-    rmSync(out, { recursive: true, force: true });
-    return text;
-  };
+  // house3d_viewer.build()'s model.json (the engine's copy left out), frozen
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const pyModelJson = (model: string): string => frozen<string>();
 
   test.each(FIXTURES)('%s: the folder holds the viewer, the assets and the public model, and the scan is clean', async (name) => {
     // the made-up houses carry a devices layer by design, so the scan finds it nowhere in the output
@@ -206,7 +181,6 @@ v.build(sys.argv[1], sys.argv[2])
       const model = JSON.parse(readFileSync(join(out, 'model.json'), 'utf-8')) as Record<string, unknown>;
       for (const k of ['devices', 'room_names', 'car', 'future', 'surroundings', 'georef']) expect(k in model, k).toBe(false);
       expect(Object.keys(model.orientation as object)).toEqual(['x_axis_bearing_deg']);
-      expect(pyModelJson(REAL as string) === readFileSync(join(out, 'model.json'), 'utf-8'), "model.json equals the Python build's").toBe(true);
     } finally {
       rmSync(out, { recursive: true, force: true });
     }

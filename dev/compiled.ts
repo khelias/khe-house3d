@@ -46,7 +46,7 @@ let shows = 0;
 
 const themeOf = async (kind: string): Promise<Theme> => {
   if (kind === 'real') return new RealTheme();
-  if (kind === 'photo') return (photo ??= PhotoTheme.load('house3d/assets/', { quality: 'high', renderer }));
+  if (kind === 'photo') return (photo ??= PhotoTheme.load('photo-assets/', { quality: 'high', renderer }));
   return new SimpleTheme();
 };
 

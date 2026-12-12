@@ -3,17 +3,15 @@
 // functions (house3d/) called on the same made-up houses must agree with v2's: the stills are rendered from the home
 // camera and chosen by the sun's direction.
 import { readFileSync } from 'node:fs';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
+import { frozenModule } from '../../core/__tests__/frozen.js';
 import { homeBox, loadModel } from '../../core/index.js';
 import { homeCamera } from '../frame.js';
 import { sunAt } from '../viewer.js';
 
 type Fn = (...args: any[]) => any;
-const url = (p: string) => new URL(`../../../house3d/${p}`, import.meta.url).href;
-// house3d.js starts loading its layers when imported, which Node's resolution cannot do through vite and says so
-const noise = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-const [v1, sun1] = (await Promise.all(['house3d.js', 'scene/sun.js'].map((p) => import(/* @vite-ignore */ url(p))))) as [Record<string, Fn>, Record<string, Fn>];
-noise.mockRestore();
+// v1's house3d.js and scene/sun.js, frozen
+const [v1, sun1] = [frozenModule(), frozenModule()] as [Record<string, Fn>, Record<string, Fn>];
 
 const FIXTURES = ['fixture-model.md', 'fixture-demo.md', 'fixture-twostorey.md', 'fixture-storeys.md'];
 const text = (name: string) => readFileSync(new URL(`../../../tests/house3d/${name}`, import.meta.url), 'utf-8');

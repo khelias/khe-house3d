@@ -1,5 +1,5 @@
 // Foto's models in place of the yard things' and plants' shapes (v1 house3d/scene/photo.js MODELS,
-// house3d/assets/*.glb from scripts/house3d-models.sh). Each part is a glTF material: in its own
+// assets/*.glb from scripts/house3d-models.sh). Each part is a glTF material: in its own
 // photographed colours, or tinted in a role's colour with its map's mean linear colour divided out, or
 // plain in a role's colour (drawn then by that role's class material, so it adds no material); cut parts
 // are leaves and needles cut out by alpha. A part's maps are <kind>-<part>.ktx2 and -normal.ktx2.

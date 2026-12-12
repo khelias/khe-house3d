@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 const out = process.argv[2] ?? '.pictures-build';
 mkdirSync(out, { recursive: true });
-cpSync('house3d/assets', join(out, 'house3d', 'assets'), { recursive: true });
+cpSync('assets', join(out, 'photo-assets'), { recursive: true });
 cpSync('node_modules/three/examples/jsm/libs/basis', join(out, 'basis'), { recursive: true });
 // PhotoTheme.load takes the transcoder from `basis/` beside the assets
-cpSync('node_modules/three/examples/jsm/libs/basis', join(out, 'house3d', 'assets', 'basis'), { recursive: true });
+cpSync('node_modules/three/examples/jsm/libs/basis', join(out, 'photo-assets', 'basis'), { recursive: true });

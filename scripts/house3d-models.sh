@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Foto's models into house3d/assets (ADR-001 point 3): downloads the CC0 sources from Poly
+# Builds Foto's models into assets (ADR-001 point 3): downloads the CC0 sources from Poly
 # Haven into a fresh scratch directory, runs Blender over them (house3d_models.py reduces and
 # fits the downloads, house3d_make_models.py builds the ones no CC0 model exists for) and encodes
 # the maps with basisu. A laptop step like the bake: Blender is not in CI.
@@ -12,7 +12,7 @@ if [ $# -lt 1 ]; then
 fi
 here=$(cd "$(dirname "$0")" && pwd)
 scratch=$1
-assets=${2:-$here/../house3d/assets}
+assets=${2:-$here/../assets}
 blender=${BLENDER:-$(command -v blender || echo /Applications/Blender.app/Contents/MacOS/Blender)}
 if [ -e "$scratch" ]; then
   echo "$scratch exists: give a fresh directory" >&2

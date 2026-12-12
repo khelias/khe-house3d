@@ -61,7 +61,7 @@ async function themeOf(name: string, pattern: boolean, renderer: WebGPURenderer)
   if (name === 'real') return pattern ? new RealTheme() : new LitTheme({ pattern: () => null });
   // `flat=1`: the baked haze for sky and environment instead of the panoramas
   // the overcast panorama too when this picture's sky is it (`weather=overcast`, or winter's default)
-  if (name === 'photo') return PhotoTheme.load('/house3d/assets/', { quality: 'high', renderer, flatSky: params.get('flat') === '1', skies: needsOvercast(params.get('season') === 'winter', weather()) ? ['day', 'dusk', 'overcast'] : ['day', 'dusk'] });
+  if (name === 'photo') return PhotoTheme.load('/photo-assets/', { quality: 'high', renderer, flatSky: params.get('flat') === '1', skies: needsOvercast(params.get('season') === 'winter', weather()) ? ['day', 'dusk', 'overcast'] : ['day', 'dusk'] });
   throw new Error(`unknown theme ${name}`);
 }
 

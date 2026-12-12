@@ -26,21 +26,22 @@ This repo holds the engine, the model format and its validator, the
 standalone viewer build, three made-up test houses and the made-up house the
 [khe.ee/ha](https://khe.ee/ha/) demo shows. The Home Assistant card
 that shows our own house with its devices lives in
-[khe-home-assistant](https://github.com/khelias/khe-home-assistant), which
-carries a pinned copy of this engine.
+[khe-home-assistant](https://github.com/khelias/khe-home-assistant), and the
+3D-kodu pages in khe-makett; both take this engine as the npm package.
 
 ## Run it
 
-You need Python 3 and Node.js.
+You need Node.js 26 (and Python 3 with ruff for the check's lint of the tools in
+`scripts/`).
 
 ```bash
-bash scripts/check.sh
-python3 -I scripts/house3d_viewer.py tests/house3d/fixture-twostorey.md /tmp/house
+npm ci && bash scripts/check.sh
+node dist/cli.js viewer tests/house3d/fixture-twostorey.md /tmp/house
 python3 -m http.server 8000 --directory /tmp/house
 ```
 
-The first runs every test. The second builds the viewer for a test house,
-which the third serves at <http://localhost:8000>.
+The first runs every test and builds the package. The second builds the viewer
+for a test house, which the third serves at <http://localhost:8000>.
 
 ## Use it as a package
 
@@ -52,13 +53,14 @@ dependency). `npm install @khelias/house3d three` and
 `createViewer(el, model, { theme: 'photo', assets: './assets/' })`; the API, with
 each v1 call beside its v2 form, is in [docs/viewer-api.md](docs/viewer-api.md).
 
-The `house3d` command answers what the Python scripts answer, as JSON:
+The `house3d` command answers about a model file as JSON:
 
 ```bash
 npx house3d validate model.md
 npx house3d scan --count model.md dist/
 npx house3d model --layers card model.md
 npx house3d roofs model.md
+npx house3d roofs serve              # JSON lines: a roof or model inline per request
 npx house3d viewer model.md out/     # a static folder: the public layers only, scanned
 npx house3d assets out/assets        # Foto's textures and the Basis transcoder
 ```
@@ -70,6 +72,7 @@ npx house3d assets out/assets        # Foto's textures and the Basis transcoder
 
 ## More
 
+- [docs/model-format.md](docs/model-format.md) - the house file's layers and fields
 - [docs/viewer-api.md](docs/viewer-api.md) - the viewer API against v1's
 
 - [AGENTS.md](AGENTS.md) - layout, commands and rules for working on the engine
@@ -78,5 +81,5 @@ npx house3d assets out/assets        # Foto's textures and the Basis transcoder
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). three.js, vendored under `house3d/vendor/`, is
-under its own MIT licence.
+MIT, see [LICENSE](LICENSE). three.js, inside the standalone viewer's
+`viewer.js`, is under its own MIT licence.

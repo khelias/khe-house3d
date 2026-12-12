@@ -40,7 +40,59 @@ from itertools import pairwise
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import house3d_model
+import house3d_cli
+
+
+# plan geometry the engine's command line does not answer
+def _cross(o, a, b):
+    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+
+def _segments_cross(p, q, a, b):
+    """True when segment p-q meets segment a-b (touching counts)."""
+    d1, d2, d3, d4 = _cross(a, b, p), _cross(a, b, q), _cross(p, q, a), _cross(p, q, b)
+    if ((d1 > 0) != (d2 > 0) or d1 == 0 or d2 == 0) and (
+        (d3 > 0) != (d4 > 0) or d3 == 0 or d4 == 0
+    ):
+        return (
+            min(p[0], q[0]) <= max(a[0], b[0])
+            and min(a[0], b[0]) <= max(p[0], q[0])
+            and min(p[1], q[1]) <= max(a[1], b[1])
+            and min(a[1], b[1]) <= max(p[1], q[1])
+        )
+    return False
+
+
+def _shed(roof):
+    return roof.get("kind", "shed") == "shed"
+
+
+def roof_bbox(roof):
+    """[x0, z0, x1, z1] round a roof's outline or wings."""
+    if _shed(roof):
+        xs, zs = [p[0] for p in roof["outline"]], [p[1] for p in roof["outline"]]
+        return [min(xs), min(zs), max(xs), max(zs)]
+    q = roof["rects"]
+    return [min(r[0] for r in q), min(r[1] for r in q), max(r[2] for r in q), max(r[3] for r in q)]
+
+
+def roof_area(roof):
+    """A roof's plan area in m2: its outline's, or its wings' union."""
+    if _shed(roof):
+        ring = roof["outline"]
+        return (
+            abs(sum(x0 * z1 - x1 * z0 for (x0, z0), (x1, z1) in zip(ring, ring[1:] + ring[:1]))) / 2
+        )
+    rects = roof["rects"]
+    xs = sorted({v for r in rects for v in (r[0], r[2])})
+    zs = sorted({v for r in rects for v in (r[1], r[3])})
+    return sum(
+        (x1 - x0) * (z1 - z0)
+        for x0, x1 in pairwise(xs)
+        for z0, z1 in pairwise(zs)
+        if any(r[0] <= x0 and x1 <= r[2] and r[1] <= z0 and z1 <= r[3] for r in rects)
+    )
+
 
 BUILDINGS, ROAD_AREAS, ROAD_LINES = "E_401_hoone_ka", "E_501_tee_a", "E_501_tee_j"
 BUILDING_TYPES = {
@@ -162,7 +214,7 @@ def seg_point(p, a, b):
 
 
 def seg_dist(a, b, c, d):
-    if house3d_model._segments_cross(a, b, c, d):
+    if _segments_cross(a, b, c, d):
         return 0.0
     return min(
         math.dist(a, seg_point(a, c, d)),
@@ -304,7 +356,7 @@ def tidy(ring):
         changed = False
         for i in range(len(pts)):
             a, b, c = pts[i - 1], pts[i], pts[(i + 1) % len(pts)]
-            if abs(house3d_model._cross(a, b, c)) <= 1e-3 * max(1e-9, math.dist(a, c)):
+            if abs(_cross(a, b, c)) <= 1e-3 * max(1e-9, math.dist(a, c)):
                 del pts[i]
                 changed = True
                 break
@@ -401,7 +453,7 @@ def house_box(geo):
     to a roof whose outline stands apart from the house's roofs (the house being the group of
     touching roofs with the largest area)."""
     roofs = geo["roofs"]
-    boxes = {k: house3d_model.roof_bbox(r) for k, r in roofs.items()}
+    boxes = {k: roof_bbox(r) for k, r in roofs.items()}
     touch = lambda a, b: (
         a[0] <= b[2] + 0.5 and b[0] <= a[2] + 0.5 and a[1] <= b[3] + 0.5 and b[1] <= a[3] + 0.5
     )
@@ -409,7 +461,7 @@ def house_box(geo):
     for k in roofs:
         near = [g for g in groups if any(touch(boxes[k], boxes[j]) for j in g)]
         groups = [g for g in groups if g not in near] + [set().union({k}, *near)]
-    house = max(groups, key=lambda g: sum(house3d_model.roof_area(roofs[k]) for k in g))
+    house = max(groups, key=lambda g: sum(roof_area(roofs[k]) for k in g))
     pts, skipped = [], 0
     for w in geo["walls"]:
         if isinstance(w["top"], str) and w["top"] not in house:
@@ -666,7 +718,7 @@ def write(path, layer):
             raise SystemExit(f"{path}: no private block to put the surroundings after")
         lines[priv[1] + 1 : priv[1] + 1] = [""] + new
     out = "\n".join(lines)
-    problems = house3d_model.validate(house3d_model.parse_layers(out))
+    problems = house3d_cli.text_problems(out)
     if problems:
         raise SystemExit(
             "the new model does not validate, nothing written:\n" + "\n".join(problems)
@@ -682,11 +734,7 @@ def main(argv=None):
     ap.add_argument("--radius", type=float, default=30.0)
     ap.add_argument("--write", action="store_true", help="put the surroundings layer into MODEL")
     a = ap.parse_args(argv)
-    layers = house3d_model.read_layers(a.model)
-    problems = house3d_model.validate(layers)
-    if problems:
-        raise SystemExit("model problems:\n" + "\n".join(problems))
-    model = house3d_model.merge(layers, house3d_model.LAYERS)
+    model = house3d_cli.model(a.model, "all")  # exits with the model's problems
     if "georef" not in model:
         raise SystemExit("the geometry layer has no georef")
     db = sqlite3.connect(f"file:{Path(a.gpkg).resolve()}?mode=ro", uri=True)

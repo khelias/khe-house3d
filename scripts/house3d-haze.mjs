@@ -1,4 +1,4 @@
-// Bakes Foto's horizon haze: downloads each sky's CC0 source .hdr (house3d/assets/sources.json) from
+// Bakes Foto's horizon haze: downloads each sky's CC0 source .hdr (assets/sources.json) from
 // Poly Haven into a fresh SCRATCH, reads it with three's HDRLoader and writes, per sky, HAZE_BINS bins
 // of azimuth of linear RGB: the panorama's row at its clean edge, averaged over HAZE_WIDTH radians of
 // azimuth (v1's horizonAt took 9 taps of it at run time). Also writes V1_REFERENCE, v1's 9 taps at a
@@ -23,7 +23,7 @@ if (existsSync(scratch)) {
 mkdirSync(scratch, { recursive: true });
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const sources = JSON.parse(readFileSync(join(root, 'house3d/assets/sources.json'), 'utf-8')).files;
+const sources = JSON.parse(readFileSync(join(root, 'assets/sources.json'), 'utf-8')).files;
 const headers = { 'User-Agent': 'khe-house3d-haze' };
 const TAPS = 9, SAMPLES = 64, REFERENCE_U = [0.05, 0.3, 0.55, 0.8];
 

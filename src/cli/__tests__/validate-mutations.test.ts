@@ -13,22 +13,13 @@ import type { Mutation } from './mutations.js';
 
 /**
  * Python refuses and v2 accepts: Python's first problem against what it is, and why v2 has no such rule.
- * Closed ones (rects, y pairs, a wall's top over its floor, a point in the lot, outlines, the references
- * between layers, the storeys and the fixtures' places, a run of units' fronts) are in
- * src/core/geometry-rules.ts and storey-rules.ts and so appear nowhere here.
+ * The rules v2 has are in src/core/geometry-rules.ts and storey-rules.ts, whose headers list
+ * them, and so appear nowhere here.
  */
 const GAPS: { rule: RegExp; why: string; example: string }[] = [
-  { rule: /^site\.festive\.icicles\[\d+\]: a point/, why: 'the festive layer (icicle points in the lot and above the ground) is not ported', example: 'fixture-model.md /geometry/site/festive/icicles/0/path/0/0 negate' },
-  { rule: /^site\.festive\.christmas_trees/, why: 'the festive layer (tree position and base) is not ported', example: 'fixture-model.md /geometry/site/festive/christmas_trees/0/pos/0 negate' },
   { rule: /^future item pv: its rectangle is not (inside|on one face)/, why: 'a PV item\'s rectangle on its roof needs the roof faces and a surface sample (pv_face), not ported', example: 'fixture-model.md /geometry/roofs/wingN/outline swap-first-two' },
   { rule: /^future item pv: \d+ panels do not fit/, why: 'the panel packing (panel_fit) is not ported', example: 'fixture-model.md /private/future/items/0/panels plus-1000' },
   { rule: /^car: /, why: 'the car\'s path against its straight line, its room and the drive gate (_validate_car, _validate_drive) is not ported', example: 'fixture-model.md /private/car/path/0 swap-first-two' },
-  { rule: /^surroundings\.(buildings|roads)\[\d+\]\.outline: area/, why: 'the surroundings layer\'s outline areas are not ported', example: 'fixture-model.md /surroundings/surroundings/buildings/0/outline swap-first-two' },
-  { rule: /^walls\[\d+\]\.openings\[\d+\]: glass is a door's strip/, why: 'the door glass strip against the opening\'s width is not ported', example: 'fixture-demo.md /geometry/walls/2/openings/0/w zero' },
-  { rule: /^site\.posts\[\d+\]: braces/, why: 'a post\'s brace directions are not ported', example: 'fixture-demo.md /geometry/site/posts/0/braces/0/0 zero' },
-  { rule: /^site\.gates\[\d+\] and site\.gates\[\d+\] overlap/, why: 'two gates overlapping along their line is not ported', example: 'fixture-model.md /geometry/site/gates double-last' },
-  { rule: /^site\.(props|trees): id .* is not unique/, why: 'the uniqueness of prop and tree ids is not ported', example: 'fixture-model.md /geometry/site/props double-last' },
-  { rule: /^furniture\[\d+\]: a (picture|mirror) hangs on the wall/, why: 'a wall-hung item\'s height over its floor is not ported', example: 'fixture-demo.md /geometry/furniture/23/y/0 zero' },
 ];
 
 /** v2 refuses and Python accepts, by design: the schema describes the format, Python only checks what it reads. */

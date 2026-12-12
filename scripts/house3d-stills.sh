@@ -56,7 +56,7 @@ if [ ! -d "$root/node_modules" ]; then
 fi
 engine=$(git -C "$root" rev-parse HEAD)
 # the engine rendered is the working tree's
-[ -z "$(git -C "$root" status --porcelain -- src schema house3d/assets package.json package-lock.json \
+[ -z "$(git -C "$root" status --porcelain -- src schema assets package.json package-lock.json \
   'scripts/house3d-stills*' scripts/house3d_stills.py)" ] || engine="$engine-dirty"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

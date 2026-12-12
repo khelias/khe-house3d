@@ -8,7 +8,8 @@ import { centred } from '../shapes.js';
 import { bandOf, sink, type LayerBuilder } from './context.js';
 
 export const DOOR_INSET = { w: 0.92, h: 0.96 }, DOOR_GLOW_AT = 0.6;
-const PANE_OUT = 0.03;
+/** How far the red pane stands off each face of the wall. */
+export const DOOR_PANE_OUT = 0.03;
 // RGB tint that multiplies REAL_COLORS.glow (#ffc27a, linear [1, 0.539, 0.195]) into the vivid alert red, DOOR_RED in materials/finishes.ts
 const RED_TINT: readonly [number, number, number] = [1, 0.06, 0.08];
 
@@ -32,10 +33,10 @@ export const buildDoorGlow: LayerBuilder = (ctx) => {
       if ((o.kind !== 'door' && o.kind !== 'glassdoor') || !(o.w > 0) || !(o.h > 0)) return;
       const x = w.a[0] + ux * o.c, z = w.a[1] + uz * o.c, y0 = s.floor + (o.sill ?? 0);
       const ref = `door:${wi}.${oi}`;
-      ctx.doors.push({ ref, x, z, at: [x, y0 + o.h * DOOR_GLOW_AT, z], storey: s.index, band, w: o.w, h: o.h, y0, turn });
+      ctx.doors.push({ ref, x, z, at: [x, y0 + o.h * DOOR_GLOW_AT, z], storey: s.index, band, w: o.w, h: o.h, y0, turn, t: thick });
       const W = o.w * DOOR_INSET.w, H = o.h * DOOR_INSET.h;
       for (const side of [-1, 1] as const) {
-        const geo = centred(new PlaneGeometry(W, H).translate(0, H / 2, side * (thick / 2 + PANE_OUT)).rotateY(turn).translate(x, y0, z));
+        const geo = centred(new PlaneGeometry(W, H).translate(0, H / 2, side * (thick / 2 + DOOR_PANE_OUT)).rotateY(turn).translate(x, y0, z));
         const n = geo.attributes.position!.count;
         const col = new Float32Array(n * 3);
         for (let i = 0; i < n; i++) {

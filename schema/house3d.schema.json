@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://khe.ee/schema/house3d.schema.json",
   "title": "house3d model",
-  "description": "A house3d model as scripts/house3d_model.py merges its layers (geometry, rooms, private, showcase, surroundings). Objects stay open where that script ignores unknown keys; the cross-field rules are in src/core/validate.ts.",
+  "description": "A house3d model with its layers merged (geometry, rooms, private, showcase, surroundings), as `house3d model` gives it. Objects stay open where the format ignores unknown keys; the cross-field rules are in src/core/validate.ts.",
   "type": "object",
   "properties": {
     "units": {

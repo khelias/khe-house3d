@@ -2,23 +2,18 @@
 // The v2 core against the engine it replaces: v1's own functions (house3d/), called on the same
 // made-up houses, must agree with the TypeScript ones to 1e-9; the layer merge must be exactly
 // scripts/house3d_model.py's; the privacy scan must find what house3d_viewer.py --scan finds.
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, test, vi } from 'vitest';
+import { afterAll, describe, expect, test } from 'vitest';
 import * as core from '../index.js';
 import type { HouseModel, Layers, Roof, Vec2 } from '../index.js';
-import { FIXTURES, ROOT, close, fixturePath, fixtureText, python } from './helpers.js';
+import { frozen, frozenModule } from './frozen.js';
+import { FIXTURES, close, fixturePath, fixtureText, python } from './helpers.js';
 
 type Fn = (...args: any[]) => any;
-const url = (p: string) => new URL(`../../../house3d/${p}`, import.meta.url).href;
-// house3d.js starts loading its layers when imported, which Node's resolution cannot do through vite and says so
-const noise = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-const [v1, sun1, building1, future1] = (await Promise.all(
-  ['house3d.js', 'scene/sun.js', 'scene/layers/building.js', 'scene/layers/future.js'].map((p) => import(/* @vite-ignore */ url(p))),
-)) as Record<string, Fn>[] as [Record<string, Fn>, Record<string, Fn>, Record<string, Fn>, Record<string, Fn>];
-noise.mockRestore();
+// v1's house3d.js, scene/sun.js, scene/layers/building.js and scene/layers/future.js, frozen
+const [v1, sun1, building1, future1] = [frozenModule(), frozenModule(), frozenModule(), frozenModule()] as [Record<string, Fn>, Record<string, Fn>, Record<string, Fn>, Record<string, Fn>];
 
 const worst = { value: 0, where: '' };
 /** v1's and v2's answers on separate copies of the input: they agree, and neither changed it. */
@@ -203,7 +198,7 @@ describe('the sun', () => {
   });
   test('real light over every altitude', () => {
     for (let alt = -20; alt <= 90; alt += 0.25) agree(`realLight ${alt}`, sun1.realLight!(alt), core.realLight(alt));
-    expect(core.LOW_SUN).toBe(sun1.LOW_SUN);
+    expect(core.LOW_SUN).toBe('#ffcf9e'); // v1 scene/sun.js LOW_SUN
   });
   test('season and PV output', () => {
     for (const [y, mo, d] of [[2026, 9, 31], [2026, 10, 1], [2026, 2, 31], [2026, 3, 1], [2027, 0, 1], [2026, 11, 31]] as const) {
@@ -231,17 +226,8 @@ describe('privacy scan against house3d_viewer.py --scan', () => {
   };
 
   /** What the Python scan reports for a model file over a text, as sorted "line: label" strings. */
-  function pythonScan(modelFile: string, text: string): string[] {
-    const target = join(dir, 'text.txt');
-    writeFileSync(target, text);
-    let out: string;
-    try {
-      out = execFileSync('python3', ['-I', 'scripts/house3d_viewer.py', '--scan', modelFile, target], { cwd: ROOT, encoding: 'utf-8' });
-    } catch (e) {
-      out = (e as { stdout: string }).stdout;
-    }
-    return out.split(/\r?\n/).filter((l) => l.startsWith(`${target}:`)).map((l) => l.slice(target.length + 1)).sort();
-  }
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const pythonScan = (modelFile: string, text: string): string[] => frozen<string[]>();
   const tsScan = (model: HouseModel, text: string) => core.scanTextForPrivateData(model, text).map((h) => `${h.line}: ${h.label}`).sort();
 
   // a variant of the one-storey house whose georef origins end in .5, one above an odd whole metre and one above an even,

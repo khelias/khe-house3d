@@ -1,14 +1,10 @@
 // Validates a house model: the JSON Schema (precompiled, no runtime dependency) for the shape of
-// every field, then the cross-field rules a schema cannot say. The rules are a subset of
-// scripts/house3d_model.py's validate(), and the Python validator stays the reference for every
-// check here. What a kind needs or may not carry (a window's sill, a gate's slide or opens, a
+// every field, then the cross-field rules a schema cannot say. The rules were ported from the Python
+// validator (scripts/house3d_model.py until 0.2.0), whose verdicts on mutated houses the mutation test
+// keeps frozen. What a kind needs or may not carry (a window's sill, a gate's slide or opens, a
 // wall fixture's face, a PV item's fields, a fitted item's along and fronts and so on) is if/then
-// rules in the schema; geometry-rules.ts holds the cheap geometric ones (rects, y pairs, a wall's top
-// over its floor, a point in the lot, an outline crossing itself, the references between layers).
-// storey-rules.ts has the storeys' cuts, a room below ground and the fixtures' places. Not ported:
-// the heavier geometry checks (fronts summing to the item's size, a PV item's rectangle on its roof
-// and its panels fitting, a car's path against its room and the gate, the festive items, the
-// surroundings' areas); src/cli/__tests__/validate-mutations.test.ts lists them with the mutation run.
+// rules in the schema; the geometric ones are in geometry-rules.ts and storey-rules.ts, which list
+// them, and src/cli/__tests__/validate-mutations.test.ts lists the Python rules not ported, with why.
 import schemaValidator from './generated/schema-validator.js';
 import { geometryRules } from './geometry-rules.js';
 import { storeyRules } from './storey-rules.js';
