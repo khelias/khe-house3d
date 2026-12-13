@@ -36,6 +36,8 @@ const modelText = modelUrl ? await (await fetch(modelUrl)).text() : null;
 
 const events: string[] = [];
 const log = (e: string): void => { events.push(e); };
+// onProgress's values and the first frame, in the order they came (tests/pictures/runtime-api.spec.ts), one list per mount
+let progress: string[] = [];
 let viewer: LiveViewer | null = null, token = 0, stats = 0;
 
 async function show(): Promise<void> {
@@ -47,6 +49,7 @@ async function show(): Promise<void> {
   const level = query.get('level');
   const padLights = query.get('lights') ? Number(query.get('lights')) : undefined;
   let mounted = false;
+  const order: string[] = (progress = []);
   const v = await createViewer(el('view'), modelText ?? FIXTURES[fixtureSel.value] ?? demo, {
     theme: themeSel.value as 'simple' | 'real' | 'photo',
     assets: 'photo-assets/',
@@ -61,6 +64,8 @@ async function show(): Promise<void> {
     trackTimestamp: query.get('timestamps') === '1',
     ...(query.has('clustered') && { clustered: query.get('clustered') === '1' }),
     ...(padLights !== undefined && { padLights }),
+    onProgress: (d) => order.push(`p:${d}`),
+    onFirstFrame: () => order.push('first'),
     onIdle: () => { if (mounted) (window as unknown as { __ready?: boolean }).__ready = true; },
     // the callbacks the browser tests read: tests/pictures/runtime-api.spec.ts
     onRoom: (id) => log(`room:${String(id)}`),
@@ -205,4 +210,4 @@ function classAt(x: number, y: number): { cls: string; y: number } | null {
   return null;
 }
 
-Object.assign(window, { runtime: { classAt, get viewer() { return viewer; }, events, measureFrames, measureNextFrame } });
+Object.assign(window, { runtime: { classAt, get viewer() { return viewer; }, events, get progress() { return progress; }, measureFrames, measureNextFrame } });

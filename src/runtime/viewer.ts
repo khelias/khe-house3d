@@ -23,6 +23,7 @@ import { OVERLAY_STYLE, createOverlay, type Overlay, type OverlayChip, type Over
 import { icon } from './icons.js';
 import { carWins, pickFeature, pickRoom, tapAction, type Tap } from './picking.js';
 import { SKY_ALT, createRig, sunVector, type Rig } from './rig.js';
+import { createProgress, mountStages, type ProgressTracker } from './progress.js';
 import { createStudioRig, type StudioRig } from './studio.js';
 import { RoomTints } from './rooms.js';
 import { seasonOf, type SeasonChoice } from './season.js';
@@ -120,6 +121,11 @@ export interface ViewerOptions {
   clustered?: boolean;
   /** Dev-only measurement hook: pads real lights up to this count at the anchors' positions. */
   padLights?: number;
+  /**
+   * How far the mount has got, 0..1, as the stages it really runs (graphics, Foto's files, the scene build, the shader compiles, the warm draw) share it
+   * by expected time: never down, 1 just before `onFirstFrame`, and never after `createViewer` throws or the no-graphics viewer returns (that one reports 1 once).
+   */
+  onProgress?: (done: number) => void;
   onFirstFrame?: () => void;
   onIdle?: () => void;
   onTap?: (tap: Tap) => void;
@@ -231,11 +237,11 @@ export type Viewer = LiveViewer | FailedViewer;
 
 const FOV = 38, POLAR_CAP = 1.38;
 
-async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURenderer, overcast: boolean): Promise<Theme> {
+async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURenderer, overcast: boolean, onFile: ((settled: number, total: number) => void) | undefined): Promise<Theme> {
   if (name === 'simple') return new SimpleTheme();
   if (name === 'real') return new RealTheme();
   if (!o.assets) throw new Error('the photo theme needs options.assets, its assets base URL');
-  return PhotoTheme.load(o.assets, { quality: o.quality ?? 'high', renderer, skies: overcast ? ['day', 'dusk', 'overcast'] : ['day', 'dusk'] });
+  return PhotoTheme.load(o.assets, { quality: o.quality ?? 'high', renderer, skies: overcast ? ['day', 'dusk', 'overcast'] : ['day', 'dusk'], ...(onFile && { onFile }) });
 }
 
 const FOCUS_SPAN = 7, FOCUS_S = 0.6, PICTURE_FADE_MS = 1000, SUN_TICK_MS = 60_000;
@@ -270,6 +276,16 @@ function failedViewer(el: HTMLElement, message: string): FailedViewer {
  * starts it returns a `failed` viewer that shows `options.noWebGL` and does nothing.
  */
 export async function createViewer(el: HTMLElement, source: HouseModel | string, options: ViewerOptions = {}): Promise<Viewer> {
+  const progress = createProgress(options.onProgress);
+  try {
+    return await mountViewer(el, source, options, progress);
+  } catch (e) {
+    progress.stop();
+    throw e;
+  }
+}
+
+async function mountViewer(el: HTMLElement, source: HouseModel | string, options: ViewerOptions, progress: ProgressTracker): Promise<Viewer> {
   const loaded = typeof source === 'string' ? loadModel(source) : source;
   const model: HouseModel = options.surroundings ? { ...loaded, surroundings: options.surroundings } : loaded;
   const studio = options.stage === 'studio' && (options.theme ?? 'real') !== 'simple';
@@ -283,6 +299,11 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   const governor = adaptive ? new Governor({ deviceRatio, startIndex: startLevel(deviceRatio, hint).index }) : null;
   let level: Level | null = governor ? governor.level : null;
 
+  // the stages this mount runs (progress.ts); whether the scene has season batches is a guess until it is compiled
+  const warm = options.warmUp !== false;
+  const stagesFor = (seasonal: boolean): void => progress.plan(mountStages({ theme: themeName, studio, warm, seasonal }));
+  stagesFor(themeName !== 'simple' && !studio);
+  progress.begin('graphics');
   let renderer: WebGPURenderer;
   try {
     renderer = new WebGPURenderer({
@@ -293,8 +314,10 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     await renderer.init();
   } catch (e) {
     console.warn('house3d: no graphics', e);
+    progress.finish();
     return failedViewer(el, options.noWebGL ?? 'See seade ei toeta WebGL-i, mistõttu 3D-vaadet ei saa näidata.');
   }
+  progress.end('graphics');
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
   const webgl2 = backend === 'WebGL2';
   renderer.setPixelRatio(level ? level.pixelRatio : Math.min(deviceRatio, 2));
@@ -304,9 +327,18 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   // the season is settled before the theme loads, so winter's overcast panorama is fetched with the others and summer's never is
   const season0 = options.off?.includes('winter') ? 'summer' : seasonOf(options.season ?? 'auto');
   let weather: Weather | null = options.weather ?? null, disposed = false;
-  const theme = await themeOf(themeName, options, renderer, needsOvercast(season0 === 'winter', weather));
+  progress.begin('files');
+  const theme = await themeOf(themeName, options, renderer, needsOvercast(season0 === 'winter', weather), !options.onProgress ? undefined : (settled, total) => {
+    if (total === 0) progress.drop('files');
+    else progress.set('files', settled / total);
+  });
+  progress.end('files');
+  progress.begin('build');
   const compiled = compileScene(model, { ...theme.compile, ...(options.tufts === false && { tufts: false }), ...(studio && { stage: 'studio' as const }) });
   const assembled = assembleScene(compiled, theme);
+  // the season's second compile runs only for a scene with season batches: now it is known
+  const seasonal = compiled.batches.some((b) => b.season);
+  stagesFor(seasonal);
   assembled.setSeason(season0);
   const scene = new Scene();
   scene.add(assembled.root);
@@ -558,6 +590,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     if (!pictureOn || first) void renderer.render(scene, camera);
     if (first) {
       first = false;
+      progress.finish();
       options.onFirstFrame?.();
     }
     return moving;
@@ -702,9 +735,10 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('wheel', onWheel, { passive: true });
 
+  progress.end('build');
   // the first draw compiles the pipelines the future group and the fades would otherwise build on first use
   const futureOn = layerOn.get('future') ?? false;
-  if (options.warmUp !== false) {
+  if (warm) {
     if (compiled.groups.includes('future')) assembled.setGroup('future', true);
     // the car, and the flakes, are compiled before they first show
     if (carRig && carRig.state === 'away') assembled.setGroup('car', true);
@@ -717,14 +751,22 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
       applySun(sunAlt);
     }
     // both seasons' batches, so a season switch builds no pipeline (the materials are shared, the shadow passes are not)
-    if (compiled.batches.some((b) => b.season)) {
+    if (seasonal) {
       const shown = assembled.season;
       assembled.setSeason(shown === 'summer' ? 'winter' : 'summer');
+      progress.begin('compile-season');
       await renderer.compileAsync(scene, camera);
+      progress.end('compile-season');
       assembled.setSeason(shown);
     }
+    progress.begin('compile');
     await renderer.compileAsync(scene, camera);
-    if (lit) await assembled.warmFades(() => renderer.compileAsync(scene, camera));
+    progress.end('compile');
+    if (lit) {
+      progress.begin('fades');
+      await assembled.warmFades(() => renderer.compileAsync(scene, camera));
+      progress.end('fades');
+    }
   }
   if (theme instanceof PhotoTheme) options.onLook?.();
   updateSun();
@@ -732,7 +774,8 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
   // binds it, a stall of a frame or more when Tulevik is switched on. So one draw now, with the sun's light and sky set
   // (they change Foto's shaders), the warm-up's groups shown and every batch in it whether in view or not, through one
   // pixel that the first frame draws over
-  if (options.warmUp !== false) {
+  if (warm) {
+    progress.begin('draw');
     const culled: Object3D[] = [];
     scene.traverse((o) => { if ((o as Mesh).isMesh && o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
     const viewport = renderer.getViewport(new Vector4()), scissor = renderer.getScissor(new Vector4()), scissorOn = renderer.getScissorTest();
@@ -744,6 +787,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     renderer.setScissor(scissor);
     renderer.setViewport(viewport);
     culled.forEach((o) => { o.frustumCulled = true; });
+    progress.end('draw');
   }
   if (compiled.groups.includes('future')) assembled.setGroup('future', futureOn);
   if (carRig && carRig.state === 'away') assembled.setGroup('car', false);
@@ -914,6 +958,7 @@ export async function createViewer(el: HTMLElement, source: HouseModel | string,
     quality: () => ({ level, frameMs: [...times].sort((a, b) => a - b)[times.length >> 1] ?? 0 }),
     dispose() {
       disposed = true;
+      progress.stop();
       clearInterval(sunTimer);
       pictures.slice().forEach((img) => img.remove());
       loop.stop();

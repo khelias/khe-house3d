@@ -16,6 +16,7 @@ less; v1's getters are methods here.
 | `options.lights` (`'real'`, `'glow'`), `tufts`, `snowfall`, `car`, `surroundings`, `labels`, `noWebGL` | the same; `surroundings` replaces the model's own layer, `car` is the state at the start (`away`, `parked`, `arrive`), not a profile: the car is in the model |
 | `options.ao`, `options.bake` | accepted and ignored: v2 draws its own shadows and reads no bake |
 | `options.onMarker`, `onRoom` (`null` on an empty tap), `onMode`, `onFeature`, `onCar`, `onSun`, `onLook`, `onHome`, `onBusy`, `onFirstFrame`, `onIdle` | the same names |
+| (none) | `options.onProgress(done)`, new in 0.2.1: how far the mount has got, `done` in 0..1, never down, from the stages it really runs (graphics, Foto's files, the scene build, the shader compiles, the warm draw) by their expected time; 1 comes just before `onFirstFrame`, and after a throw nothing comes (the no-graphics viewer reports 1 once) |
 | `setSun({lat, lon, bearing})` | `setSun(place)`, with the minute tick while live; `setSun(null)` gives the fixed sun back |
 | `sun` (`{alt, dir, time}` or null) | `sun()` |
 | `setTime(date \| null)`, `time` | `setTime(date \| null)`, `time()` |

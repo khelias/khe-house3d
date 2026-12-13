@@ -127,27 +127,33 @@ export class PhotoTheme extends LitTheme {
    * to load is left out; the theme always comes back. `flatSky` skips the panoramas and draws the sky from the haze.
    * `skies` (default day and dusk) are the panoramas fetched now, the others come with `loadSky`.
    * `props` (default: every kind) are the glTF props loaded with their maps; a kind whose model or a colour map fails keeps its shapes.
+   * `onFile` is told how many of the files have settled (loaded or failed) out of how many there are: `(0, total)` before the first request, `(0, 0)` when there are none (no KTX2 support).
    */
   static async load(
     base: string,
-    { quality = 'high', renderer, flatSky = false, props = PROP_KINDS, skies: wanted = ['day', 'dusk'] }: { quality?: Quality; renderer: WebGPURenderer; flatSky?: boolean; props?: readonly string[]; skies?: readonly SkyName[] },
+    { quality = 'high', renderer, flatSky = false, props = PROP_KINDS, skies: wanted = ['day', 'dusk'], onFile }: { quality?: Quality; renderer: WebGPURenderer; flatSky?: boolean; props?: readonly string[]; skies?: readonly SkyName[]; onFile?: (settled: number, total: number) => void },
   ): Promise<PhotoTheme> {
     const root = base.endsWith('/') ? base : `${base}/`;
     let loader: KTX2Loader;
     try {
       loader = new KTX2Loader().setTranscoderPath(`${root}basis/`).detectSupport(renderer);
     } catch {
+      onFile?.(0, 0);
       return new PhotoTheme({ quality });
     }
-    const get = (file: string): Promise<Texture | null> => loader.loadAsync(root + file).catch(() => null);
+    let settled = 0, total = 0;
+    const counted = <T>(p: Promise<T>): Promise<T> => (onFile ? p.finally(() => onFile(++settled, total)) : p);
+    const get = (file: string): Promise<Texture | null> => counted(loader.loadAsync(root + file).catch(() => null));
     const kinds = props.filter((k) => MODELS[k]), modelMaps = modelMapFiles(kinds, quality === 'high');
     const files = photoFiles(quality === 'high'), skyNames: readonly SkyName[] = flatSky ? [] : wanted;
     // the card files, whichever props are asked for (a prop's needles and fronds are layers of the card array)
     const cardFiles = CARD_FILES.filter((f) => !modelMaps.includes(f));
     const gltf = new GLTFLoader();
+    total = files.length + skyNames.length + modelMaps.length + kinds.length + cardFiles.length;
+    onFile?.(0, total);
     const [maps, skies, partMaps, gltfs, cardMaps] = await Promise.all([
       Promise.all(files.map(get)), Promise.all(skyNames.map((s) => get(SKIES[s].file))), Promise.all(modelMaps.map(get)),
-      Promise.all(kinds.map((k) => gltf.loadAsync(root + modelFile(k)).catch(() => null))), Promise.all(cardFiles.map(get)),
+      Promise.all(kinds.map((k) => counted(gltf.loadAsync(root + modelFile(k)).catch(() => null)))), Promise.all(cardFiles.map(get)),
     ]);
     loader.dispose();
     const textures: Record<string, Texture> = {};

@@ -137,6 +137,8 @@ test('with neither WebGPU nor WebGL2 the viewer is the failed stub with the mess
   await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&panel=0');
   await expect(page.locator('.h3d-fallback')).toContainText('WebGL');
   expect(await page.evaluate(() => (window as unknown as Win).runtime.viewer)).toBeNull();
+  // the failed start reports 1 once, and the first frame never comes
+  expect(await page.evaluate(() => (window as unknown as { runtime: { progress: string[] } }).runtime.progress)).toEqual(['p:1']);
 });
 
 // the marker overlay's hit rectangles, seen in a browser: a tap on a marker's own rectangle is a marker tap, not a room's or nothing's
@@ -151,4 +153,24 @@ test('a tap on a marker takes its rectangle', async ({ page }) => {
   const before = (await events(page)).filter((e) => e.startsWith('marker:')).length;
   await page.mouse.click(8, 8);
   expect((await events(page)).filter((e) => e.startsWith('marker:')).length).toBe(before);
+});
+
+test('onProgress rises to 1 just before the first frame, on the studio stage and in Foto', async ({ page }) => {
+  test.setTimeout(240_000);
+  for (const query of ['theme=real&stage=studio', 'theme=photo']) {
+    // `open` fixes the theme to Päris, so the page is opened here
+    await page.setViewportSize(DESKTOP);
+    await page.goto(`/runtime.html?fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&season=summer&${query}`);
+    await page.waitForFunction(() => (window as unknown as Win).__ready === true, null, { timeout: 90_000 });
+    const order = await page.evaluate(() => [...(window as unknown as { runtime: { progress: string[] } }).runtime.progress]);
+    const values = order.filter((e) => e.startsWith('p:')).map((e) => Number(e.slice(2)));
+    expect(values.length, query).toBeGreaterThan(3);
+    for (let i = 1; i < values.length; i++) expect(values[i]!, query).toBeGreaterThan(values[i - 1]!);
+    expect(values.at(-1), query).toBe(1);
+    expect(values.filter((v) => v === 1), query).toHaveLength(1);
+    // the 1 is the last report and comes just before the first frame, which is the last entry
+    expect(order.at(-2), query).toBe('p:1');
+    expect(order.at(-1), query).toBe('first');
+    expect(order.filter((e) => e === 'first'), query).toHaveLength(1);
+  }
 });
