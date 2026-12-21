@@ -18,8 +18,8 @@ The engine is v2, in TypeScript, since 0.2.0 replaced v1 (the plain-JavaScript
 ## Commands
 
 - Setup once after cloning: `npm ci` (Node 26), and for the lint of the Python
-  tools in `scripts/` `python3 -m venv .venv && .venv/bin/pip install ruff==0.17.0`
-  (the version `ci.yml` pins; `.venv/Scripts` on Windows).
+  tools in `scripts/` `python3 -m venv .venv && .venv/bin/pip install "$(grep -m1 -o 'ruff==[0-9.]*' .github/workflows/ci.yml)"`
+  (the version `ci.yml` pins, which Renovate bumps; `.venv/Scripts` on Windows).
 - `bash scripts/check.sh` is the whole check: `bash -n` on every
   `scripts/*.sh`, `npm run check` (typecheck, ESLint, the Vitest suite, the
   package build), the stills tests over that build, the privacy scan through the
