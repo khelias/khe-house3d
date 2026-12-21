@@ -216,7 +216,8 @@ test('an orbit draws once a frame', async ({ page }) => {
 test('an orbit with the car driving in draws once a frame plus the shadow pass', async ({ page }) => {
   test.setTimeout(150_000);
   await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0&season=winter&sun=-8&car=away');
-  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  // the stats line is up once the viewer is mounted; __ready waits out the opening animation, which passes 60 s on a slow runner
+  await page.waitForFunction(() => /quality:/.test(document.getElementById('stats')?.textContent ?? ''), null, { timeout: 80_000 });
   await page.evaluate(() => {
     const w = window as unknown as { runtime: { viewer: { renderer: { render: (...a: unknown[]) => unknown } } }; __draws: number; __perFrame: number[]; __count: boolean };
     const r = w.runtime.viewer.renderer, render = r.render.bind(r);
