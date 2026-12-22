@@ -6,10 +6,14 @@ import { Texture } from 'three';
 const asked: string[] = [];
 const waiting = new Map<string, (t: Texture) => void>();
 let hold = false;
+let supported = true;
 vi.mock('three/addons/loaders/KTX2Loader.js', () => ({
   KTX2Loader: class {
     setTranscoderPath(): this { return this; }
-    detectSupport(): this { return this; }
+    detectSupport(): this {
+      if (!supported) throw new Error('no compressed formats');
+      return this;
+    }
     dispose(): void { /* nothing to free */ }
     loadAsync(url: string): Promise<Texture> {
       const file = url.slice(url.lastIndexOf('/') + 1);
@@ -22,10 +26,10 @@ vi.mock('three/addons/loaders/KTX2Loader.js', () => ({
 }));
 vi.mock('three/addons/loaders/GLTFLoader.js', () => ({ GLTFLoader: class { loadAsync(): Promise<never> { return Promise.reject(new Error('missing')); } } }));
 
-const { PhotoTheme } = await import('../photo/index.js');
+const { PhotoTheme, PROP_KINDS } = await import('../photo/index.js');
 const renderer = { isWebGPURenderer: true, hasFeature: () => false } as unknown as WebGPURenderer;
 
-afterEach(() => { asked.length = 0; waiting.clear(); hold = false; });
+afterEach(() => { asked.length = 0; waiting.clear(); hold = false; supported = true; });
 
 describe('PhotoTheme skies', () => {
   test('a summer load fetches the day and dusk panoramas only', async () => {
@@ -58,5 +62,24 @@ describe('PhotoTheme skies', () => {
     expect(await flat.loadSky('overcast', renderer)).toBe(false);
     expect(await new PhotoTheme().loadSky('overcast', renderer)).toBe(false);
     expect(asked.filter((f) => f.startsWith('sky-'))).toEqual([]);
+  });
+});
+
+describe('PhotoTheme load progress', () => {
+  test('counts every file once, the ones that fail too, and is told the total before the first', async () => {
+    const seen: [number, number][] = [];
+    await PhotoTheme.load('http://localhost/assets', { quality: 'low', renderer, onFile: (settled, total) => seen.push([settled, total]) });
+    const total = seen[0]![1];
+    // the textures asked for, and one model per prop, which the other loader fetches
+    expect(total).toBe(asked.length + PROP_KINDS.length);
+    expect(seen).toEqual(Array.from({ length: total + 1 }, (_, i) => [i, total]));
+  });
+
+  test('without the compressed formats it says there is nothing to load', async () => {
+    supported = false;
+    const seen: [number, number][] = [];
+    await PhotoTheme.load('http://localhost/assets', { quality: 'low', renderer, onFile: (settled, total) => seen.push([settled, total]) });
+    expect(seen).toEqual([[0, 0]]);
+    expect(asked).toEqual([]);
   });
 });
