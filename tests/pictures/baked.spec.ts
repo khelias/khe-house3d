@@ -57,7 +57,7 @@ test('the baked house lifts its roof and takes taps on the car and a room', asyn
 
   const room = await page.evaluate(() => {
     const { viewer: v } = (window as unknown as Win).runtime, r = v.model.rooms[0]!, [x0, z0, x1, z1] = r.rects[0]!;
-    const p = v.camera.position.clone().set((x0 + x1) / 2, 1.2, (z0 + z1) / 2).project(v.camera);
+    const p = v.camera.position.clone().set((x0 + x1) / 2, 0.02, (z0 + z1) / 2).project(v.camera);
     return { id: r.id, x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight };
   });
   await page.mouse.click(room.x, room.y);

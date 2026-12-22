@@ -107,9 +107,9 @@ export class BakedTheme extends LitTheme {
     return c(this.head.bg.day).lerp(c(this.head.bg.night), night);
   }
 
-  /** The lights alone; a future item is not in a bake, so its lights are not drawn either. */
+  /** The lights alone; a future item is not in a bake, so its lights are not drawn either, and a camera's fan lies under the snow. */
   drawn(b: Pick<Batch, 'class' | 'group'>): boolean {
-    return b.class.split(':')[0] === 'glow' && b.group !== 'future';
+    return b.class.split(':')[0] === 'glow' && b.group !== 'future' && b.group !== 'fans';
   }
 
   /** The LEDs' wash on the wall is in the pictures: added again, black adds nothing. */

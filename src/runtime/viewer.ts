@@ -240,7 +240,7 @@ export type Viewer = LiveViewer | FailedViewer;
 
 const FOV = 38, POLAR_CAP = 1.38;
 
-/** What a theme's name alone settles, before it loads: files to fetch, the lens, real lights at night, the one season it draws where it has no other, and whether it leaves out what a bake does not hold (the future items and the surroundings), so no tap meets them. */
+/** What a theme's name alone settles, before it loads: files to fetch, the lens, real lights at night, the one season it draws where it has no other, and whether it leaves out what a bake does not hold (the future items, the surroundings and the camera fans), so no tap or switch meets them. */
 const LOOKS: Record<ThemeName, { files: boolean; fov: number; realLights: boolean; season?: Season; lotAlone?: true }> = {
   simple: { files: false, fov: FOV, realLights: false },
   real: { files: false, fov: FOV, realLights: true },
@@ -414,7 +414,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   scene.add(lights.root);
 
   const levels = new Levels(assembled, compiled.bands, options.level !== undefined ? options.level : options.mode === 'open' ? Math.max(0, compiled.bands - 1) : null);
-  const layerOn = new Map<GroupLayer, boolean>(GROUP_IDS.filter((g) => !GROUPS_OFF_LIST.includes(g) && compiled.groups.includes(g)).map((g): [GroupLayer, boolean] => [g as GroupLayer, g !== 'fans']));
+  const layerOn = new Map<GroupLayer, boolean>(GROUP_IDS.filter((g) => !GROUPS_OFF_LIST.includes(g) && !(look.lotAlone && g === 'fans') && compiled.groups.includes(g)).map((g): [GroupLayer, boolean] => [g as GroupLayer, g !== 'fans']));
   // winter is the season, drawn by a lit theme; Simple has no winter part
   const hasWinter = lit && !look.season && compiled.batches.some((b) => b.season === 'winter');
   for (const id of options.off ?? []) if (id !== 'markers' && id !== 'winter' && layerOn.has(id)) layerOn.set(id, false);

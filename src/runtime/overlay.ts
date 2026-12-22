@@ -12,17 +12,21 @@ export const OVERLAY_STYLE = `
 .h3d-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; touch-action: none; }
 .h3d-marker { position: absolute; left: 0; top: 0; pointer-events: none;
   display: flex; align-items: center; justify-content: center; gap: 6px;
-  height: 40px; min-width: 40px; padding: 0 12px 0 10px; box-sizing: border-box; border-radius: 20px;
-  border: 0.5px solid rgba(255, 255, 255, 0.3); background: var(--h3d-fill); color: var(--h3d-ink);
-  font: 600 13px/1 var(--h3d-ui); font-variant-numeric: tabular-nums; cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  height: 26px; min-width: 26px; padding: 0 9px; box-sizing: border-box; border-radius: 13px;
+  border: 0.5px solid rgba(255, 255, 255, 0.22); background: var(--h3d-fill); color: var(--h3d-ink);
+  font: 600 12px/1 var(--h3d-ui); font-variant-numeric: tabular-nums; cursor: pointer;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
   transition: background-color .2s, color .2s; will-change: transform; }
-.h3d-marker svg { width: 19px; height: 19px; flex: none; }
-.h3d-marker.round { width: 40px; padding: 0; }
-.h3d-marker.cam { border-radius: 13px; color: #10131a; background: rgba(255, 255, 255, 0.92); border-color: #fff; }
-.h3d-marker.on { color: #2b1d00; background: var(--h3d-amber); border-color: rgba(255, 255, 255, 0.6); box-shadow: 0 4px 18px rgba(255, 190, 90, 0.45); }
-.h3d-marker.alert { color: #280500; background: var(--h3d-alert); border-color: rgba(255, 255, 255, 0.6); box-shadow: 0 4px 18px rgba(255, 90, 76, 0.5); }
-.h3d-marker.off { color: rgba(255, 255, 255, 0.55); background: var(--h3d-fill); border: 1px dashed rgba(255, 255, 255, 0.45); box-shadow: none; }
+.h3d-marker svg { width: 14px; height: 14px; flex: none; }
+.h3d-marker.round { width: 26px; padding: 0; }
+.h3d-marker:not(.round):not(.on):not(.alert) svg { display: none; }
+.h3d-marker.cam { border-radius: 9px; }
+.h3d-marker.on, .h3d-marker.alert { height: 34px; min-width: 34px; padding: 0 12px 0 10px; border-radius: 17px; border-color: rgba(255, 255, 255, 0.6); font-size: 13px; }
+.h3d-marker.on.round:not(.dot), .h3d-marker.alert.round:not(.dot) { width: 34px; padding: 0; }
+.h3d-marker.on svg, .h3d-marker.alert svg { width: 18px; height: 18px; }
+.h3d-marker.on { color: #2b1d00; background: var(--h3d-amber); box-shadow: 0 4px 18px rgba(255, 190, 90, 0.45); }
+.h3d-marker.alert { color: #280500; background: var(--h3d-alert); box-shadow: 0 4px 18px rgba(255, 90, 76, 0.5); }
+.h3d-marker.off { color: rgba(255, 255, 255, 0.55); border: 1px dashed rgba(255, 255, 255, 0.45); box-shadow: none; }
 .h3d-marker.sel { outline: 3px solid var(--h3d-line); outline-offset: 2px; }
 .h3d-marker.pulse::after { content: ""; position: absolute; inset: -6px; border-radius: 26px;
   border: 1.5px solid var(--h3d-amber); animation: h3d-ring 1.2s ease-out infinite; }
@@ -37,26 +41,26 @@ export const OVERLAY_STYLE = `
 .h3d-marker.ghost.sel { outline: none; }
 .h3d-marker.ghost:focus-visible { outline: 2px solid var(--h3d-amber); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .h3d-marker.pulse::after { animation: none; opacity: .6; } }
-.h3d-label { position: absolute; left: 0; top: 0; padding: 5px 9px; border-radius: 11px; font: 600 12px/1 var(--h3d-ui);
-  background: var(--h3d-fill); color: var(--h3d-ink); white-space: nowrap; pointer-events: none; will-change: transform; }
-.h3d-marker.dot { width: 12px; min-width: 12px; height: 12px; padding: 0; border: 2px solid var(--h3d-ink); border-radius: 6px; font-size: 0; gap: 0; transition: none; }
+.h3d-label { position: absolute; left: 0; top: 0; padding: 2px 4px; font: 600 13px/1.2 var(--h3d-ui); color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 8px rgba(0, 0, 0, 0.7); white-space: nowrap; pointer-events: none; will-change: transform; }
+.h3d-marker.dot { width: 12px; min-width: 12px; height: 12px; padding: 0; border: 1.5px solid rgba(255, 255, 255, 0.45); border-radius: 6px; font-size: 0; gap: 0; transition: none; }
 .h3d-marker.dot > * { display: none; }
 .h3d-marker.dot.off { border: 2px dashed rgba(255, 255, 255, 0.45); }
 .h3d-marker.dot.pulse::after { inset: -5px; border-radius: 11px; }
-.h3d-chip { position: absolute; left: 0; top: 0; pointer-events: none; display: flex; align-items: center; gap: 7px;
-  height: 32px; padding: 0 12px; box-sizing: border-box; border-radius: 16px; white-space: nowrap; cursor: pointer;
-  border: 0.5px solid rgba(255, 255, 255, 0.28); background: var(--h3d-fill); color: var(--h3d-ink);
-  font: 600 12px/1 var(--h3d-ui); font-variant-numeric: tabular-nums; will-change: transform; transition: border-color .2s;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
-.h3d-chip .nm { color: rgba(255, 255, 255, 0.65); }
+.h3d-chip { position: absolute; left: 0; top: 0; pointer-events: none; display: flex; align-items: center; gap: 6px;
+  height: 24px; padding: 0 5px; box-sizing: border-box; border: 0; border-radius: 12px; background: none; white-space: nowrap; cursor: pointer;
+  color: #fff; font: 600 13px/1 var(--h3d-ui); font-variant-numeric: tabular-nums; will-change: transform;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 8px rgba(0, 0, 0, 0.7); }
 .h3d-chip .pt { display: flex; align-items: center; gap: 3px; }
-.h3d-chip svg { width: 15px; height: 15px; flex: none; }
-.h3d-chip.on { border-color: var(--h3d-amber); }
+.h3d-chip .nm ~ .pt:not(.on):not(.alert) { opacity: 0.85; }
+.h3d-chip svg { width: 15px; height: 15px; flex: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
+.h3d-chip .pt.txt:not(.on):not(.alert) svg { display: none; }
 .h3d-chip.on .pt.on { color: var(--h3d-amber); }
-.h3d-chip.alert { border-color: var(--h3d-alert); }
-.h3d-chip.alert .pt.alert { color: var(--h3d-alert); }
+.h3d-chip.alert { padding: 0 10px; color: #280500; background: var(--h3d-alert); text-shadow: none; }
+.h3d-chip.alert svg { filter: none; }
 .h3d-chip.compact .nm, .h3d-chip.compact .pt ~ .pt { display: none; }
-.h3d-chip.hover { border-color: var(--h3d-ink); }
+.h3d-chip.hover { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5); }
+@media (prefers-reduced-transparency: reduce) { .h3d-label, .h3d-chip:not(.alert) { border-radius: 12px; background: var(--h3d-fill); } }
 .h3d-chip:focus-visible { outline: 2px solid var(--h3d-amber); outline-offset: 2px; }
 .h3d.h3d-narrow .h3d-chip .nm { display: none; }
 `;
@@ -332,9 +336,9 @@ export function markerClass(m: OverlayMarker, selected = false, ghost = false): 
   return c.join(' ');
 }
 
-// a crowded marker's dot as drawn, and as tapped: a whole marker
+// a crowded marker's dot as drawn, and the finger's square whatever is smaller is tapped as
 const DOT: Size = [12, 12];
-const DOT_HIT: readonly [number, number] = [40, 40];
+const TAP = 40;
 
 /**
  * inChip(m, chip, focus) -> true when marker m is counted in its room's chip instead of drawn
@@ -391,6 +395,9 @@ interface ChipRec extends Placed {
   quiet: OverlayChip | null;
 }
 
+const NAME_UP = 2.2;
+const areaOf = ([x0, z0, x1, z1]: readonly [number, number, number, number]): number => (x1 - x0) * (z1 - z0);
+
 interface LabelRec {
   room: string;
   el: OverlayElement;
@@ -438,12 +445,12 @@ export function createOverlay(host: OverlayElement, deps: OverlayDeps): Overlay 
     el.className = 'h3d-label';
     el.textContent = roomName(r);
     host.appendChild(el);
-    const [x0, z0, x1, z1] = r.rects[0] ?? [0, 0, 0, 0];
+    const [x0, z0, x1, z1] = [...r.rects].sort((a, b) => areaOf(b) - areaOf(a))[0] ?? [0, 0, 0, 0];
     const [lx, lz] = r.label ?? [(x0 + x1) / 2, (z0 + z1) / 2];
-    // halfway up the walls, or a front wall drawn over the floor has the name on its outside
     // the rectangle the name stands in: a room of several is measured there
     const [cx0, cz0, cx1, cz1] = r.rects.find(([a, b, c, d]) => lx >= a && lx <= c && lz >= b && lz <= d) ?? [x0, z0, x1, z1];
-    const y = (deps.floorOf?.(r) ?? 0) + (houseRooms.has(r.id) ? 1.2 : 0.05);
+    // near the top of the walls: from above a room is seen through its open top, so its name sits in the middle of that
+    const y = (deps.floorOf?.(r) ?? 0) + (houseRooms.has(r.id) ? NAME_UP : 0.05);
     roomCorners.set(r.id, [[cx0, y, cz0], [cx1, y, cz0], [cx1, y, cz1], [cx0, y, cz1]]);
     return { room: r.id, el, pos: new Vector3(lx, y, lz), size: null, p: null, shown: false, disp: '', op: -1, tf: '' };
   });
@@ -484,13 +491,12 @@ export function createOverlay(host: OverlayElement, deps: OverlayDeps): Overlay 
   }
 
   // the markers on screen now, as hitRect() takes them; a marker fading in or out under the roof
-  // takes taps only once it is mostly there; a dot is drawn small but tapped as a whole marker, and
-  // a ghost is tapped at its glow's centre in a whole marker's square
+  // takes taps only once it is mostly there; a ghost is a dot at its glow's centre
   const shownRects = (): Rect[] => {
     const out: Rect[] = [];
     for (const [id, rec] of markers) {
       if (!rec.shown || !rec.size || rec.op < 0.5) continue;
-      const [w, h] = rec.level === 1 || rec.ghost ? DOT_HIT : rec.size;
+      const [w, h] = rec.level === 1 || rec.ghost ? DOT : rec.size;
       out.push({ id: `m:${id}`, x: rec.sx, y: rec.sy, w, h });
     }
     for (const [room, rec] of chips) {
@@ -558,10 +564,11 @@ export function createOverlay(host: OverlayElement, deps: OverlayDeps): Overlay 
       if (rec.cls !== cls) {
         rec.el.className = cls + (rec.hover ? ' hover' : '');
         rec.cls = cls;
+        rec.size = null;
       }
       const html =
         `<span class="nm">${esc(name)}</span>` +
-        parts.map((q) => `<span class="pt${q.state ? ` ${q.state}` : ''}">${icon(q.icon)}${q.text ? `<span>${esc(q.text)}</span>` : ''}</span>`).join('');
+        parts.map((q) => `<span class="pt${q.state ? ` ${q.state}` : ''}${q.text ? ' txt' : ''}">${icon(q.icon)}${q.text ? `<span>${esc(q.text)}</span>` : ''}</span>`).join('');
       if (rec.html !== html) {
         rec.el.innerHTML = html;
         rec.html = html;
@@ -583,10 +590,12 @@ export function createOverlay(host: OverlayElement, deps: OverlayDeps): Overlay 
   }
 
   // the marker or chip under a pointer, in the overlay's CSS pixels, as 'm:<id>' or 'c:<room>';
-  // a touch gets a little slack
+  // a touch gets a little slack. What is drawn there comes first, then the finger's square round
+  // whatever is drawn smaller, which may lie over a neighbour
   function markerAt(ev: PointerLike): string | null {
     const rect = host.getBoundingClientRect();
-    return hitRect(shownRects(), ev.clientX - rect.left, ev.clientY - rect.top, ev.pointerType === 'mouse' ? 0 : 6);
+    const x = ev.clientX - rect.left, y = ev.clientY - rect.top, drawn = shownRects();
+    return hitRect(drawn, x, y) ?? hitRect(drawn.map((q) => ({ ...q, w: Math.max(TAP, q.w), h: Math.max(TAP, q.h) })), x, y, ev.pointerType === 'mouse' ? 0 : 6);
   }
   const recOf = (k: string | null): Placed | undefined => (k ? (k.startsWith('m') ? markers : chips).get(k.slice(2)) : undefined);
   let hoverMarker: string | null = null;
@@ -634,7 +643,7 @@ export function createOverlay(host: OverlayElement, deps: OverlayDeps): Overlay 
     // a chip's compact form is its first part alone, in the same padding and border
     if ('compact' in rec) {
       const pt = rec.el.querySelector('.pt');
-      rec.compact = pt ? [pt.offsetWidth + size[0] - rec.el.clientWidth + 18, size[1]] : null;
+      rec.compact = pt ? [pt.offsetWidth + size[0] - rec.el.clientWidth + 20, size[1]] : null;
     }
     small.forEach((c) => rec.el.classList.add(c));
   };

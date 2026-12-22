@@ -311,6 +311,21 @@ describe('createOverlay', () => {
     expect(made.every((e) => e.removed)).toBe(true);
   });
 
+  test('what is drawn under the pointer wins over the finger\'s square of its small neighbour', () => {
+    const { made, overlay } = setup();
+    overlay.setMarkers([{ id: 'wide', value: '-3,6', at: [0, 0, 0] }, { id: 'small', at: [1.357, 0, 0] }]);
+    [60, 26].forEach((w, i) => {
+      Object.defineProperty(made[i + 1], 'offsetWidth', { get: () => w });
+      Object.defineProperty(made[i + 1], 'offsetHeight', { get: () => 26 });
+    });
+    overlay.frame(0.016);
+    // the small one is centred 47 px to the right
+    const at = (dx: number) => overlay.at({ clientX: 410 + dx, clientY: 220, pointerType: 'mouse' });
+    expect(at(28)).toBe('m:wide');
+    expect(at(47 + 18)).toBe('m:small');
+    expect(at(47 + 22)).toBeNull();
+  });
+
   test('a room name shows inside its room, not from far away and not over a marker', () => {
     const view = camera.clone();
     const { made, overlay } = setup(true, view);
@@ -323,7 +338,7 @@ describe('createOverlay', () => {
     expect(look(10)).toBe('');
     expect(look(100)).toBe('none');
     expect(look(10)).toBe('');
-    overlay.setMarkers([{ id: 'light.x', icon: 'light', state: 'on', at: [2, 1.2, 2] }]);
+    overlay.setMarkers([{ id: 'light.x', icon: 'light', state: 'on', at: [2, 2.2, 2] }]);
     expect(look(10)).toBe('none');
   });
 
