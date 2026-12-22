@@ -121,7 +121,7 @@ A fourth theme, `baked`, draws a one-storey house in winter from light baked in 
   tinted map takes; `props.test.ts` checks the models at their slots.
 - `bash scripts/house3d-stills.sh MODEL OUTDIR --size WxH --place LAT,LON
   [--samples N] [--frames N] [--only clear|overcast]` renders a house's
-  winter stills for the HA card's tablet hero into OUTDIR's
+  winter stills (a tool: no consumer shows them since ADR-003, whose bake uses the same export) into OUTDIR's
   `<car>-<sky>-<az>-<alt>.jpg` and `index.json`
   ([ADR-001](docs/decisions/001-own-3d-engine.md) point 7), from v2 (Node 26,
   `npm ci` done; the script runs `npm run build` itself): the card's model

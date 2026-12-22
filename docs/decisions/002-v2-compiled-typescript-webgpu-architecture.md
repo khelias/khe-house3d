@@ -149,7 +149,7 @@ of point 5, which estate ADR-053 replaces; and the look hooks, the
 lit-or-not branch and the unchunked tufts of point 6; and, amended 2026-12-09
 (M4a), the bake half of point 7: v2 reads no bake and draws its own shadows,
 and the Blender contact-shadow bake goes with v1. The stills half of point 7
-stays: the HA card's tablet hero shows Blender stills rendered from the scene
+stays (until ADR-003, 2026-12-22, made the stills a tool no card shows): the HA card's tablet hero shows Blender stills rendered from the scene
 the card mounts, now v2's (`setPicture`, `homeCamera`, `onHome`, `onBusy`; the
 stills tools move to v2 in M4b). ADR-001 points 1 and 2, the rest of point 4, point 3's no-CDN rule and its CC0 KTX2 and glTF
 assets kept as files for khe.ee's CSP, point 5's repo ownership and point

@@ -227,7 +227,7 @@ JSON:
    [ADR-003](003-a-theme-drawn-from-baked-light.md) a tool only: the HA card shows none). A consumer may lay a
    picture over the live scene while the camera is at home and nothing
    live shows (`setPicture`, `onHome`, `onBusy`): the HA card's tablet
-   hero does so in winter, with a still rendered offline in Blender Cycles
+   hero did so in winter until ADR-003, with a still rendered offline in Blender Cycles
    from the same scene, because the snow, the lights and the glass read
    far better path traced than Foto draws them live. A set of stills is
    per house, per hero size and per engine pin: a frame for each cell of

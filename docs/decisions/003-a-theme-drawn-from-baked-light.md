@@ -44,8 +44,8 @@ and turned at 60 frames a second, with path-traced light from every side.
 
 ## Consequences
 
-- The neighbours, the street, the sun's clock, the weather and the future layer
-  are not in the theme: a consumer that needs one shows Foto.
+- The neighbours, the street, the sun's clock, the weather's sky, the camera fans
+  (they would lie under the snow) and the future layer are not in the theme: a consumer that needs one shows Foto.
 - A change to the model needs a new bake; until then Foto shows.
 - Two bakes of one model have the same geometry and pictures that differ by the
   GPU's rounding, so a test compares them by a tolerance, not by bytes.

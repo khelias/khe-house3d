@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Renders a house's winter set of stills for the HA card's tablet hero (ADR-001 point 7): builds the
+# Renders a house's winter set of stills (ADR-001 point 7; a tool, no consumer shows them since ADR-003): builds the
 # package, then a view folder with the card's model from MODEL (`house3d model --card`), Foto's
 # assets (`house3d assets`) and the export page bundled with the runtime; the frames of the place's
 # winter sun (house3d-stills-frames.mjs), the scene as the card mounts it exported from headless
