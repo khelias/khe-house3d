@@ -15,6 +15,7 @@ less; v1's getters are methods here.
 | `options.quality`, `mode`, `level`, `view`, `homeMargin`, `layers` | the same, except `layers` is `off: [...]` (the ids to start without) |
 | `options.lights` (`'real'`, `'glow'`), `tufts`, `snowfall`, `car`, `surroundings`, `labels`, `noWebGL` | the same; `surroundings` replaces the model's own layer, `car` is the state at the start (`away`, `parked`, `arrive`), not a profile: the car is in the model |
 | `options.ao`, `options.bake` | accepted and ignored: v2 draws its own shadows and reads no bake |
+| (none) | `options.theme: 'baked'` with `options.baked`, new in 0.3.0: a one-storey house's winter drawn from light baked beforehand ([ADR-003](decisions/003-a-theme-drawn-from-baked-light.md)). `baked` is the set's folder, or a function from a file name to its address (Home Assistant signs each one); `assets` still holds Basis' transcoder. The set's `geo.json` has `model`, the card model's hash it was made from: the caller compares it, the viewer does not. Always winter, so `season` changes nothing, a model's future items and surroundings are left out, and a picture that does not load after the first frame is asked for again |
 | `options.onMarker`, `onRoom` (`null` on an empty tap), `onMode`, `onFeature`, `onCar`, `onSun`, `onLook`, `onHome`, `onBusy`, `onFirstFrame`, `onIdle` | the same names |
 | (none) | `options.onProgress(done)`, new in 0.2.1: how far the mount has got, `done` in 0..1, never down, from the stages it really runs (graphics, Foto's files, the scene build, the shader compiles, the warm draw) by their expected time; 1 comes just before `onFirstFrame`, and after a throw nothing comes (the no-graphics viewer reports 1 once) |
 | `setSun({lat, lon, bearing})` | `setSun(place)`, with the minute tick while live; `setSun(null)` gives the fixed sun back |
@@ -39,6 +40,8 @@ less; v1's getters are methods here.
 
 Differences that are not renames:
 
+- Since 0.3.0 a room's name (a label, or a chip with no parts) shows only while its room is drawn large
+  enough to hold it, and never over a marker, a chip or another name.
 - The home view keeps a margin of 0.15 of the view's width and height by default (v1: 0.12);
   `homeMargin` sets it, and the home camera equals v1's for the same margin (a test holds it to 1 mm).
 - A door's open glow is not hidden from `snapshot`; v1 took the poster without it.

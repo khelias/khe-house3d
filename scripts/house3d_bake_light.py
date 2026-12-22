@@ -2,6 +2,7 @@
 
 Usage:  blender -b --factory-startup --python-exit-code 1 --python house3d_bake_light.py --
             EXPORT MODEL_JSON ROOF_JSON OUTDIR --model-hash HASH --res N --samples N [--look VIEW]
+            [--trees off]
 
 EXPORT is one car state of scripts/house3d-stills-export.mjs, its car parked; MODEL_JSON the card's
 model; ROOF_JSON the roofs' height over a grid (the shell script asks the engine). Every dimension
@@ -45,6 +46,8 @@ MARGIN, CORNER, PLINTH = 2.0, 1.5, 1.9  # the plinth past the lot, its corners, 
 HEDGE_H, HEDGE_W = 1.6, 0.8  # the engine's (src/compiler/build/winter-snow.ts)
 SNOW = (0.86, 0.89, 0.93)
 WARM = (1.0, 0.64, 0.29)
+# a room number this much higher is a surface outside that takes the room's light (set.ts OUTSIDE)
+OUTSIDE = 64
 NEAR = 4.0  # a window's light on the snow is lost past this many metres
 
 
@@ -156,7 +159,7 @@ def welded(rows, columns):
 
 
 class Bake:
-    def __init__(self, export, model, roof, out, res, samples):
+    def __init__(self, export, model, roof, out, res, samples, trees):
         self.model, self.site, self.roof, self.out = model, model["site"], roof, out
         self.res = res
         self.indoor = [(i, r) for i, r in enumerate(model["rooms"]) if r.get("floor") != "paving"]
@@ -174,7 +177,8 @@ class Bake:
         self.snow_bed()
         for a, b in self.site.get("hedges", []):
             self.hedge(a, b)
-        self.trees()
+        if trees:
+            self.trees()
         self.roof_snow()
         self.lights()
         self.join()
@@ -471,6 +475,12 @@ class Bake:
         far = 600
         square = [to_blender(x, -PLINTH - 0.02, z) for x, z in rect((-far, -far, far, far))]
         self.add("backdrop", "far", square, [[0, 1, 2, 3]], self.floor_m, False)
+        x0, x1, z0, z1 = self.box
+        cx, cz, r = (x0 + x1) / 2, (z0 + z1) / 2, 1.5 * max(x1 - x0, z1 - z0)
+        near = rect((cx - r, cz - r, cx + r, cz + r))
+        self.floor = near
+        square = [to_blender(x, -PLINTH, z) for x, z in reversed(near)]
+        self.add("floor", "floor", square, [[0, 1, 2, 3]], self.floor_m, False)
         world = bpy.data.worlds.new("w")
         world.use_nodes = True
         self.sc.world, self.sky = world, world.node_tree.nodes["Background"]
@@ -529,6 +539,9 @@ class Bake:
             lm = ob.data.uv_layers.new(name="LM")
             ob.data.uv_layers.active = lm
             ob.data.uv_layers["UV"].active_render = True
+            if name == "floor":
+                self.flat_uv(ob, lm)
+                continue
             bpy.ops.object.mode_set(mode="EDIT")
             bpy.ops.mesh.select_all(action="SELECT")
             bpy.ops.uv.smart_project(
@@ -539,17 +552,31 @@ class Bake:
             tris = len(ob.data.polygons)
             print(f"house3d-bake: {name} {tris} tris, unwrapped in {time.time() - t0:.0f} s")
 
+    def flat_uv(self, ob, layer):
+        """The floor's uv is its plan, so the engine can fade it out round its middle."""
+        (x0, z0), (x1, z1) = self.floor[0], self.floor[2]
+        for loop, uv in zip(ob.data.loops, layer.data):
+            v = ob.data.vertices[loop.vertex_index].co
+            uv.uv = ((v.x - x0) / (x1 - x0), (-v.y - z0) / (z1 - z0))
+
     def only(self, ob):
         bpy.ops.object.select_all(action="DESELECT")
         ob.select_set(True)
         bpy.context.view_layer.objects.active = ob
 
     def bake(self):
+        self.bg = {}
         bk = self.sc.render.bake
         bk.use_pass_direct = bk.use_pass_indirect = bk.use_pass_diffuse = bk.use_pass_emit = True
         bk.use_pass_glossy = bk.use_pass_transmission = False
         bk.margin, bk.use_clear = 6, True
-        size = {"house": self.res, "land": self.res, "lid": self.res // 2, "trees": self.res // 4}
+        size = {
+            "house": self.res,
+            "land": self.res,
+            "lid": self.res // 2,
+            "trees": self.res // 4,
+            "floor": self.res // 4,
+        }
         for lid in (True, False):
             for name in STATES:
                 self.state(name, lid)
@@ -568,12 +595,22 @@ class Bake:
             for n in nodes:
                 n.select = n == target
             nodes.active = target
+        # the car comes and goes: only its own pictures have it, and the engine draws its shade
+        for name_, obs in self.parts.items():
+            if name_ in ("car", "glass-car"):
+                obs[0].hide_render = part != "car" or name_ != "car"
         self.only(ob)
         ob.data.uv_layers.active = ob.data.uv_layers["LM"]
         bpy.ops.object.bake(type="COMBINED")
         st = self.sc.render.image_settings
         st.file_format, st.color_mode = "PNG", "RGB"
-        im.save_render(str(self.out / f"{name}.png"), scene=self.sc)
+        path = str(self.out / f"{name}.png")
+        im.save_render(path, scene=self.sc)
+        if part == "floor":
+            seen = bpy.data.images.load(path)
+            seen.colorspace_settings.name = "Non-Color"
+            self.bg[name.removeprefix("floor-")] = [round(v, 4) for v in seen.pixels[:3]]
+            bpy.data.images.remove(seen)
         bpy.data.images.remove(im)
         print(f"house3d-bake: {name} {res} px {time.time() - t0:.0f} s", flush=True)
 
@@ -597,17 +634,20 @@ class Bake:
         return out
 
     def room_of(self, p, windows):
-        """Per point (x, y, z): the room it stands in, else its nearest window's, else -1."""
-        room, xz = np.full(len(p), -1, np.int8), p[:, [0, 2]]
+        """Per triangle corner (x, y, z): the room its triangle is in, else OUTSIDE plus the room of
+        the window nearest the corner, else -1. By triangle indoors, so rooms do not run into each
+        other at a shared wall; by corner outdoors, so a window's light fades over the snow."""
+        room, xz = np.full(len(p), -1, np.int16), p[:, [0, 2]]
         far = np.full(len(p), NEAR)
         for at, i in windows:
             d = np.linalg.norm(xz - at, axis=1)
             near = d < far
-            far[near], room[near] = d[near], i
-        low = p[:, 1] <= float(self.model["ceiling"]) + 0.02
+            far[near], room[near] = d[near], OUTSIDE + i
+        mid = p.reshape(-1, 3, 3).mean(1)
+        low = mid[:, 1] <= float(self.model["ceiling"]) + 0.02
         for i, r in self.indoor:
             for q in r["rects"]:
-                room[low & inside(xz, rect(q))] = i
+                room[np.repeat(low & inside(mid[:, [0, 2]], rect(q)), 3)] = i
         return room
 
     def write(self, model_hash):
@@ -635,16 +675,18 @@ class Bake:
             lo, hi = p.min(0), p.max(0)
             quant = np.round((p - lo) / (hi - lo + 1e-9) * 65535).astype(np.uint16)
             uvq = np.round(np.clip(uv.reshape(-1, 2), 0, 1) * 65535).astype(np.uint16)
-            rows, index = np.unique(np.hstack([quant, uvq]), axis=0, return_inverse=True)
+            room = self.room_of(p, windows).astype(np.uint16)  # -1 as 65535, back in int8 below
+            table = np.hstack([quant, uvq, room[:, None]])
+            rows, index = np.unique(table, axis=0, return_inverse=True)
             pos = np.zeros((len(rows), 4), np.uint16)
             pos[:, :3] = rows[:, :3]
-            room = self.room_of(lo + rows[:, :3] / 65535 * (hi - lo), windows)
             head["parts"][name] = {
                 "n": len(rows), "lo": [round(float(v), 5) for v in lo], "hi": [round(float(v), 5) for v in hi],
-                "pos": put(pos), "uv": put(rows[:, 3:].astype(np.uint16)), "room": put(room),
+                "pos": put(pos), "uv": put(rows[:, 3:5].astype(np.uint16)), "room": put(rows[:, 5].astype(np.int8)),
                 "idx": put(index.astype(np.uint32).ravel()), "idxN": n, "baked": name in self.baked,
             }  # fmt: skip
-        head["leds"], head["plinth"] = self.s.lights["leds"], [round(float(v), 3) for v in self.box]
+        head["bg"] = {k: self.bg[k] for k in ("day", "night")}
+        head["plinth"] = [round(float(v), 3) for v in self.box]
         (self.out / "geo.bin").write_bytes(blob)
         (self.out / "geo.json").write_text(json.dumps(head, separators=(",", ":")))
         print(f"house3d-bake: geo.bin {len(blob) / 1e6:.1f} MB")
@@ -679,7 +721,15 @@ def main(argv):
         sys.exit("house3d-bake: only one-storey houses are baked; this model has several levels")
     out.mkdir(parents=True, exist_ok=True)
     roofs = json.loads(roof.read_text())
-    b = Bake(export, model, roofs, out, int(opt["--res"]), int(opt["--samples"]))
+    b = Bake(
+        export,
+        model,
+        roofs,
+        out,
+        int(opt["--res"]),
+        int(opt["--samples"]),
+        opt.get("--trees") != "off",
+    )
     if "--look" in opt:
         b.look(opt["--look"].split(","))
         return

@@ -12,6 +12,7 @@
  * `stop` or `finish`.
  */
 import { clamp01 } from '../core/index.js';
+import type { ThemeName } from './viewer.js';
 
 export interface Stage {
   id: string;
@@ -52,11 +53,11 @@ export const EXPECTED_MS = { graphics: 60, files: 150, build: 150, compileFirst:
  * The stages a mount runs, in order: the ids `createViewer` begins and ends. `seasonal` is whether the scene has
  * season batches, which add a second compile (a guess, any lit garden's, until the scene is compiled). The draw's weight is the garden's measured in Foto, used for Päris's garden too.
  */
-export function mountStages({ theme, studio, warm, seasonal }: { theme: 'simple' | 'real' | 'photo'; studio: boolean; warm: boolean; seasonal: boolean }): Stage[] {
+export function mountStages({ theme, files, studio, warm, seasonal }: { theme: ThemeName; files: boolean; studio: boolean; warm: boolean; seasonal: boolean }): Stage[] {
   const garden = !studio;
   return [
     { id: 'graphics', ms: EXPECTED_MS.graphics, trickle: true },
-    ...(theme === 'photo' ? [{ id: 'files', ms: EXPECTED_MS.files }] : []),
+    ...(files ? [{ id: 'files', ms: EXPECTED_MS.files }] : []),
     { id: 'build', ms: EXPECTED_MS.build },
     ...(!warm ? [] : [
       ...(seasonal ? [{ id: 'compile-season', ms: EXPECTED_MS.compileFirst, trickle: true }] : []),

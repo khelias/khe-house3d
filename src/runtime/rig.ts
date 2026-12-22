@@ -7,6 +7,7 @@ import { mix, positionGeometry, select, uniform } from 'three/tsl';
 import { MeshBasicNodeMaterial, PMREMGenerator, type RenderTarget, type WebGPURenderer } from 'three/webgpu';
 import { realLight } from '../core/index.js';
 import { LitTheme, PhotoTheme, type Theme } from '../materials/index.js';
+import type { HomeBox } from './frame.js';
 import { fotoShares, fotoSky, type Weather } from './sky.js';
 
 /** The sun's azimuth, degrees: south-west, as a late-afternoon frame reads best. */
@@ -75,6 +76,8 @@ export interface Rig {
   /** The sun's shadow map side; the old map is disposed so the next frame builds the new one. */
   setShadowMap(size: number): void;
   readonly sun: DirectionalLight;
+  /** What the home view frames, where that is not the house itself. */
+  readonly homeFrame?: HomeBox;
   dispose(): void;
 }
 

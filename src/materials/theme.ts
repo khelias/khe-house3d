@@ -2,10 +2,10 @@
 // compiler's options (its class of each role, decor, edges, replaced props); the assembler asks
 // it for one material per fill batch and one per edge batch, and hands each band's fade as a
 // shared node uniform the material reads, so a fade never clones a material.
-import type { Box3, BufferGeometry, Color } from 'three';
+import type { Box3, BufferGeometry, Color, Mesh } from 'three';
 import { uniform } from 'three/tsl';
 import type { Material, UniformNode } from 'three/webgpu';
-import type { CompileOptions, Finish, MaterialRole } from '../compiler/index.js';
+import type { Batch, CompiledScene, CompileOptions, Finish, GroupId, MaterialRole } from '../compiler/index.js';
 
 /** One part of a prop model (a glTF material): its geometry in the model's own space, with position and normal, uv optional. */
 export interface PropPart {
@@ -23,6 +23,17 @@ export interface PropModel {
 
 /** A band's fade, 0 (gone) to 1 (shown), shared by every material of that band. */
 export type Fade = UniformNode<'float', number>;
+
+/** A mesh of the theme's own, shown, lifted and moved as the compiler's batches of its group, band and mover are. */
+export interface ExtraMesh {
+  mesh: Mesh;
+  group: GroupId;
+  band: number;
+  mover?: string;
+}
+
+/** The layer of the batches a theme does not draw: a tap's ray still meets them, the camera does not. */
+export const PICK_LAYER = 1;
 
 export interface Theme {
   /** Opaque at rest: its materials turn `transparent` on only while a band's fade is between 0 and 1 (those flagged `userData.alwaysTransparent` stay so). */
@@ -49,6 +60,12 @@ export interface Theme {
   readonly driverCap?: number;
   /** Updates one glow driver slot (0 is `'night'`, 1+ are fixture and door refs), 0 to 1. */
   setDriver?(index: number, value: number): void;
+  /** False for a batch that only answers taps; absent, every batch is drawn. */
+  drawn?(batch: Pick<Batch, 'class' | 'group'>): boolean;
+  /** Meshes the theme brings itself. */
+  extra?(compiled: CompiledScene, fadeOf: (band: number) => Fade): ExtraMesh[];
+  /** What the first frame did not need, loaded after it; `changed` draws again. */
+  afterFirstFrame?(changed: () => void): Promise<void>;
   /** Frees every material it made, for every scene. */
   dispose(): void;
 }

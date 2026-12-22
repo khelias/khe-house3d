@@ -249,13 +249,13 @@ describe('createOverlay', () => {
   camera.position.set(0, 0, 10);
   camera.updateMatrixWorld();
 
-  function setup() {
+  function setup(open = false, view = camera) {
     const host = fakeElement();
     const made: ReturnType<typeof fakeElement>[] = [];
     const onMarker = vi.fn();
     const invalidate = vi.fn();
     const overlay = createOverlay(host, {
-      camera,
+      camera: view,
       width: () => 800,
       height: () => 400,
       rooms: [room],
@@ -264,8 +264,8 @@ describe('createOverlay', () => {
       icon: (n) => `<i>${n ?? ''}</i>`,
       options: { onMarker },
       reduceMotion: true,
-      roofFade: () => 1,
-      mode: () => 'closed',
+      roofFade: () => (open ? 0 : 1),
+      mode: () => (open ? 'open' : 'closed'),
       selection: () => null,
       focus: () => null,
       markersOn: () => true,
@@ -309,6 +309,42 @@ describe('createOverlay', () => {
 
     overlay.dispose();
     expect(made.every((e) => e.removed)).toBe(true);
+  });
+
+  test('a room name shows inside its room, not from far away and not over a marker', () => {
+    const view = camera.clone();
+    const { made, overlay } = setup(true, view);
+    const look = (z: number) => {
+      view.position.z = z;
+      view.updateMatrixWorld();
+      overlay.frame(0.016);
+      return made[0]?.style.display;
+    };
+    expect(look(10)).toBe('');
+    expect(look(100)).toBe('none');
+    expect(look(10)).toBe('');
+    overlay.setMarkers([{ id: 'light.x', icon: 'light', state: 'on', at: [2, 1.2, 2] }]);
+    expect(look(10)).toBe('none');
+  });
+
+  test('a chip that is only a room name follows the same rule, one with a part does not', () => {
+    const view = camera.clone();
+    const { made, overlay } = setup(true, view);
+    const chip = (parts: { icon: string }[], z: number) => {
+      overlay.setRoomChips([{ room: 'r1', parts }]);
+      view.position.z = z;
+      view.updateMatrixWorld();
+      overlay.frame(0.016);
+      return made[1]?.style.display;
+    };
+    expect(chip([], 10)).toBe('');
+    expect(chip([], 100)).toBe('none');
+    expect(chip([{ icon: 'light' }], 100)).toBe('');
+    // an alert never hides, however far
+    overlay.setRoomChips([{ room: 'r1', state: 'alert' }]);
+    overlay.frame(0.016);
+    expect(made[1]?.style.display).toBe('');
+    expect(made[0]?.style.display).toBe('none');
   });
 
   test('a covered indoor marker stays hidden under the roof, an alert shows through', () => {

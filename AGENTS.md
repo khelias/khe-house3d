@@ -14,7 +14,7 @@ khe-makett, take the `@khelias/house3d` npm package instead of a pinned copy:
 The engine is v2, in TypeScript, since 0.2.0 replaced v1 (the plain-JavaScript
 `house3d/` with vendored three.js and the Python scripts):
 [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-architecture.md).
-A fourth theme drawn from light baked in Blender is being added:
+A fourth theme, `baked`, draws a one-storey house in winter from light baked in Blender:
 [ADR-003](docs/decisions/003-a-theme-drawn-from-baked-light.md).
 
 ## Commands
@@ -139,13 +139,14 @@ A fourth theme drawn from light baked in Blender is being added:
   renders only what the index lacks.
   `STILLS_INDEX=OUTDIR/index.json node --test tests/stills/frames.test.mjs`
   (after `npm run build`) checks a set against its frame list.
-- `bash scripts/house3d-bake-light.sh MODEL OUTDIR [--res N] [--samples N] [--look STATE,...]`
+- `bash scripts/house3d-bake-light.sh MODEL OUTDIR [--res N] [--samples N] [--look STATE,...] [--trees off]`
   bakes a one-storey house's winter light for the `baked` theme
   ([ADR-003](docs/decisions/003-a-theme-drawn-from-baked-light.md)): the stills' export of the
   scene, then `house3d_bake_light.py` in Blender, into OUTDIR's `<part>-<state>.ktx2`, `geo.bin` and
   `geo.json` (`model` is the card model's hash). `--look day,night-open` renders pictures of the
   scene in half a minute and bakes nothing. A laptop step, outside the sandbox; not at the same time
-  as `check.sh`, which rebuilds the `dist/` it reads. A real house's bake is private.
+  as `check.sh`, which rebuilds the `dist/` it reads. A real house's bake is private. The picture tests'
+  set, `tests/pictures/baked-demo/`, is the made-up house at `--res 256 --samples 64 --trees off`.
 
 ## Layout
 
@@ -211,7 +212,9 @@ src/materials/     the themes on three's node materials (`three/webgpu`,
                    per band; tsl/ the procedural patterns as node functions
                    (no textures), photo/ Foto's KTX2 materials, baked haze and
                    glTF props, and the card array (cards.ts: the card files joined
-                   into one texture, one `card` class for every card and tuft)
+                   into one texture, one `card` class for every card and tuft), baked/
+                   BakedTheme, which draws a baked set instead of most batches and leaves
+                   those on PICK_LAYER for taps
 src/cli/           the `house3d` command line over the core (no three.js): the
                    subcommands, the Python-compatible JSON and the parity tests
 src/runtime/       v2's runtime shell on top of the themes: `createViewer` (renderer,
@@ -238,7 +241,8 @@ dev/               the laptop-only dev pages over the compiler, the themes and t
 tests/stills/      the stills frames' tests (node --test over the built core;
                    check.sh runs them after npm run check)
 tests/pictures/    Playwright picture tests of the themes on the made-up
-                   houses (baselines in __snapshots__)
+                   houses (baselines in __snapshots__, the baked theme's set in
+                   baked-demo/)
 tests/measure/     laptop-only headed real-GPU measurement suite (not in CI or
                    check.sh)
 schema/            house3d.schema.json, the model format as JSON Schema 2020-12

@@ -139,7 +139,7 @@ export function clipHalf(poly: readonly Vec2[], [a, b, c]: Half): Poly {
   return out;
 }
 
-const polyArea = (poly: readonly Vec2[]): number =>
+export const polyArea = (poly: readonly Vec2[]): number =>
   Math.abs(poly.reduce((a, [x, z], i) => { const [u, v] = nth(poly, (i + 1) % poly.length); return a + x * v - u * z; }, 0)) / 2;
 const AREA_EPS = 1e-6, HEIGHT_EPS = 1e-6;
 const kept = (p: readonly Vec2[]): boolean => p.length >= 3 && polyArea(p) > AREA_EPS;

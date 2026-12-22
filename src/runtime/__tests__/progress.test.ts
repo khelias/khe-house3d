@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { EXPECTED_MS, TRICKLE_CAP, createProgress, mountStages, type Stage } from '../progress.js';
 
 // the stage sets the viewer plans: the Foto garden with its season compile, and the studio stage in Päris
-const garden = mountStages({ theme: 'photo', studio: false, warm: true, seasonal: true });
-const studio = mountStages({ theme: 'real', studio: true, warm: true, seasonal: false });
+const garden = mountStages({ theme: 'photo', files: true, studio: false, warm: true, seasonal: true });
+const studio = mountStages({ theme: 'real', files: false, studio: true, warm: true, seasonal: false });
 const weight = (list: readonly Stage[]): number => list.reduce((a, s) => a + s.ms, 0);
 
 function make(stages: readonly Stage[]) {

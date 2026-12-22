@@ -9,8 +9,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { WebGPURenderer } from 'three/webgpu';
 import { compileScene, GROUND_BAND, GROUP_IDS, type CompiledScene, type GroupId, type Season } from '../compiler/index.js';
-import { gridBearing, homeBox, inRects, levelOf, loadModel, modelFrame, storeyName, storeysOf, sunDirection, sunPosition, type HouseModel, type Vec3 } from '../core/index.js';
-import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type Theme } from '../materials/index.js';
+import { gridBearing, homeBox, inRects, levelOf, loadModel, modelFrame, realLight, storeyName, storeysOf, sunDirection, sunPosition, type HouseModel, type Vec3 } from '../core/index.js';
+import { BakedTheme, LitTheme, PICK_LAYER, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type BakedSource, type Theme } from '../materials/index.js';
+import { createBakedRig } from './baked.js';
 import { CarRig } from './car.js';
 import { createSnowfall, type Snowfall } from './snowfall.js';
 import { frameLoop, frameStep, homeCamera, homeView, isTap, syncCamera, type HomeBox } from './frame.js';
@@ -29,7 +30,7 @@ import { RoomTints } from './rooms.js';
 import { seasonOf, type SeasonChoice } from './season.js';
 import { fotoSky, loadOvercastLate, needsOvercast, type Weather } from './sky.js';
 
-export type ThemeName = 'simple' | 'real' | 'photo';
+export type ThemeName = 'simple' | 'real' | 'photo' | 'baked';
 /** A switchable layer: a compiled group (Tulevik is `future`; the car; the camera fans), `markers` (the overlay's markers and chips) or `winter`, which is the season. */
 export type LayerChoice = Exclude<GroupId, 'static' | 'icicles' | 'cuts'> | 'winter' | 'markers';
 type GroupLayer = Exclude<LayerChoice, 'markers' | 'winter'>;
@@ -72,6 +73,8 @@ export interface ViewerOptions {
   /** Foto's assets base URL (its textures, models and skies). */
   assets?: string;
   quality?: 'low' | 'high';
+  /** The baked theme's set (scripts/house3d-bake-light.sh): its folder, or a file's address by its name. A one-storey house, always in winter (ADR-003); `assets` holds the transcoder. */
+  baked?: BakedSource;
   /** Foto's sky above the dusk: 'clear' or 'overcast', else (the default) the season's, overcast in winter as v1 shows it. Päris and Simple ignore it. */
   weather?: Weather;
   /** The sun's altitude in degrees at the start (a fixed azimuth, until `setSun(place)` gives a place); below the horizon is night (the real lights and the glows come on). Default 40. */
@@ -237,10 +240,23 @@ export type Viewer = LiveViewer | FailedViewer;
 
 const FOV = 38, POLAR_CAP = 1.38;
 
-async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURenderer, overcast: boolean, onFile: ((settled: number, total: number) => void) | undefined): Promise<Theme> {
+/** What a theme's name alone settles, before it loads: files to fetch, the lens, real lights at night, the one season it draws where it has no other, and whether it leaves out what a bake does not hold (the future items and the surroundings), so no tap meets them. */
+const LOOKS: Record<ThemeName, { files: boolean; fov: number; realLights: boolean; season?: Season; lotAlone?: true }> = {
+  simple: { files: false, fov: FOV, realLights: false },
+  real: { files: false, fov: FOV, realLights: true },
+  photo: { files: true, fov: FOV, realLights: true },
+  // looked at as a model on a table, from farther off through a longer lens
+  baked: { files: true, fov: 21, realLights: false, season: 'winter', lotAlone: true },
+};
+
+async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURenderer, overcast: boolean, first: { night: boolean; open: boolean }, onFile: ((settled: number, total: number) => void) | undefined): Promise<Theme> {
   if (name === 'simple') return new SimpleTheme();
   if (name === 'real') return new RealTheme();
-  if (!o.assets) throw new Error('the photo theme needs options.assets, its assets base URL');
+  if (!o.assets) throw new Error(`the ${name} theme needs options.assets, its assets base URL`);
+  if (name === 'baked') {
+    if (!o.baked) throw new Error('the baked theme needs options.baked, its set');
+    return BakedTheme.load(o.baked, { renderer, transcoder: `${o.assets.replace(/\/?$/, '/')}basis/`, first, ...(onFile && { onFile }) });
+  }
   return PhotoTheme.load(o.assets, { quality: o.quality ?? 'high', renderer, skies: overcast ? ['day', 'dusk', 'overcast'] : ['day', 'dusk'], ...(onFile && { onFile }) });
 }
 
@@ -276,21 +292,30 @@ function failedViewer(el: HTMLElement, message: string): FailedViewer {
  * starts it returns a `failed` viewer that shows `options.noWebGL` and does nothing.
  */
 export async function createViewer(el: HTMLElement, source: HouseModel | string, options: ViewerOptions = {}): Promise<Viewer> {
-  const progress = createProgress(options.onProgress);
+  const progress = createProgress(options.onProgress), started: { renderer?: WebGPURenderer } = {};
   try {
-    return await mountViewer(el, source, options, progress);
+    return await mountViewer(el, source, options, progress, started);
   } catch (e) {
     progress.stop();
+    // the element is free for another try, as a caller whose baked set is missing makes with Foto
+    started.renderer?.domElement.remove();
+    void started.renderer?.dispose();
     throw e;
   }
 }
 
-async function mountViewer(el: HTMLElement, source: HouseModel | string, options: ViewerOptions, progress: ProgressTracker): Promise<Viewer> {
+async function mountViewer(el: HTMLElement, source: HouseModel | string, options: ViewerOptions, progress: ProgressTracker, started: { renderer?: WebGPURenderer }): Promise<Viewer> {
   const loaded = typeof source === 'string' ? loadModel(source) : source;
-  const model: HouseModel = options.surroundings ? { ...loaded, surroundings: options.surroundings } : loaded;
+  const seen: HouseModel = options.surroundings ? { ...loaded, surroundings: options.surroundings } : loaded;
   const studio = options.stage === 'studio' && (options.theme ?? 'real') !== 'simple';
   // the studio is Päris's in every lit theme
   const themeName: ThemeName = studio ? 'real' : (options.theme ?? 'real');
+  const look = LOOKS[themeName];
+  const model: HouseModel = { ...seen };
+  if (look.lotAlone) {
+    delete model.future;
+    delete model.surroundings;
+  }
   const reduceMotion = options.reduceMotion ?? false;
   const nav = navigator as Navigator & { deviceMemory?: number };
   const hint: QualityHint = { cores: nav.hardwareConcurrency, ...(nav.deviceMemory !== undefined && { memory: nav.deviceMemory }), coarse: matchMedia('(pointer: coarse)').matches, mobile: /Android|iPhone|iPad|Mobile/i.test(nav.userAgent) };
@@ -301,7 +326,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
 
   // the stages this mount runs (progress.ts); whether the scene has season batches is a guess until it is compiled
   const warm = options.warmUp !== false;
-  const stagesFor = (seasonal: boolean): void => progress.plan(mountStages({ theme: themeName, studio, warm, seasonal }));
+  const stagesFor = (seasonal: boolean): void => progress.plan(mountStages({ theme: themeName, files: look.files, studio, warm, seasonal }));
   stagesFor(themeName !== 'simple' && !studio);
   progress.begin('graphics');
   let renderer: WebGPURenderer;
@@ -323,12 +348,16 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   renderer.setPixelRatio(level ? level.pixelRatio : Math.min(deviceRatio, 2));
   Object.assign(renderer.domElement.style, { display: 'block', width: '100%', height: '100%', touchAction: 'none' });
   el.append(renderer.domElement);
+  started.renderer = renderer;
 
   // the season is settled before the theme loads, so winter's overcast panorama is fetched with the others and summer's never is
-  const season0 = options.off?.includes('winter') ? 'summer' : seasonOf(options.season ?? 'auto');
+  const seasonFor = (choice: SeasonChoice): Season => look.season ?? seasonOf(choice);
+  const season0 = seasonFor(options.off?.includes('winter') ? 'summer' : (options.season ?? 'auto'));
+  const { fov } = look, reach = Math.tan((FOV * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360);
+  const opensAt = options.level ?? (options.mode === 'open' ? 0 : null);
   let weather: Weather | null = options.weather ?? null, disposed = false;
   progress.begin('files');
-  const theme = await themeOf(themeName, options, renderer, needsOvercast(season0 === 'winter', weather), !options.onProgress ? undefined : (settled, total) => {
+  const theme = await themeOf(themeName, options, renderer, needsOvercast(season0 === 'winter', weather), { night: realLight(options.sun ?? SKY_ALT.day).night > 0.5, open: opensAt !== null }, !options.onProgress ? undefined : (settled, total) => {
     if (total === 0) progress.drop('files');
     else progress.set('files', settled / total);
   });
@@ -337,7 +366,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   const compiled = compileScene(model, { ...theme.compile, ...(options.tufts === false && { tufts: false }), ...(studio && { stage: 'studio' as const }) });
   const assembled = assembleScene(compiled, theme);
   // the season's second compile runs only for a scene with season batches: now it is known
-  const seasonal = compiled.batches.some((b) => b.season);
+  const seasonal = !look.season && compiled.batches.some((b) => b.season);
   stagesFor(seasonal);
   assembled.setSeason(season0);
   const scene = new Scene();
@@ -347,22 +376,22 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   const { frame } = modelFrame(model), E = frame.E;
   const box = homeBox(model);
   let homeFrame: HomeBox = [box[0], box[1], box[2], box[3], box[4]];
-  const camera = new PerspectiveCamera(FOV, 1, 0.3, Math.max(500, frame.ext * 10));
+  const camera = new PerspectiveCamera(fov, 1, 0.3, Math.max(500, frame.ext * 10) * reach);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = !reduceMotion;
   controls.dampingFactor = 0.08;
   controls.minDistance = 8 * E;
-  controls.maxDistance = 130 * E;
+  controls.maxDistance = 130 * E * reach;
   controls.maxPolarAngle = POLAR_CAP;
 
   const radius = frame.ext * 0.7, mid = new Vector3(frame.lotCx, 2, frame.lotCz);
   const stage: StudioRig | null = studio && compiled.studio ? createStudioRig(renderer, scene, compiled, level ? level.shadowMap : 2048) : null;
-  const rig: Rig = stage ?? createRig(renderer, scene, { theme, mid, radius, lotBox: frame.lotBox, shadowMap: level ? level.shadowMap : 2048 });
-  if (stage) homeFrame = stage.homeFrame;
+  const rig: Rig = stage ?? (theme instanceof BakedTheme ? createBakedRig(renderer, scene, theme, box[4]) : createRig(renderer, scene, { theme, mid, radius, lotBox: frame.lotBox, shadowMap: level ? level.shadowMap : 2048 }));
+  if (rig.homeFrame) homeFrame = rig.homeFrame;
 
   // real lights: Foto and Paris on WebGPU at the high tier only; elsewhere the glows are the night look
   const padLights = options.padLights !== undefined && options.padLights > 0 ? Math.floor(options.padLights) : undefined;
-  const realLights = lit && !stage && options.quality !== 'low' && options.lights !== 'glow' && (!webgl2 || padLights !== undefined);
+  const realLights = look.realLights && !stage && options.quality !== 'low' && options.lights !== 'glow' && (!webgl2 || padLights !== undefined);
   let anchors = compiled.anchors;
   if (padLights && anchors.length > 0 && anchors.length < padLights) {
     const padded = [...anchors];
@@ -387,7 +416,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   const levels = new Levels(assembled, compiled.bands, options.level !== undefined ? options.level : options.mode === 'open' ? Math.max(0, compiled.bands - 1) : null);
   const layerOn = new Map<GroupLayer, boolean>(GROUP_IDS.filter((g) => !GROUPS_OFF_LIST.includes(g) && compiled.groups.includes(g)).map((g): [GroupLayer, boolean] => [g as GroupLayer, g !== 'fans']));
   // winter is the season, drawn by a lit theme; Simple has no winter part
-  const hasWinter = lit && compiled.batches.some((b) => b.season === 'winter');
+  const hasWinter = lit && !look.season && compiled.batches.some((b) => b.season === 'winter');
   for (const id of options.off ?? []) if (id !== 'markers' && id !== 'winter' && layerOn.has(id)) layerOn.set(id, false);
   let sunAlt = options.sun ?? SKY_ALT.day, night = 0;
   let markersOn = options.off?.includes('markers') !== true;
@@ -441,7 +470,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     snow.setNight(night);
     scene.add(snow.mesh);
   }
-  const winterOn = (): boolean => hasWinter && assembled.season === 'winter';
+  const winterOn = (): boolean => (hasWinter || look.season !== undefined) && assembled.season === 'winter';
   const syncSnow = (): void => { if (snow) snow.mesh.visible = winterOn(); };
   syncSnow();
   // the roof's icicles hang with the roof, and the cut walls' caps show while the band over the cut is lifted
@@ -592,6 +621,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
       first = false;
       progress.finish();
       options.onFirstFrame?.();
+      void theme.afterFirstFrame?.(() => { if (!disposed) invalidate(); }).catch((e: unknown) => console.warn('house3d: the theme\'s later files', e));
     }
     return moving;
   }
@@ -614,8 +644,8 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   // size: a ResizeObserver that ignores 1 px sizes (a layout pass in flight)
   const homeMargin = Number.isFinite(options.homeMargin) ? Math.min(0.4, Math.max(0, options.homeMargin as number)) : 0.15;
   const limits = [controls.minDistance, controls.maxDistance] as const;
-  const homeFor = (): ReturnType<typeof homeCamera> => homeCamera(homeFrame, camera.aspect, FOV, homeMargin, limits);
-  let home = homeCamera(homeFrame, 1, FOV, homeMargin, limits);
+  const homeFor = (): ReturnType<typeof homeCamera> => homeCamera(homeFrame, camera.aspect, fov, homeMargin, limits);
+  let home = homeCamera(homeFrame, 1, fov, homeMargin, limits);
   function goHome(): void {
     home = homeFor();
     camera.position.copy(home.position);
@@ -656,6 +686,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
 
   // taps: a pointer that stays within 6 px of where it went down
   const ray = new Raycaster(), ndc = new Vector2();
+  ray.layers.enable(PICK_LAYER);
   let down: [number, number] | null = null;
   const canvas = renderer.domElement;
   const local = (ev: PointerEvent): [number, number] => {
@@ -768,7 +799,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
       progress.end('fades');
     }
   }
-  if (theme instanceof PhotoTheme) options.onLook?.();
+  if (look.files) options.onLook?.();
   updateSun();
   // compileAsync builds the pipelines, but a batch's first draw still makes its render object, uploads its buffers and
   // binds it, a stall of a frame or more when Tulevik is switched on. So one draw now, with the sun's light and sky set
@@ -875,7 +906,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     },
     time: () => (sunTime ? new Date(sunTime) : new Date()),
     setSeason(choice) {
-      assembled.setSeason(seasonOf(choice));
+      assembled.setSeason(seasonFor(choice));
       // winter's sky and dusk follow the season
       applySun(sunAlt);
       syncSnow();
@@ -917,7 +948,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
         const st = storeysAll.list[Math.min(storeysAll.list.length - 1, Math.max(0, levelOf(r, storeysAll)))]!;
         // a room on another storey than the one shown from inside is framed with its storey shown
         if (levels.level !== null && st.index !== levels.level) setLevelNow(st.index);
-        const h = homeView([fx0, fz0, fx1, fz1, st.cut, st.floor], dir, camera.aspect, FOV, 0.15);
+        const h = homeView([fx0, fz0, fx1, fz1, st.cut, st.floor], dir, camera.aspect, fov, 0.15);
         const to = { target: h.target, dist: Math.min(controls.maxDistance, Math.max(controls.minDistance, h.distance)) };
         tween = { t: reduceMotion ? 1 : 0, dir, from: { target: controls.target.clone(), dist: camera.position.distanceTo(controls.target) }, to };
         userMoved = true;
@@ -933,7 +964,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     },
     homeCamera() {
       const h = homeFor();
-      return { position: vec(h.position), target: vec(h.target), fov: FOV, aspect: h.aspect };
+      return { position: vec(h.position), target: vec(h.target), fov, aspect: h.aspect };
     },
     snapshot(maxWidth) {
       if (first || disposed) return null;

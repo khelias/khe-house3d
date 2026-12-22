@@ -6,7 +6,7 @@
 // The tsconfig has no DOM lib, so the elements are the small structural types below; a real
 // HTMLElement and document satisfy them. Nothing touches a global at import time.
 import { Vector3, type Camera } from 'three';
-import type { Room } from '../core/index.js';
+import { polyArea, type Room } from '../core/index.js';
 
 export const OVERLAY_STYLE = `
 .h3d-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; touch-action: none; }
@@ -37,9 +37,8 @@ export const OVERLAY_STYLE = `
 .h3d-marker.ghost.sel { outline: none; }
 .h3d-marker.ghost:focus-visible { outline: 2px solid var(--h3d-amber); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .h3d-marker.pulse::after { animation: none; opacity: .6; } }
-.h3d-label { position: absolute; left: 0; top: 0; font: 500 10px/1 var(--h3d-mono); letter-spacing: 0.16em;
-  text-transform: uppercase; color: var(--h3d-muted); white-space: nowrap; pointer-events: none; will-change: transform; }
-.h3d.h3d-narrow .h3d-label { display: none !important; }
+.h3d-label { position: absolute; left: 0; top: 0; padding: 5px 9px; border-radius: 11px; font: 600 12px/1 var(--h3d-ui);
+  background: var(--h3d-fill); color: var(--h3d-ink); white-space: nowrap; pointer-events: none; will-change: transform; }
 .h3d-marker.dot { width: 12px; min-width: 12px; height: 12px; padding: 0; border: 2px solid var(--h3d-ink); border-radius: 6px; font-size: 0; gap: 0; transition: none; }
 .h3d-marker.dot > * { display: none; }
 .h3d-marker.dot.off { border: 2px dashed rgba(255, 255, 255, 0.45); }
@@ -60,7 +59,6 @@ export const OVERLAY_STYLE = `
 .h3d-chip.hover { border-color: var(--h3d-ink); }
 .h3d-chip:focus-visible { outline: 2px solid var(--h3d-amber); outline-offset: 2px; }
 .h3d.h3d-narrow .h3d-chip .nm { display: none; }
-.h3d.h3d-real .h3d-label { color: #1d2636; }
 `;
 
 export type Vec3 = readonly [number, number, number];
@@ -121,7 +119,7 @@ export interface OverlayChip {
 
 export interface CollideItem {
   id: string;
-  kind: 'alert' | 'marker' | 'chip';
+  kind: 'alert' | 'marker' | 'chip' | 'name';
   chip?: boolean | undefined;
   keep?: boolean | undefined;
   x: number;
@@ -250,7 +248,8 @@ const sizeAt = (it: CollideItem, i: number): Size => {
  * anyway; every other chip at its first compact size that fits, so a room's summary survives a
  * crowd; markers at full size; each placed chip grown back to full where that fits; the markers
  * that did not fit at their smaller sizes; then a keep marker that still did not fit at its dot
- * even where that overlaps, after every other marker had its try; what is left hides. Within a
+ * even where that overlaps, after every other marker had its try; the rooms' names where nothing
+ * else is; what is left hides. Within a
  * pass nearest first, and what showed last frame counts as 15% nearer, so a tie keeps last
  * frame's winner. A size fits when its rectangle, grown by pad, overlaps nothing placed.
  */
@@ -302,6 +301,9 @@ export function collide(items: readonly CollideItem[], pad = 4): Map<string, num
   forced.forEach((it) => {
     if (it.keep) put(it, 1);
     else out.set(it.id, -1);
+  });
+  of('name').forEach((it) => {
+    if (!fit(it, 0)) out.set(it.id, -1);
   });
   return out;
 }
@@ -393,6 +395,9 @@ interface LabelRec {
   room: string;
   el: OverlayElement;
   pos: Vector3;
+  size: readonly [number, number] | null;
+  p: { x: number; y: number } | null;
+  shown: boolean;
   disp: string;
   op: number;
   tf: string;
@@ -424,6 +429,10 @@ export function createOverlay(host: OverlayElement, deps: OverlayDeps): Overlay 
   const ghostOf = deps.ghost ?? (() => null);
 
   const roomName = (r: Room) => options.labels?.(r.id) || r.name;
+  // the house rooms: every room but a paved one (the carport), as homeBox() frames them
+  const houseRooms = new Set(rooms.filter((r) => r.floor !== 'paving').map((r) => r.id));
+  // each room's corners, at its name's height: a name shows only where its room is drawn wide enough for it
+  const roomCorners = new Map<string, readonly Vec3[]>();
   const labels: LabelRec[] = rooms.map((r) => {
     const el = make('div');
     el.className = 'h3d-label';
@@ -431,11 +440,14 @@ export function createOverlay(host: OverlayElement, deps: OverlayDeps): Overlay 
     host.appendChild(el);
     const [x0, z0, x1, z1] = r.rects[0] ?? [0, 0, 0, 0];
     const [lx, lz] = r.label ?? [(x0 + x1) / 2, (z0 + z1) / 2];
-    return { room: r.id, el, pos: new Vector3(lx, (deps.floorOf?.(r) ?? 0) + 0.05, lz), disp: '', op: -1, tf: '' };
+    // halfway up the walls, or a front wall drawn over the floor has the name on its outside
+    // the rectangle the name stands in: a room of several is measured there
+    const [cx0, cz0, cx1, cz1] = r.rects.find(([a, b, c, d]) => lx >= a && lx <= c && lz >= b && lz <= d) ?? [x0, z0, x1, z1];
+    const y = (deps.floorOf?.(r) ?? 0) + (houseRooms.has(r.id) ? 1.2 : 0.05);
+    roomCorners.set(r.id, [[cx0, y, cz0], [cx1, y, cz0], [cx1, y, cz1], [cx0, y, cz1]]);
+    return { room: r.id, el, pos: new Vector3(lx, y, lz), size: null, p: null, shown: false, disp: '', op: -1, tf: '' };
   });
   const labelPos = new Map(labels.map((l) => [l.room, l.pos]));
-  // the house rooms: every room but a paved one (the carport), as homeBox() frames them
-  const houseRooms = new Set(rooms.filter((r) => r.floor !== 'paving').map((r) => r.id));
 
   const markers = new Map<string, MarkerRec>();
   const chips = new Map<string, ChipRec>();
@@ -644,6 +656,14 @@ export function createOverlay(host: OverlayElement, deps: OverlayDeps): Overlay 
       if (!rec) return null;
       return rec.p ? rec.data : (rec.quiet ??= { room: rec.data.room });
     };
+    // whether a name of w by h has space in its room as drawn: wide enough, and with room to spare
+    // around it, so a long thin corridor does not count; never with a corner behind the camera
+    const holds = (room: string, [w, h]: readonly [number, number]): boolean => {
+      const ps = (roomCorners.get(room) ?? []).map((c) => project(camera, c, width, height, v));
+      if (!ps.length || !ps.every((q) => q !== null)) return false;
+      const xs = ps.map((q) => q.x);
+      return w <= Math.max(...xs) - Math.min(...xs) && polyArea(ps.map((q) => [q.x, q.y] as const)) >= 2 * w * h;
+    };
     const narrow = width < narrowBelow;
     const items: CollideItem[] = [];
     for (const [room, rec] of chips) {
@@ -656,6 +676,11 @@ export function createOverlay(host: OverlayElement, deps: OverlayDeps): Overlay 
       if (!rec.size) measure(rec);
       const size = rec.size;
       if (!size) continue;
+      // a quiet room's chip is only its name, so it follows a label's rule: it shows inside its room
+      if (!parts.length && rec.data.state !== 'alert' && rec.data.state !== 'on' && !holds(room, size)) {
+        rec.p = null;
+        continue;
+      }
       // a crowded chip tries its first part alone, at its place, then just above, then just below
       const c = rec.compact;
       const off = size[1] + 6;
@@ -700,6 +725,15 @@ export function createOverlay(host: OverlayElement, deps: OverlayDeps): Overlay 
         sizes: [size, DOT],
       });
     }
+    for (const l of labels) {
+      l.p = narrow || roofOpen < 0.02 || chipOf(l.room) || !onStorey(l.room) ? null : project(camera, [l.pos.x, l.pos.y, l.pos.z], width, height, v);
+      if (!l.p) continue;
+      if (!l.size) {
+        place(l, l.el, '', 0, translate(l.p));
+        l.size = [l.el.offsetWidth, l.el.offsetHeight];
+      }
+      if (holds(l.room, l.size)) items.push({ id: `n:${l.room}`, kind: 'name', x: l.p.x, y: l.p.y, dist: camera.position.distanceTo(l.pos), was: l.shown, sizes: [l.size] });
+    }
     const levels = collide(items);
     let fading = false;
     const step = reduceMotion ? 1 : dt / 0.2;
@@ -726,8 +760,8 @@ export function createOverlay(host: OverlayElement, deps: OverlayDeps): Overlay 
     for (const [id, rec] of markers) apply(`m:${id}`, rec, 'dot');
     for (const [room, rec] of chips) apply(`c:${room}`, rec, 'compact');
     for (const l of labels) {
-      const p = roofOpen < 0.02 || chipOf(l.room) || !onStorey(l.room) ? null : project(camera, [l.pos.x, l.pos.y, l.pos.z], width, height, v);
-      place(l, l.el, p ? '' : 'none', Math.round(roofOpen * 80) / 100, p ? translate(p) : '');
+      l.shown = l.p !== null && levels.get(`n:${l.room}`) === 0;
+      place(l, l.el, l.shown ? '' : 'none', Math.round(roofOpen * 100) / 100, l.p ? translate(l.p) : '');
     }
     return fading;
   }

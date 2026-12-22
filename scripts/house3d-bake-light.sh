@@ -7,22 +7,24 @@
 # outside the Bash sandbox (Chrome's and Cycles' GPU), Node 26 with `npm ci` done, Blender and basisu.
 # A real house's bake is private: never into this repo, a package or a public page.
 # --look STATES renders pictures of the scene (day, night, dark, each with -open) and bakes nothing.
-# Usage: scripts/house3d-bake-light.sh MODEL OUTDIR [--res N] [--samples N] [--look day,night-open]
+# --trees off leaves the trees out, over half of geo.bin: the picture tests' small set.
+# Usage: scripts/house3d-bake-light.sh MODEL OUTDIR [--res N] [--samples N] [--look day,night-open] [--trees off]
 set -euo pipefail
 usage() {
-  echo "usage: $0 MODEL OUTDIR [--res N] [--samples N] [--look STATE[,STATE...]]" >&2
+  echo "usage: $0 MODEL OUTDIR [--res N] [--samples N] [--look STATE[,STATE...]] [--trees off]" >&2
   exit 2
 }
 [ $# -ge 2 ] || usage
 model=$1 outdir=$2
 shift 2
-res=2048 samples=128 look=''
+res=2048 samples=128 look='' trees=on
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || usage
   case $1 in
     --res) res=$2 ;;
     --samples) samples=$2 ;;
     --look) look=$2 ;;
+    --trees) trees=$2 ;;
     *) usage ;;
   esac
   shift 2
@@ -71,13 +73,15 @@ PY
 mkdir "$tmp/out"
 "$blender" -b --factory-startup --python-exit-code 1 --python "$here/house3d_bake_light.py" -- \
   "$tmp/export/parked" "$tmp/view/model.json" "$tmp/roof.json" "$tmp/out" --model-hash "$hash" \
-  --res "$res" --samples "$samples" ${look:+--look "$look"} 2>&1 | grep -E 'house3d|Error|error|Traceback|File '
+  --res "$res" --samples "$samples" --trees "$trees" ${look:+--look "$look"} 2>&1 | grep -E 'house3d|Error|error|Traceback|File '
 if [ -n "$look" ]; then
   mv "$tmp"/out/look-*.png "$outdir/"
   exit 0
 fi
 for f in "$tmp"/out/*.png; do
-  basisu -ktx2 -q 200 -mipmap -mip_clamp -linear "$f" -output_file "${f%.png}.ktx2" >/dev/null
+  # the floor is one smooth gradient, where ETC1S leaves blocks
+  case $(basename "$f") in floor-*) codec=(-uastc -uastc_level 2) ;; *) codec=(-q 200) ;; esac
+  basisu -ktx2 "${codec[@]}" -mipmap -mip_clamp -linear "$f" -output_file "${f%.png}.ktx2" >/dev/null
 done
 rm -f "$outdir/geo.json"
 mv "$tmp"/out/*.ktx2 "$tmp/out/geo.bin" "$outdir/"

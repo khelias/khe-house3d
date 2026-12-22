@@ -1,12 +1,12 @@
 // The runtime viewer on a page: theme, storey, sun and night, the layers (Tulevik is `future`), markers,
 // the governor's level and frame time. Laptop-only; `npm run dev:build` bundles it.
 // For the picture tests: &markers=1 (the sample markers on) &governor=0 (a fixed pixel ratio) &panel=0 (no panel); window.__ready is set at the first idle.
-// ?fixture=fixture-demo &weather=clear|overcast (Foto's sky; the season's when unset) &car=away|parked|arrive &snowfall=1 &off=future,car,fans,winter &theme=simple|real|photo &season=auto|summer|winter (default auto: by the date) &sun=<degrees> &level=<k|roof> &forcewebgl=1 &nowarm=1 (skip the warm-up compile) &off=future (Tulevik starts off)
+// ?fixture=fixture-demo &weather=clear|overcast (Foto's sky; the season's when unset) &car=away|parked|arrive &snowfall=1 &off=future,car,fans,winter &theme=simple|real|photo|baked (its set in &baked=<folder>, `baked/` beside the page) &season=auto|summer|winter (default auto: by the date) &sun=<degrees> &level=<k|roof> &forcewebgl=1 &nowarm=1 (skip the warm-up compile) &off=future (Tulevik starts off)
 // &quality=low (the light tier the HA card gives a phone or tablet) &model=<url> (a model file served beside the page in place of the fixture, for a
 // measurement on a real house on the laptop; never commit one)
 import { Raycaster, Vector2, type Mesh } from 'three';
 import { TimestampQuery } from 'three/webgpu';
-import { createViewer, type LiveViewer, type SeasonChoice } from '../src/runtime/index.js';
+import { createViewer, type LiveViewer, type SeasonChoice, type ThemeName } from '../src/runtime/index.js';
 import demo from '../tests/house3d/fixture-demo.md?raw';
 import model from '../tests/house3d/fixture-model.md?raw';
 import storeys from '../tests/house3d/fixture-storeys.md?raw';
@@ -19,7 +19,7 @@ const query = new URLSearchParams(location.search);
 const fixtureSel = el<HTMLSelectElement>('fixture'), themeSel = el<HTMLSelectElement>('theme'), levelSel = el<HTMLSelectElement>('level');
 const sunIn = el<HTMLInputElement>('sun'), markers = el<HTMLInputElement>('markers'), seasonSel = el<HTMLSelectElement>('season'), weatherSel = el<HTMLSelectElement>('weather');
 fixtureSel.append(...Object.keys(FIXTURES).map((n) => new Option(n, n)));
-themeSel.append(...[['simple', 'Simple'], ['real', 'Päris'], ['photo', 'Foto']].map(([v, l]) => new Option(l, v)));
+themeSel.append(...[['simple', 'Simple'], ['real', 'Päris'], ['photo', 'Foto'], ['baked', 'Baked']].map(([v, l]) => new Option(l, v)));
 seasonSel.append(...['auto', 'summer', 'winter'].map((n) => new Option(n, n)));
 const wantSeason = query.get('season');
 weatherSel.append(...[['', 'weather: season'], ['clear', 'clear'], ['overcast', 'overcast']].map(([v, l]) => new Option(l, v)));
@@ -51,8 +51,9 @@ async function show(): Promise<void> {
   let mounted = false;
   const order: string[] = (progress = []);
   const v = await createViewer(el('view'), modelText ?? FIXTURES[fixtureSel.value] ?? demo, {
-    theme: themeSel.value as 'simple' | 'real' | 'photo',
+    theme: themeSel.value as ThemeName,
     assets: 'photo-assets/',
+    baked: query.get('baked') ?? 'baked/',
     sun: Number(sunIn.value),
     season: seasonSel.value as SeasonChoice,
     ...(weatherSel.value && { weather: weatherSel.value as 'clear' | 'overcast' }),

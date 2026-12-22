@@ -127,6 +127,11 @@ export class LitTheme implements Theme {
     return m;
   }
 
+  /** The state (warm, hover, selection, glow) of the room a vertex belongs to; nothing where it belongs to none (-1). */
+  protected roomState(r: Node<'float'> = attribute('room', 'float')): Node<'vec4'> {
+    return (this.rooms.element(r.round().max(0).min(this.roomCap - 1).toInt()) as unknown as Node<'vec4'>).mul(select(r.greaterThanEqual(-0.5), float(1), float(0)));
+  }
+
   /** Applies room tints/glows and the per-vertex night factor after any theme pattern or Foto photograph. */
   protected applyFinal(cls: string, m: MeshStandardNodeMaterial, fade: Fade): void {
     const litBase = cls.split('+')[0]!.split(':')[0]!;
@@ -138,24 +143,20 @@ export class LitTheme implements Theme {
         col = col.mul(vertexColor().rgb);
         m.vertexColors = false;
       }
-      const r = attribute('room', 'float');
-      const mask = select(r.greaterThanEqual(-0.5), float(1), float(0));
-      const st = this.rooms.element(r.round().max(0).min(this.roomCap - 1).toInt()) as unknown as Node<'vec4'>;
-      col = mix(col, vec3(LIT_WARM.r, LIT_WARM.g, LIT_WARM.b), st.x.mul(mask).mul(0.5));
-      col = mix(col, vec3(LIT_HOVER.r, LIT_HOVER.g, LIT_HOVER.b), st.y.mul(mask).mul(0.3));
-      col = mix(col, vec3(LIT_SEL.r, LIT_SEL.g, LIT_SEL.b), st.z.mul(mask).mul(0.25));
+      const st = this.roomState();
+      col = mix(col, vec3(LIT_WARM.r, LIT_WARM.g, LIT_WARM.b), st.x.mul(0.5));
+      col = mix(col, vec3(LIT_HOVER.r, LIT_HOVER.g, LIT_HOVER.b), st.y.mul(0.3));
+      col = mix(col, vec3(LIT_SEL.r, LIT_SEL.g, LIT_SEL.b), st.z.mul(0.25));
       m.colorNode = vec4(col.mul(factor), 1);
       // the night glow lights the planks, tiles or stones, not a flat sheet over them (v1's emissive map is the floor's own)
-      m.emissiveNode = vec3(ROOM_GLOW.r, ROOM_GLOW.g, ROOM_GLOW.b).mul(base).mul(st.w.mul(mask).mul(FLOOR_GLOW));
+      m.emissiveNode = vec3(ROOM_GLOW.r, ROOM_GLOW.g, ROOM_GLOW.b).mul(base).mul(st.w.mul(FLOOR_GLOW));
       return;
     }
     // a cut material (the cards) keeps the alpha its colour node gives
     m.colorNode = vec4(base.mul(factor), m.colorNode && m.alphaTest > 0 ? (m.colorNode as Node<'vec4'>).a : float(1));
     if (litBase === 'glass') {
-      const r = attribute('room', 'float');
-      const mask = select(r.greaterThanEqual(-0.5), float(1), float(0));
-      const st = this.rooms.element(r.round().max(0).min(this.roomCap - 1).toInt()) as unknown as Node<'vec4'>;
-      const glow = st.w.mul(mask);
+      const st = this.roomState();
+      const glow = st.w;
       m.emissiveNode = vec3(ROOM_GLOW.r, ROOM_GLOW.g, ROOM_GLOW.b).mul(glow.mul(GLASS_GLOW));
       const dayOp = OPACITY.glass!;
       m.opacityNode = fade.mul(float(dayOp).add(float(LIT_GLASS - dayOp).mul(glow.min(1))));

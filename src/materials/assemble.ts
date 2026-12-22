@@ -5,7 +5,7 @@
 // geometry per (group, band, kind, part, shadow flags), or per class for parts drawn in a role's class.
 import { BufferAttribute, BufferGeometry, Color, Group, LineSegments, Matrix3, Matrix4, Mesh, Vector3, type Material, type Object3D } from 'three';
 import { GROUND_BAND, ROLES, bandIds, inSeason, type CompiledScene, type GroupId, type MaterialRole, type Season, type Slot } from '../compiler/index.js';
-import { newFade, type Fade, type PropModel, type PropPart, type Theme } from './theme.js';
+import { PICK_LAYER, newFade, type Fade, type PropModel, type PropPart, type Theme } from './theme.js';
 
 /**
  * How far the distant surfaces darken at night in the lit themes (v1 OUT_NIGHT, SUR_NIGHT). The snow beyond the lot is
@@ -248,7 +248,8 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
   const roleColors = theme.roleColor ? ROLES.map((r) => theme.roleColor!(r, compiled.finish)) : null;
   for (const b of compiled.batches) {
     // a lit theme dresses a role by a vertex colour: the builders' grey shade times the role's colour
-    const geometry = roleColors ? tinted(b.geometry, roleColors) : b.geometry;
+    const drawn = theme.drawn?.(b) ?? true;
+    const geometry = roleColors && drawn ? tinted(b.geometry, roleColors) : b.geometry;
     geometries.add(geometry);
     geometries.add(b.geometry);
     const m = theme.material(b.class, b.band, fadeOf(b.band), compiled.finish);
@@ -258,6 +259,7 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     mesh.receiveShadow = b.receive;
     mesh.userData = { group: b.group, band: b.band, class: b.class, roles: b.roles, ranges: b.ranges, cast: b.cast, ...(b.season && { season: b.season }), ...(b.mover && { mover: b.mover }) };
     if (b.mover) toMove(b.mover, mesh);
+    if (!drawn) mesh.layers.set(PICK_LAYER);
     (b.season ? seasonRoot(b.band, b.season) : bandRoot(b.band)).add(mesh);
   }
   for (const d of propDraws(compiled, theme)) {
@@ -270,6 +272,14 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     mesh.receiveShadow = d.receive;
     mesh.userData = { group: d.group, band: d.band, prop: d.cls ?? d.part, kinds: [...new Set(d.items.map((i) => i.slot.kind))], cast: d.cast };
     bandRoot(d.band).add(mesh);
+  }
+  for (const x of theme.extra?.(compiled, fadeOf) ?? []) {
+    geometries.add(x.mesh.geometry);
+    track(x.band, x.mesh.material as Material);
+    // no `class`: a tap is the compiled batches' to answer
+    x.mesh.userData = { group: x.group, band: x.band, ...(x.mover && { mover: x.mover }) };
+    if (x.mover) toMove(x.mover, x.mesh);
+    bandRoot(x.band).add(x.mesh);
   }
   for (const e of compiled.edges) {
     geometries.add(e.geometry);
@@ -336,7 +346,7 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     stats() {
       const drawn: (Mesh | LineSegments)[] = [];
       root.traverse((o) => {
-        if ((o instanceof Mesh || o instanceof LineSegments) && shown(o)) drawn.push(o);
+        if ((o instanceof Mesh || o instanceof LineSegments) && o.layers.isEnabled(0) && shown(o)) drawn.push(o);
       });
       const fills = drawn.filter((o): o is Mesh => o instanceof Mesh);
       return {
