@@ -73,10 +73,11 @@ WARM = (1.0, 0.62, 0.3)
 C = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=np.float64)  # three y up -> Blender z up
 
 
-class Scene:
-    """One car state's export built in Blender, with the handles a frame changes."""
+class Export:
+    """A scene.json export opened in an empty Blender file: Cycles, its materials, and its meshes
+    on request."""
 
-    def __init__(self, src, size, samples):
+    def __init__(self, src, samples, look):
         self.src = Path(src)
         self.man = json.loads((self.src / "scene.json").read_text())
         self.blob = (self.src / "scene.bin").read_bytes()
@@ -86,22 +87,11 @@ class Scene:
         sc = self.sc = bpy.context.scene
         sc.render.engine = "CYCLES"
         print("house3d-stills: device", use_gpu(sc))
-        sc.cycles.use_denoising = True
         sc.cycles.max_bounces = 8
-        sc.render.use_persistent_data = True
-        sc.render.resolution_x, sc.render.resolution_y = size[0] * DPR, size[1] * DPR
-        sc.view_settings.view_transform = "AgX"
-        sc.view_settings.look = "None"
         sc.cycles.samples = samples
-        sc.render.image_settings.file_format = "JPEG"
-        sc.render.image_settings.quality = QUALITY
+        sc.view_settings.view_transform = "AgX"
+        sc.view_settings.look = look
         self.mats = [self.material(i, d) for i, d in enumerate(self.man["materials"])]
-        self.mesh()
-        self.far_snow()
-        self.camera()
-        self.led_lights()
-        self.worlds = {"clear": self.clear_world(), "overcast": self.overcast_world()}
-        self.mask = self.snow_mask()
 
     def f32(self, off, n):
         return np.frombuffer(self.blob, dtype=np.float32, count=n, offset=off).astype(np.float64)
@@ -229,11 +219,13 @@ class Scene:
             self.snow.add(m.name)
         return m
 
-    def mesh(self):
+    def build(self, name, entries, colour_by="POINT"):
+        """The export's meshes `entries` merged into one object. An entry may carry its own `index`;
+        `colour_by` "CORNER" keeps each face's colour when a caller welds the corners."""
         man, f32 = self.man, self.f32
         P, N, U, K, idx_all, MI = [], [], [], [], [], []
         base = 0
-        for e in man["meshes"]:
+        for e in entries:
             n = e["n"]
             pos = f32(e["pos"], n * 3).reshape(n, 3)
             nrm = f32(e["nrm"], n * 3).reshape(n, 3) if "nrm" in e else np.zeros((n, 3))
@@ -244,7 +236,9 @@ class Scene:
                 if ("col" in e and vc)
                 else np.ones((n, 3))
             )
-            if "idx" in e:
+            if "index" in e:
+                idx = e["index"].astype(np.int64)
+            elif "idx" in e:
                 idx = np.frombuffer(self.blob, np.uint32, e["idxN"], e["idx"]).astype(np.int64)
             else:
                 idx = np.arange(n, dtype=np.int64)
@@ -269,7 +263,7 @@ class Scene:
         ntri = len(idx_all) // 3
         used = sorted(set(MI.tolist()))
         remap = {m: k for k, m in enumerate(used)}
-        me = self.me = bpy.data.meshes.new("scene")
+        me = bpy.data.meshes.new(name)
         me.vertices.add(len(P))
         me.vertices.foreach_set("co", P.astype(np.float32).ravel())
         me.loops.add(len(idx_all))
@@ -283,15 +277,91 @@ class Scene:
         )
         me.update(calc_edges=True)
         me.uv_layers.new(name="UV").data.foreach_set("uv", U[idx_all].astype(np.float32).ravel())
-        ca = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+        ca = me.color_attributes.new("Col", "FLOAT_COLOR", colour_by)
+        K = K[idx_all] if colour_by == "CORNER" else K
         ca.data.foreach_set(
             "color", np.hstack([K, np.ones((len(K), 1))]).astype(np.float32).ravel()
         )
         me.polygons.foreach_set("use_smooth", np.ones(ntri, dtype=bool))
         me.normals_split_custom_set_from_vertices(N.astype(np.float32))
-        self.sc.collection.objects.link(bpy.data.objects.new("scene", me))
-        self.ground = float(np.percentile(P[:, 2], 2)) - 0.02
-        print("house3d-stills: verts", len(P), "tris", ntri)
+        ob = bpy.data.objects.new(name, me)
+        self.sc.collection.objects.link(ob)
+        print("house3d-stills:", name, "verts", len(P), "tris", ntri)
+        return ob
+
+    def led_object(self, name, leds):
+        """Every LED as a small glowing octahedron; `self.led` is their one strength."""
+        led = np.array(leds, dtype=np.float64).reshape(-1, 3) @ C.T
+        r = LED_R
+        off = np.array([[r, 0, 0], [-r, 0, 0], [0, r, 0], [0, -r, 0], [0, 0, r], [0, 0, -r]])
+        faces = [
+            (0, 2, 4),
+            (2, 1, 4),
+            (1, 3, 4),
+            (3, 0, 4),
+            (2, 0, 5),
+            (1, 2, 5),
+            (3, 1, 5),
+            (0, 3, 5),
+        ]
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(
+            (led[:, None, :] + off[None]).reshape(-1, 3).tolist(),
+            [],
+            [tuple(6 * k + i for i in f) for k in range(len(led)) for f in faces],
+        )
+        m = bpy.data.materials.get("led")
+        if not m:
+            m = bpy.data.materials.new("led")
+            m.use_nodes = True
+            b = m.node_tree.nodes["Principled BSDF"]
+            b.inputs["Base Color"].default_value = (1, 0.83, 0.6, 1)
+            b.inputs["Emission Color"].default_value = (1, 0.72, 0.42, 1)
+            self.led = b.inputs["Emission Strength"]
+        me.materials.append(m)
+        ob = bpy.data.objects.new(name, me)
+        self.sc.collection.objects.link(ob)
+        return ob
+
+    def lamp_lights(self):
+        self.lamps = []
+        for k, lamp in enumerate(self.lights["lamps"]):
+            ld = bpy.data.lights.new(f"lamp{k}", "POINT")
+            ld.color = WARM
+            ld.shadow_soft_size = 0.06
+            lo = bpy.data.objects.new(f"lamp{k}", ld)
+            p = C @ np.array(lamp["p"])
+            lo.location = (p[0], p[1], p[2] - 0.08)
+            self.sc.collection.objects.link(lo)
+            self.lamps.append(lo)
+        print("house3d-stills: lamps", len(self.lamps))
+
+
+class Scene(Export):
+    """One car state's export as a still draws it, with the handles a frame changes."""
+
+    def __init__(self, src, size, samples):
+        super().__init__(src, samples, "None")
+        sc = self.sc
+        sc.cycles.use_denoising = True
+        sc.render.use_persistent_data = True
+        sc.render.resolution_x, sc.render.resolution_y = size[0] * DPR, size[1] * DPR
+        sc.render.image_settings.file_format = "JPEG"
+        sc.render.image_settings.quality = QUALITY
+        self.mesh()
+        self.far_snow()
+        self.camera()
+        self.led_object("leds", self.lights["leds"])
+        self.lamp_lights()
+        self.worlds = {"clear": self.clear_world(), "overcast": self.overcast_world()}
+        self.mask = self.snow_mask()
+
+    def mesh(self):
+        ob = self.build("scene", [e for e in self.man["meshes"] if e["group"] != "cuts"])
+        self.me = ob.data
+        z = np.empty(len(self.me.vertices) * 3, dtype=np.float32)
+        self.me.vertices.foreach_get("co", z)
+        self.ground = float(np.percentile(z[2::3], 2)) - 0.02
 
     def far_snow(self):
         # the snow beyond the lot, which the engine draws with its own shader; it fades into the
@@ -335,46 +405,6 @@ class Scene:
         self.cam.matrix_world = mathutils.Matrix(cb.tolist())
         self.sc.collection.objects.link(self.cam)
         self.sc.camera = self.cam
-
-    def led_lights(self):
-        led = np.array(self.lights["leds"], dtype=np.float64).reshape(-1, 3) @ C.T
-        r = LED_R
-        off = np.array([[r, 0, 0], [-r, 0, 0], [0, r, 0], [0, -r, 0], [0, 0, r], [0, 0, -r]])
-        faces = [
-            (0, 2, 4),
-            (2, 1, 4),
-            (1, 3, 4),
-            (3, 0, 4),
-            (2, 0, 5),
-            (1, 2, 5),
-            (3, 1, 5),
-            (0, 3, 5),
-        ]
-        me = bpy.data.meshes.new("leds")
-        me.from_pydata(
-            (led[:, None, :] + off[None]).reshape(-1, 3).tolist(),
-            [],
-            [tuple(6 * k + i for i in f) for k in range(len(led)) for f in faces],
-        )
-        m = bpy.data.materials.new("led")
-        m.use_nodes = True
-        b = m.node_tree.nodes["Principled BSDF"]
-        b.inputs["Base Color"].default_value = (1, 0.83, 0.6, 1)
-        b.inputs["Emission Color"].default_value = (1, 0.72, 0.42, 1)
-        self.led = b.inputs["Emission Strength"]
-        me.materials.append(m)
-        self.sc.collection.objects.link(bpy.data.objects.new("leds", me))
-        self.lamps = []
-        for k, lamp in enumerate(self.lights["lamps"]):
-            ld = bpy.data.lights.new(f"lamp{k}", "POINT")
-            ld.color = WARM
-            ld.shadow_soft_size = 0.06
-            lo = bpy.data.objects.new(f"lamp{k}", ld)
-            p = C @ np.array(lamp["p"])
-            lo.location = (p[0], p[1], p[2] - 0.08)
-            self.sc.collection.objects.link(lo)
-            self.lamps.append(lo)
-        print("house3d-stills: leds", len(led), "lamps", len(self.lamps))
 
     def clear_world(self):
         w = bpy.data.worlds.new("clear")
@@ -582,4 +612,5 @@ def main(argv):
     print("house3d-stills: wrote", index_path)
 
 
-main(sys.argv)
+if __name__ == "__main__":
+    main(sys.argv)

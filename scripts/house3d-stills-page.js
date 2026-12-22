@@ -2,7 +2,7 @@
 // beside it bundles it with the runtime and three.js into the view folder as stills.js). It mounts
 // the model as the HA card's tablet hero does and writes the live scene out for
 // scripts/house3d_stills.py:
-//   scene.json  meshes (offsets into scene.bin), materials, textures, the camera, the home view
+//   scene.json  meshes (offsets into scene.bin; their group, lift band and mover), materials, textures, the camera, the home view
 //   scene.bin   positions, normals, uvs, colours, indices (float32/uint32)
 //   tex<i>.png  each photograph read back from the GPU and each procedural pattern drawn, top row first
 //   lights.json the winter layer's LEDs and the luminaires' halo centres
@@ -211,6 +211,8 @@ export async function exportScene(viewer, put) {
   viewer.scene.updateMatrixWorld(true);
   const drawn = [];
   viewer.assembled.root.traverseVisible(o => { if (o.isMesh) drawn.push(o); });
+  // the cut walls' caps are hidden under the roof: the bake opens the house, the stills leave them out
+  viewer.assembled.root.traverse(o => { if (o.isMesh && o.userData.group === 'cuts' && !drawn.includes(o)) drawn.push(o); });
   for (const o of drawn.filter(x => x.material.isMeshStandardNodeMaterial)) {
     const g = o.geometry, a = g.attributes, n = a.position.count;
     const index = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i);
@@ -232,7 +234,8 @@ export async function exportScene(viewer, put) {
     // the diagonal boards rise to the right on both faces of a wall: the theme negates u where the
     // uv is mirrored (a back face), so the export's uv is negated there
     if (cls && splitClass(cls).lit.startsWith('cladding') && finish.cladding.pattern === 'boards' && finish.cladding.angle_deg !== 0) unmirror(a, index, uvs);
-    const e = { mats, groups, n, pos: push(flat(a.position, 3)), idxN: index.length, matrix: Array.from(o.matrixWorld.elements) };
+    const { group, band, mover = null } = o.userData;
+    const e = { group, band, mover, mats, groups, n, pos: push(flat(a.position, 3)), idxN: index.length, matrix: Array.from(o.matrixWorld.elements) };
     if (a.normal) e.nrm = push(flat(a.normal, 3));
     if (uvs) e.uv = push(uvs);
     if (a.color) {
@@ -250,7 +253,7 @@ export async function exportScene(viewer, put) {
     camera: { fov: camera.fov, aspect: camera.aspect, matrix: Array.from(camera.matrixWorld.elements) },
     home: viewer.homeCamera()
   }));
-  const lights = { leds: ledsOf(drawn), lamps: lampsOf(model) };
+  const lights = { leds: ledsOf(drawn), roofLeds: ledsOf(drawn.filter(o => o.userData.group === 'icicles')), lamps: lampsOf(model) };
   await put('lights.json', JSON.stringify(lights));
   return { backend: viewer.backend, meshes: meshes.length, materials: materials.length, textures: textures.length, bytes: offset, leds: lights.leds.length / 3, lamps: lights.lamps.length };
 }

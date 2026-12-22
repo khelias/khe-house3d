@@ -1,0 +1,51 @@
+# ADR-003: A theme drawn from light baked ahead in Blender
+
+- **Status:** Accepted (2026-12-22)
+- **Related:** [ADR-001](001-own-3d-engine.md) point 7, which this amends; [ADR-002](002-v2-compiled-typescript-webgpu-architecture.md)
+
+## Context
+
+Foto lights the house live, and a winter evening is where that costs most and
+gives least: on a tablet it opens in 4 to 6 seconds and drops frames while it
+turns. ADR-001 point 7 answered it with stills laid over the live view, which
+hold only at the home camera, by day. A trial on 2026-12-22 drew a one-storey
+house from lightmaps instead: it opened in under a second on the same tablet
+and turned at 60 frames a second, with path-traced light from every side.
+
+## Decision
+
+1. **A fourth theme, `baked`,** beside Simple, Päris and Foto, for one-storey
+   houses. It draws a dark plinth with the lot under snow, from geometry and
+   lightmaps made ahead, with no light computed at run time.
+2. **The bake is a laptop step per house** (`scripts/house3d-bake-light.sh`),
+   from the scene the engine itself compiles and the model, with no dimension
+   of any one house in the script. Several storeys are refused: each lifted
+   floor would need a set of its own.
+3. **Only light that does not change is baked:** day, night, and night with the
+   rooms dark, the house with its roof on and off. The rooms are lit one by one
+   by mixing the last two per room. Lamps a marker switches, glass, the festive
+   LEDs, markers, door warnings and picking stay the engine's, live. The car,
+   each gate leaf, the trees and what lifts with the roof are parts of their own.
+4. **A bake names the model it was made from** by the card model's hash, and a
+   consumer draws another theme when they differ.
+5. **A real house's bake is as private as its model:** never in this repo, the
+   package or a public page. Tests use a made-up house's.
+6. **The stills stay a tool, not a card feature** (amends ADR-001 point 7):
+   the bake uses their export and Blender code.
+
+## Alternatives considered
+
+- **More stills:** hours of rendering per hero size, and still nothing once the
+  camera moves.
+- **Baking the live scene in the browser** (three's progressive lightmaps):
+  the cost moves to the tablet's first opening, without path-traced quality.
+- **One room per lightmap:** a room's light is found by a vertex attribute
+  instead, so one picture holds the whole house.
+
+## Consequences
+
+- The neighbours, the street, the sun's clock, the weather and the future layer
+  are not in the theme: a consumer that needs one shows Foto.
+- A change to the model needs a new bake; until then Foto shows.
+- Two bakes of one model have the same geometry and pictures that differ by the
+  GPU's rounding, so a test compares them by a tolerance, not by bytes.

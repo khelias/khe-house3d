@@ -24,7 +24,7 @@ else
   fail "no node_modules: run npm ci"
 fi
 
-# The engine, its assets, the made-up test houses, the placement page and the docs are scanned with a real model when one
+# The engine, its assets, the made-up test houses, the scripts and the docs are scanned with a real model when one
 # is at hand (khe-meta beside the main checkout, also from a worktree, or HOUSE3D_MODEL), so the
 # commit gate keeps a real house out of this public repo; CI has none and skips. The test houses
 # carry a devices layer under a `devices` key by design (the HA card reads it), so that key is
@@ -39,7 +39,12 @@ if [ -n "$model" ] && [ -f "$model" ]; then
       allow+=(--allow-devices-key "$f")
     done
     allow+=(--allow-devices-key schema/house3d.schema.json --allow-devices-key src/core/generated/schema-validator.js)
-    node dist/cli.js scan --count "${allow[@]}" "$model" assets tests src schema scripts/place dev docs README.md AGENTS.md package.json || fail "privacy scan"
+    # the placement tool's own code names the devices layer it edits; caches git ignores are left out
+    allow+=(--allow-devices-key scripts/house3d-place.py)
+    scripts=()
+    while IFS= read -r f; do [ -f "$f" ] && scripts+=("$f"); done < <(git ls-files -co --exclude-standard scripts)
+    [ ${#scripts[@]} -gt 0 ] || { fail "privacy scan: git listed no scripts"; scripts=(scripts); }
+    node dist/cli.js scan --count "${allow[@]}" "$model" assets tests src schema "${scripts[@]}" dev docs README.md AGENTS.md package.json || fail "privacy scan"
   else
     echo "check: privacy scan skipped, the build failed above"
   fi

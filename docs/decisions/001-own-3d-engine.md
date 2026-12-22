@@ -223,7 +223,8 @@ JSON:
    bake is a laptop step, never CI or run time, and the interior keeps the
    screen-space contact shadows.
 
-   Pictures on the home view (amended 2026-12-02). A consumer may lay a
+   Pictures on the home view (amended 2026-12-02; since
+   [ADR-003](003-a-theme-drawn-from-baked-light.md) a tool only: the HA card shows none). A consumer may lay a
    picture over the live scene while the camera is at home and nothing
    live shows (`setPicture`, `onHome`, `onBusy`): the HA card's tablet
    hero does so in winter, with a still rendered offline in Blender Cycles

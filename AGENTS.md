@@ -14,6 +14,8 @@ khe-makett, take the `@khelias/house3d` npm package instead of a pinned copy:
 The engine is v2, in TypeScript, since 0.2.0 replaced v1 (the plain-JavaScript
 `house3d/` with vendored three.js and the Python scripts):
 [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-architecture.md).
+A fourth theme drawn from light baked in Blender is being added:
+[ADR-003](docs/decisions/003-a-theme-drawn-from-baked-light.md).
 
 ## Commands
 
@@ -137,6 +139,13 @@ The engine is v2, in TypeScript, since 0.2.0 replaced v1 (the plain-JavaScript
   renders only what the index lacks.
   `STILLS_INDEX=OUTDIR/index.json node --test tests/stills/frames.test.mjs`
   (after `npm run build`) checks a set against its frame list.
+- `bash scripts/house3d-bake-light.sh MODEL OUTDIR [--res N] [--samples N] [--look STATE,...]`
+  bakes a one-storey house's winter light for the `baked` theme
+  ([ADR-003](docs/decisions/003-a-theme-drawn-from-baked-light.md)): the stills' export of the
+  scene, then `house3d_bake_light.py` in Blender, into OUTDIR's `<part>-<state>.ktx2`, `geo.bin` and
+  `geo.json` (`model` is the card model's hash). `--look day,night-open` renders pictures of the
+  scene in half a minute and bakes nothing. A laptop step, outside the sandbox; not at the same time
+  as `check.sh`, which rebuilds the `dist/` it reads. A real house's bake is private.
 
 ## Layout
 
@@ -151,8 +160,9 @@ scripts/           check.sh, the package build's helpers (pack-assets.mjs, the
                    models, in Blender), house3d-stills.sh with
                    house3d-stills-frames.mjs, house3d-stills-export.mjs,
                    house3d-stills-page.js (the export's page, bundled by
-                   house3d-stills.vite.mjs) and house3d_stills.py (the winter
-                   stills, in Blender)
+                   house3d-stills.vite.mjs), house3d-stills-view.sh (the set-up
+                   the bake shares) and house3d_stills.py (the winter stills, in
+                   Blender), house3d-bake-light.sh with house3d_bake_light.py
 assets/            Foto's CC0 textures as KTX2 and models as glTF, their sources in
                    sources.json
 tests/house3d/     made-up houses: the test houses (fixture-model.md, the
