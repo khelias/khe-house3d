@@ -66,6 +66,21 @@ describe('GlowDrivers', () => {
     expect(values.slice(1)).toEqual([1, 1, 1]);
   });
 
+  test('a light on what a band lifts away goes with the band, by the night', () => {
+    const values = [0, 0];
+    let fade = 1;
+    const ctrl = new GlowDrivers(['night', 'band:0'], [], model, storeys, { setDriver(i, v) { values[i] = v; } }, () => fade);
+    ctrl.update(0.016, 0.1, 0.8);
+    expect(values).toEqual([0.8, 0.8]);
+    // at once, with no time passed, as a snapshot between two frames asks
+    fade = 0.5;
+    ctrl.update(0, 0, 0.8);
+    expect(values).toEqual([0.8, 0.4]);
+    fade = 0;
+    expect(ctrl.update(0.016, 0.1, 0.8)).toBe(false);
+    expect(values).toEqual([0.8, 0]);
+  });
+
   test('the pergola light follows its marker, else the night', () => {
     const slot = compiled.drivers.indexOf('pergola');
     const values = new Array<number>(compiled.drivers.length).fill(0);

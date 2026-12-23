@@ -23,6 +23,9 @@ export function nightGoal(ref: string, night: number): number {
   return night;
 }
 
+/** The lift band of a `band:<k>` ref, a night light on what that band lifts away, else null. */
+export const bandOfRef = (ref: string): number | null => (ref.startsWith('band:') ? Number(ref.slice('band:'.length)) : null);
+
 export interface DriverSink {
   setDriver?(index: number, value: number): void;
 }
@@ -127,7 +130,7 @@ export class GlowDrivers {
     let moving = false;
     const doorStep = Math.max(k, 1 - Math.exp(-dt * DOOR_EASE));
     for (let i = 0; i < this.drivers.length; i++) {
-      const ref = this.drivers[i]!;
+      const ref = this.drivers[i]!, band = bandOfRef(ref);
       let goal = nightGoal(ref, night), step = k;
       if (ref.startsWith('fixture:')) {
         const id = ref.slice('fixture:'.length);
@@ -138,8 +141,11 @@ export class GlowDrivers {
         const d = this.doorByRef.get(ref);
         goal = d && this.doorOn.has(ref) && this.doorShown(d) ? 1 : 0;
         step = doorStep;
+      } else if (band !== null) {
+        goal = night * this.bandFade(band);
       }
-      const next = i === 0 ? goal : ease(this.cur[i]!, goal, step);
+      // the night and a band ease on their own
+      const next = i === 0 || band !== null ? goal : ease(this.cur[i]!, goal, step);
       if (next !== this.cur[i]) {
         this.cur[i] = next;
         this.sink.setDriver?.(i, next);

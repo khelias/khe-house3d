@@ -1049,6 +1049,8 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     snapshot(maxWidth) {
       if (first || disposed) return null;
       try {
+        // the glows that follow the night and the roof at once, if a frame has not come since they changed
+        glowDrivers.update(0, 0, night);
         void renderer.render(scene, camera);
         const src = renderer.domElement, k = Math.min(1, maxWidth / src.width);
         const out = document.createElement('canvas');
