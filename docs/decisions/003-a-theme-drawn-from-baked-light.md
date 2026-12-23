@@ -1,6 +1,6 @@
 # ADR-003: A theme drawn from light baked ahead in Blender
 
-- **Status:** Accepted (2026-12-22)
+- **Status:** Accepted (2026-12-22), amended 2026-12-23: a set may hold the future layer and the neighbours (point 7)
 - **Related:** [ADR-001](001-own-3d-engine.md) point 7, which this amends; [ADR-002](002-v2-compiled-typescript-webgpu-architecture.md)
 
 ## Context
@@ -32,6 +32,14 @@ and turned at 60 frames a second, with path-traced light from every side.
    package or a public page. Tests use a made-up house's.
 6. **The stills stay a tool, not a card feature** (amends ADR-001 point 7):
    the bake uses their export and Blender code.
+7. **A set may hold the future layer, the neighbours or both** (`--with`), and
+   says which in `geo.json`'s `holds`. Each combination is a whole set, not
+   parts to hide, since snow, shadows and bulb light change on the house and the
+   land too. The future items join the house and lid, lit at night by their own
+   bulbs, LED strips and tub, and keep the snow off their ground and panels;
+   the neighbours are plain snowy blocks at full height (the part `blocks`),
+   without the street, cut back where one would meet the plinth. The engine's
+   side follows: it still cuts both layers from the model it draws.
 
 ## Alternatives considered
 
@@ -44,8 +52,9 @@ and turned at 60 frames a second, with path-traced light from every side.
 
 ## Consequences
 
-- The neighbours, the street, the sun's clock, the weather's sky, the camera fans
-  (they would lie under the snow) and the future layer are not in the theme: a consumer that needs one shows Foto.
+- The street, the sun's clock, the weather's sky and the camera fans (they would
+  lie under the snow) are not in the theme: a consumer that needs one shows Foto,
+  and until the engine reads `holds`, the same for the neighbours and the future layer.
 - A change to the model needs a new bake; until then Foto shows.
 - Two bakes of one model have the same geometry and pictures that differ by the
   GPU's rounding, so a test compares them by a tolerance, not by bytes.

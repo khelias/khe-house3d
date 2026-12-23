@@ -5,7 +5,9 @@
 // tex*.png, lights.json). Chrome is $CHROME, else the macOS app; the readback needs its GPU, so run
 // it outside the Bash sandbox.
 //
-// Usage: node scripts/house3d-stills-export.mjs VIEWDIR OUT --size WxH
+// --with future mounts with the future layer on (the bake's; the stills leave it off).
+//
+// Usage: node scripts/house3d-stills-export.mjs VIEWDIR OUT --size WxH [--with future]
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, createWriteStream } from 'node:fs';
@@ -21,19 +23,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const TOKEN = randomBytes(16).toString('hex');
 
 // mounts the model; runs in the page
-const MOUNT = `(async () => {
+const MOUNT = layers => `(async () => {
   const page = await import('./stills.js');
   const model = await (await fetch('./model.json')).json();
-  const viewer = await page.mount(document.getElementById('v'), model);
+  const viewer = await page.mount(document.getElementById('v'), model, ${JSON.stringify(layers)});
   window.__stills = { page, viewer };
   return viewer.backend;
 })()`;
 
 // writes one car state's scene through POSTs; runs in the page
-const EXPORT = car => `(async () => {
+const EXPORT = (car, layers) => `(async () => {
   const { page, viewer } = window.__stills;
   await page.setCar(viewer, '${car}');
-  return page.exportScene(viewer, (name, body) => fetch('/up/${TOKEN}/${car}/' + name, { method: 'POST', body }).then(r => { if (!r.ok) throw new Error('upload ' + name); }));
+  return page.exportScene(viewer, (name, body) => fetch('/up/${TOKEN}/${car}/' + name, { method: 'POST', body }).then(r => { if (!r.ok) throw new Error('upload ' + name); }), ${JSON.stringify(layers)});
 })()`;
 
 function serve(root, out) {
@@ -72,8 +74,9 @@ async function devtools(port, failed) {
 async function main(argv) {
   const arg = name => { const i = argv.indexOf(name); return i < 0 ? null : argv[i + 1]; };
   const [root, out] = argv, [w, h] = (arg('--size') || '').split('x').map(Number);
+  const layers = (arg('--with') || '').split(',').filter(Boolean);
   if (!root || !out || ![w, h].every(Number.isFinite)) {
-    console.error('usage: house3d-stills-export.mjs VIEWDIR OUT --size WxH');
+    console.error('usage: house3d-stills-export.mjs VIEWDIR OUT --size WxH [--with future]');
     process.exit(2);
   }
   const chromePath = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -106,8 +109,8 @@ async function main(argv) {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: false });
     await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/stills.html` });
     for (let i = 0; i < 100 && (await run('document.readyState')) !== 'complete'; i++) await sleep(100);
-    console.log(`house3d-stills-export: mounted at ${w}x${h} on ${await run(MOUNT)}`);
-    for (const car of CARS) console.log(`house3d-stills-export: ${car}`, JSON.stringify(await run(EXPORT(car))));
+    console.log(`house3d-stills-export: mounted at ${w}x${h} on ${await run(MOUNT(layers))}`);
+    for (const car of CARS) console.log(`house3d-stills-export: ${car}`, JSON.stringify(await run(EXPORT(car, layers))));
   } finally {
     if (errors.length) console.error('house3d-stills-export: page errors:', errors.join('\n'));
     if (ws) ws.close();

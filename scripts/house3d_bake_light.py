@@ -2,7 +2,7 @@
 
 Usage:  blender -b --factory-startup --python-exit-code 1 --python house3d_bake_light.py --
             EXPORT MODEL_JSON ROOF_JSON OUTDIR --model-hash HASH --res N --samples N [--look VIEW]
-            [--trees off]
+            [--trees off] [--with future,surroundings]
 
 EXPORT is one car state of scripts/house3d-stills-export.mjs, its car parked; MODEL_JSON the card's
 model; ROOF_JSON the roofs' height over a grid (the shell script asks the engine). Every dimension
@@ -11,12 +11,14 @@ mesh belongs to (its lift band, group and mover), on a dark plinth under soft sn
 
   house  what stands still under the roof     lid   what lifts with it, and the roof's snow
   land   plinth, snow bed, hedges             car, gate-*, trees   one mesh each, so each can go
+  blocks the neighbours, with --with surroundings
 
 Each part gets a lightmap uv, and one PNG per state in STATES: day and night with the roof on, the
 night with the rooms dark, and the same three for what the open house shows. The glass and the
 LEDs are left to the engine, which draws them live, and so are the lamps a marker switches.
 OUTDIR gets <part>-<state>.png, geo.bin (uint16 positions and uvs, int8 rooms, uint32 indices) and
-geo.json. Seeds are fixed: two runs give the same geometry and pictures that differ only by the
+geo.json, whose `holds` names what --with put in: the future layer joins the parts above, lit by
+its own bulbs, strips and tub, and the neighbours are plain snowy blocks. Seeds are fixed: two runs give the same geometry and pictures that differ only by the
 GPU's rounding (under 0.4 of 255 in the mean).
 """
 
@@ -49,6 +51,14 @@ WARM = (1.0, 0.64, 0.29)
 # a room number this much higher is a surface outside that takes the room's light (set.ts OUTSIDE)
 OUTSIDE = 64
 NEAR = 4.0  # a window's light on the snow is lost past this many metres
+HOLDS = ("future", "surroundings")
+BLOCK_GAP = 0.8  # a neighbour stops this far from the plinth
+PANEL_MARGIN = 0.15  # the roof's snow stays off a panel field and this much round it
+FADE = 0.27  # where the engine starts to fade the floor, of its side from the middle (theme.ts)
+# Tulevik's light at night, in watts: a bulb every half metre, a tub's water, a store's strip and a
+# walk's strip per lamp
+BULB_W, TUB_W, STORE_W, WALK_W = 4.2, 9.0, 7.0, 1.2
+STRING = (1.0, 0.6, 0.27)  # the colour of its bulbs and walk strips
 
 
 def to_blender(x, y, z):
@@ -94,6 +104,11 @@ def ripple(x, z):
     ) / 3
 
 
+def bank(d):
+    """How high the roof's snow stands, 0 to 1, this far in from an edge."""
+    return np.sqrt(1 - (1 - np.clip(d / 0.34, 0, 1)) ** 2)
+
+
 def rect(q):
     return [(q[0], q[1]), (q[2], q[1]), (q[2], q[3]), (q[0], q[3])]
 
@@ -101,6 +116,40 @@ def rect(q):
 def polygon(s):
     """A plan shape as the model writes it: a rect [x0, z0, x1, z1] or a list of points."""
     return rect(s) if isinstance(s[0], (int, float)) else [tuple(p) for p in s]
+
+
+def clip(poly, axis, edge, sign):
+    """The part of a polygon where sign * (p[axis] - edge) >= 0 (Sutherland-Hodgman)."""
+    out = []
+    for a, b in zip(poly, poly[1:] + poly[:1]):
+        da, db = sign * (a[axis] - edge), sign * (b[axis] - edge)
+        if da >= 0:
+            out.append(a)
+        if (da >= 0) != (db >= 0):
+            t = da / (da - db)
+            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return out
+
+
+def area(poly):
+    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(poly, poly[1:] + poly[:1]))) / 2
+
+
+def off_plinth(poly, box):
+    """A neighbour's outline, cut back to the side it mostly stands on where it meets the plinth."""
+    x0, x1, z0, z1 = box
+    sides = (
+        (0, x0 - BLOCK_GAP, -1),
+        (0, x1 + BLOCK_GAP, 1),
+        (1, z0 - BLOCK_GAP, -1),
+        (1, z1 + BLOCK_GAP, 1),
+    )
+    within = poly
+    for axis, edge, sign in sides:
+        within = clip(within, axis, edge, -sign)
+    if area(within) < 1e-6:
+        return poly
+    return max((clip(poly, *side) for side in sides), key=area)
 
 
 def surface(name, color, rough, noise=None, snow_from=None, bump=None):
@@ -159,9 +208,9 @@ def welded(rows, columns):
 
 
 class Bake:
-    def __init__(self, export, model, roof, out, res, samples, trees):
+    def __init__(self, export, model, roof, out, res, samples, trees, holds):
         self.model, self.site, self.roof, self.out = model, model["site"], roof, out
-        self.res = res
+        self.res, self.holds = res, holds
         self.indoor = [(i, r) for i, r in enumerate(model["rooms"]) if r.get("floor") != "paving"]
         s = self.s = Export(export, samples, "AgX - Medium High Contrast")
         sc = self.sc = s.sc
@@ -170,10 +219,22 @@ class Bake:
         for m in s.mats:
             # the bake takes no mirror light, so a metal has only its colour to show
             m.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0
+        items = model["future"]["items"] if "future" in holds else []
+        self.future = s.lights.get("future", {})
+        self.panels = []  # (roof, the field on the plan)
+        for i, it in enumerate(items):
+            if i in self.future.get("panels", []):
+                w, d = it["size"][::-1] if it.get("rot", 0) % 180 else it["size"]
+                x, z = it["pos"]
+                w, d = w / 2 + PANEL_MARGIN, d / 2 + PANEL_MARGIN
+                self.panels.append((it["roof"], rect((x - w, z - d, x + w, z + d))))
         self.parts = {}
         self.engine_parts()
         self.materials()
         self.plan()
+        self.reach = 0  # how far the farthest block stands from the plinth's middle
+        if "surroundings" in holds:
+            self.blocks()
         self.snow_bed()
         for a, b in self.site.get("hedges", []):
             self.hedge(a, b)
@@ -186,8 +247,11 @@ class Bake:
     # ---- the engine's own geometry, by what it belongs to
     def engine_parts(self):
         mats, groups = self.s.man["materials"], {}
+        skip = {"surroundings", "icicles", "fans", "trees"}
+        if "future" not in self.holds:
+            skip.add("future")
         for e in self.s.man["meshes"]:
-            if e["group"] in ("surroundings", "icicles", "future", "fans", "trees"):
+            if e["group"] in skip:
                 continue
             part = (
                 ("car" if e["mover"] == "car" else f"gate-{e['mover']}")
@@ -243,6 +307,7 @@ class Bake:
         site, walls = self.site, self.model["walls"]
         porch = [site["porch"]] if site.get("porch") else []
         self.clear = [polygon(s) for s in site.get("paving", []) + site.get("decks", []) + porch]
+        self.clear += [rect(q) for q in self.future.get("clear", [])]
         lot = site.get("lot") or [p for w in walls for p in (w["a"], w["b"])]
         pts = np.array(lot, float)
         # paving may run on past the lot, out through its gate: the plinth holds it all the same
@@ -272,6 +337,41 @@ class Bake:
         under = rounded(x0 + 0.2, x1 - 0.2, z0 + 0.2, z1 - 0.2, CORNER)
         flat = [to_blender(x, -0.035, z) for x, z in under]
         self.add("land", "under", flat, [list(reversed(range(len(flat))))], self.snow_m, False)
+
+    def blocks(self):
+        """The neighbours from the model's surroundings, at their full height under rounded snow."""
+        x0, x1, z0, z1 = self.box
+        middle = ((x0 + x1) / 2, (z0 + z1) / 2)
+        material = surface("block", (0.60, 0.66, 0.74), 0.8, snow_from=0.7)
+        for b in self.model["surroundings"]["buildings"]:
+            poly = off_plinth([tuple(p) for p in b["outline"]], self.box)
+            poly = [p for p, q in zip(poly, poly[1:] + poly[:1]) if math.dist(p, q) > 1e-3]
+            if len(poly) < 3 or area(poly) < 1:
+                continue
+            bm = bmesh.new()
+            face = bm.faces.new([bm.verts.new(to_blender(x, -PLINTH, z)) for x, z in poly])
+            for g in bmesh.ops.extrude_face_region(bm, geom=[face])["geom"]:
+                if isinstance(g, bmesh.types.BMVert):
+                    g.co.z = b["height"]
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            rim = [e for e in bm.edges if all(v.co.z > 0.1 - PLINTH for v in e.verts)]
+            bmesh.ops.bevel(
+                bm,
+                geom=rim,
+                offset=0.35,
+                segments=5,
+                profile=0.5,
+                affect="EDGES",
+                clamp_overlap=True,
+            )
+            me = bpy.data.meshes.new("block")
+            bm.to_mesh(me)
+            bm.free()
+            me.materials.append(material)
+            ob = bpy.data.objects.new("block", me)
+            self.sc.collection.objects.link(ob)
+            self.parts.setdefault("blocks", []).append(ob)
+            self.reach = max(self.reach, *(math.dist(p, middle) for p in poly))
 
     def snow_bed(self, step=0.24):
         x0, x1, z0, z1 = self.box
@@ -339,12 +439,17 @@ class Bake:
             gap = np.linalg.norm(p[:, None] - rim[None], axis=2)
             at, d = rim[gap.argmin(1)], gap.min(1)
             e = np.where(within, d, -d) - inset
+            # a panel field is one more edge the snow banks up to
+            for field in [q for roof, q in self.panels if roof == r["id"]]:
+                beside, on = nearest(p, field)
+                beside = np.where(inside(p, field), -beside, beside)
+                closer = beside < e
+                e[closer], at[closer] = beside[closer], on[closer]
             near = (e < 0) & (e > -r["step"] * 1.45)
             middle = rim.mean(0)
             p[near] = at[near] + (middle - at[near]) * 0.004
             e[near] = 0
-            t = np.clip(e / 0.34, 0, 1)
-            h = thick * np.sqrt(1 - (1 - t) ** 2) * (1 + 0.16 * ripple(*(p * 1.2).T))
+            h = thick * bank(e) * (1 + 0.16 * ripple(*(p * 1.2).T))
             self.sheet("lid", f"roofsnow{k}", p, top + h + 0.005, e > -1e-3, nx, nz)
 
     # ---- the garden
@@ -477,6 +582,12 @@ class Bake:
         self.add("backdrop", "far", square, [[0, 1, 2, 3]], self.floor_m, False)
         x0, x1, z0, z1 = self.box
         cx, cz, r = (x0 + x1) / 2, (z0 + z1) / 2, 1.5 * max(x1 - x0, z1 - z0)
+        # its fade starts past the farthest block, and its lightmap grows with it
+        grown = max(r, self.reach / (2 * FADE))
+        self.floor_res = self.res // 4
+        if grown > r:
+            self.floor_res = min(self.res, 4 * math.ceil(self.floor_res * grown / r / 4))
+            r = grown
         near = rect((cx - r, cz - r, cx + r, cz + r))
         self.floor = near
         square = [to_blender(x, -PLINTH, z) for x, z in reversed(near)]
@@ -486,6 +597,45 @@ class Bake:
         self.sc.world, self.sky = world, world.node_tree.nodes["Background"]
         self.sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
         self.sc.collection.objects.link(self.sun)
+        self.tulevik()
+
+    def tulevik(self):
+        """The future layer's own lights: its glows are not exported, the engine draws them live."""
+        self.lamps, self.bulb = [], None
+
+        def lamp(at, watt, color, radius):
+            light = bpy.data.lights.new("tulevik", "POINT")
+            light.color, light.shadow_soft_size = color, radius
+            ob = bpy.data.objects.new("tulevik", light)
+            ob.location = to_blender(*at)
+            self.sc.collection.objects.link(ob)
+            self.lamps.append((light, watt))
+
+        bulbs = self.future.get("bulbs", [])
+        if bulbs:
+            m = bpy.data.materials.new("bulb")
+            m.use_nodes = True
+            b = m.node_tree.nodes["Principled BSDF"]
+            b.inputs["Emission Color"].default_value = (*STRING, 1)
+            self.bulb = b.inputs["Emission Strength"]
+        for x, y, z in bulbs:
+            bpy.ops.mesh.primitive_ico_sphere_add(
+                subdivisions=2, radius=0.05, location=to_blender(x, y, z)
+            )
+            bpy.context.object.data.materials.append(m)
+            lamp((x, y - 0.08, z), BULB_W, STRING, 0.05)
+        for x, z in self.future.get("tubs", []):
+            lamp((x, 1.0, z), TUB_W, (0.25, 0.6, 1), 0.3)
+        for s in self.future.get("strips", []):
+            (x, y, z), (hx, hz), (ox, oz) = s["at"], s["half"], s["out"]
+            if s["kind"] == "woodstore":
+                lamp((x, y - 0.1, z), STORE_W, (1, 0.62, 0.3), 0.1)
+                continue
+            n = max(1, round(2 * math.hypot(hx, hz) / 0.6))
+            for k in range(n):
+                t = (2 * k + 1) / n - 1
+                at = (x + t * hx + 0.01 * ox, 0.12, z + t * hz + 0.01 * oz)
+                lamp(at, WALK_W, STRING, 0.03)
 
     def aim(self, ob, d):
         ob.rotation_euler = mathutils.Vector(d).to_track_quat("-Z", "Y").to_euler()
@@ -507,6 +657,10 @@ class Bake:
             self.aim(self.sun, (0.45, 0.55, -0.72))
             self.sc.view_settings.exposure, leds, room = 0.9, 13, 15 if name == "night" else 0
         self.s.led.default_value = leds
+        for light, watt in self.lamps:
+            light.energy = 0 if name == "day" else watt
+        if self.bulb:
+            self.bulb.default_value = 1.5 if name == "day" else 25
         for ob, area in self.rooms:
             ob.data.energy = room * area
         for ob in [*self.parts["lid"], self.roof_leds]:
@@ -574,8 +728,9 @@ class Bake:
             "house": self.res,
             "land": self.res,
             "lid": self.res // 2,
+            "blocks": self.res // 2,
             "trees": self.res // 4,
-            "floor": self.res // 4,
+            "floor": self.floor_res,
         }
         for lid in (True, False):
             for name in STATES:
@@ -687,6 +842,8 @@ class Bake:
             }  # fmt: skip
         head["bg"] = {k: self.bg[k] for k in ("day", "night")}
         head["plinth"] = [round(float(v), 3) for v in self.box]
+        if self.holds:
+            head["holds"] = self.holds
         (self.out / "geo.bin").write_bytes(blob)
         (self.out / "geo.json").write_text(json.dumps(head, separators=(",", ":")))
         print(f"house3d-bake: geo.bin {len(blob) / 1e6:.1f} MB")
@@ -721,6 +878,11 @@ def main(argv):
         sys.exit("house3d-bake: only one-storey houses are baked; this model has several levels")
     out.mkdir(parents=True, exist_ok=True)
     roofs = json.loads(roof.read_text())
+    holds = [h for h in HOLDS if h in opt.get("--with", "").split(",")]
+    if "future" in holds and not (model.get("future") or {}).get("items"):
+        sys.exit("house3d-bake: --with future, but the model has no future items")
+    if "surroundings" in holds and not (model.get("surroundings") or {}).get("buildings"):
+        sys.exit("house3d-bake: --with surroundings, but the model has no neighbouring buildings")
     b = Bake(
         export,
         model,
@@ -729,6 +891,7 @@ def main(argv):
         int(opt["--res"]),
         int(opt["--samples"]),
         opt.get("--trees") != "off",
+        holds,
     )
     if "--look" in opt:
         b.look(opt["--look"].split(","))
