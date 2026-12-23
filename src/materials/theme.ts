@@ -5,7 +5,7 @@
 import type { Box3, BufferGeometry, Color, Mesh } from 'three';
 import { uniform } from 'three/tsl';
 import type { Material, UniformNode } from 'three/webgpu';
-import type { Batch, CompiledScene, CompileOptions, Finish, GroupId, MaterialRole } from '../compiler/index.js';
+import type { Batch, CompiledScene, CompileOptions, Finish, GroupId, MaterialRole, Season } from '../compiler/index.js';
 
 /** One part of a prop model (a glTF material): its geometry in the model's own space, with position and normal, uv optional. */
 export interface PropPart {
@@ -66,6 +66,8 @@ export interface Theme {
   drawn?(batch: Pick<Batch, 'class' | 'group'>): boolean;
   /** The render order of a batch, 0 when absent. */
   order?(batch: Pick<Batch, 'band'>): number;
+  /** The one season it draws; absent, it follows the viewer's. */
+  readonly season?: Season;
   /** Meshes the theme brings itself. */
   extra?(compiled: CompiledScene, fadeOf: (band: number) => Fade): ExtraMesh[];
   /** What the first frame did not need, loaded after it; `changed` draws again. */

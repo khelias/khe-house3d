@@ -46,10 +46,10 @@ const wait = async (done, seconds, what) => {
 };
 
 /** The model mounted on el as the card's tablet hero mounts it, the car away; `layers` switches on
- * what the hero leaves off (`future`, for the bake's Tulevik). */
-export async function mount(el, model, layers = []) {
+ * what the hero leaves off (`future`, for the bake's Tulevik); in `summer` nothing of winter is drawn. */
+export async function mount(el, model, layers = [], season = HERO.season) {
   const off = HERO.off.filter(l => !layers.includes(l));
-  const viewer = await createViewer(el, model, { ...HERO, off, car: 'away', onIdle: () => { idle.count++; } });
+  const viewer = await createViewer(el, model, { ...HERO, off, season, car: 'away', onIdle: () => { idle.count++; } });
   if (viewer.failed) throw new Error('mount failed: neither WebGPU nor WebGL2');
   return viewer;
 }

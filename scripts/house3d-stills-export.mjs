@@ -5,9 +5,10 @@
 // tex*.png, lights.json). Chrome is $CHROME, else the macOS app; the readback needs its GPU, so run
 // it outside the Bash sandbox.
 //
-// --with future mounts with the future layer on (the bake's; the stills leave it off).
+// --with future mounts with the future layer on (the bake's; the stills leave it off). --season is the
+// bake's too: any but winter mounts the house without its snow and festive lights.
 //
-// Usage: node scripts/house3d-stills-export.mjs VIEWDIR OUT --size WxH [--with future]
+// Usage: node scripts/house3d-stills-export.mjs VIEWDIR OUT --size WxH [--with future] [--season SEASON]
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, createWriteStream } from 'node:fs';
@@ -23,10 +24,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const TOKEN = randomBytes(16).toString('hex');
 
 // mounts the model; runs in the page
-const MOUNT = layers => `(async () => {
+const MOUNT = (layers, season) => `(async () => {
   const page = await import('./stills.js');
   const model = await (await fetch('./model.json')).json();
-  const viewer = await page.mount(document.getElementById('v'), model, ${JSON.stringify(layers)});
+  const viewer = await page.mount(document.getElementById('v'), model, ${JSON.stringify(layers)}, '${season}');
   window.__stills = { page, viewer };
   return viewer.backend;
 })()`;
@@ -75,8 +76,10 @@ async function main(argv) {
   const arg = name => { const i = argv.indexOf(name); return i < 0 ? null : argv[i + 1]; };
   const [root, out] = argv, [w, h] = (arg('--size') || '').split('x').map(Number);
   const layers = (arg('--with') || '').split(',').filter(Boolean);
-  if (!root || !out || ![w, h].every(Number.isFinite)) {
-    console.error('usage: house3d-stills-export.mjs VIEWDIR OUT --size WxH [--with future]');
+  // the engine knows two seasons, by the leaves and the snow
+  const asked = arg('--season') ?? 'winter', season = asked === 'winter' ? 'winter' : 'summer';
+  if (!['winter', 'spring', 'summer', 'autumn'].includes(asked) || !root || !out || ![w, h].every(Number.isFinite)) {
+    console.error('usage: house3d-stills-export.mjs VIEWDIR OUT --size WxH [--with future] [--season SEASON]');
     process.exit(2);
   }
   const chromePath = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -109,7 +112,7 @@ async function main(argv) {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: false });
     await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/stills.html` });
     for (let i = 0; i < 100 && (await run('document.readyState')) !== 'complete'; i++) await sleep(100);
-    console.log(`house3d-stills-export: mounted at ${w}x${h} on ${await run(MOUNT(layers))}`);
+    console.log(`house3d-stills-export: mounted at ${w}x${h} on ${await run(MOUNT(layers, season))}`);
     for (const car of CARS) console.log(`house3d-stills-export: ${car}`, JSON.stringify(await run(EXPORT(car, layers))));
   } finally {
     if (errors.length) console.error('house3d-stills-export: page errors:', errors.join('\n'));

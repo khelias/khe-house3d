@@ -1,8 +1,6 @@
-"""Bake a one-storey house's winter light in Blender Cycles; scripts/house3d-bake-light.sh runs it.
-
-Usage:  blender -b --factory-startup --python-exit-code 1 --python house3d_bake_light.py --
-            EXPORT MODEL_JSON ROOF_JSON OUTDIR --model-hash HASH --res N --samples N [--look VIEW]
-            [--trees off] [--with future,surroundings]
+"""Bake a one-storey house's light in Blender Cycles; scripts/house3d-bake-light.sh runs it. Winter is
+here; house3d_bake_seasons.py has what spring, summer and autumn change in it, and house3d_bake.py
+starts either.
 
 EXPORT is one car state of scripts/house3d-stills-export.mjs, its car parked; MODEL_JSON the card's
 model; ROOF_JSON the roofs' height over a grid (the shell script asks the engine). Every dimension
@@ -18,23 +16,21 @@ night with the rooms dark, and the same three for what the open house shows. The
 LEDs are left to the engine, which draws them live, and so are the lamps a marker switches.
 OUTDIR gets <part>-<state>.png, geo.bin (uint16 positions and uvs, int8 rooms, uint32 indices) and
 geo.json, whose `holds` names what --with put in: the future layer joins the parts above, lit by
-its own bulbs, strips and tub, and the neighbours are plain snowy blocks. Seeds are fixed: two runs give the same geometry and pictures that differ only by the
+its own bulbs, strips and tub, and the neighbours are plain snowy blocks; its `season` names one that
+is not winter. Seeds are fixed: two runs give the same geometry and pictures that differ only by the
 GPU's rounding (under 0.4 of 255 in the mean).
 """
 
 import json
 import math
 import random
-import sys
 import time
-from pathlib import Path
+from typing import NamedTuple
 
 import bmesh
 import bpy
 import mathutils
 import numpy as np
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from house3d_stills import Export
 
 STATES = ("day", "night", "dark")
@@ -51,7 +47,6 @@ WARM = (1.0, 0.64, 0.29)
 # a room number this much higher is a surface outside that takes the room's light (set.ts OUTSIDE)
 OUTSIDE = 64
 NEAR = 4.0  # a window's light on the snow is lost past this many metres
-HOLDS = ("future", "surroundings")
 BLOCK_GAP = 0.8  # a neighbour stops this far from the plinth
 PANEL_MARGIN = 0.15  # the roof's snow stays off a panel field and this much round it
 FADE = 0.27  # where the engine starts to fade the floor, of its side from the middle (theme.ts)
@@ -59,6 +54,31 @@ FADE = 0.27  # where the engine starts to fade the floor, of its side from the m
 # walk's strip per lamp
 BULB_W, TUB_W, STORE_W, WALK_W = 4.2, 9.0, 7.0, 1.2
 STRING = (1.0, 0.6, 0.27)  # the colour of its bulbs and walk strips
+
+
+class Daylight(NamedTuple):
+    floor: tuple  # the plain round the plinth
+    sky: tuple
+    sky_strength: float
+    sun: float
+    sun_color: tuple
+    altitude: float  # the sun's, in degrees
+    exposure: float
+    room: float  # the rooms' lamps, seen through the windows
+
+
+class Moonlight(NamedTuple):
+    floor: tuple
+    sky: tuple
+    sky_strength: float
+    moon: float
+    softness: float  # the moon's shadows, in degrees
+
+
+WINTER = {
+    "day": Daylight((0.4, 0.51, 0.64), (0.5, 0.67, 0.95), 0.8, 6.5, (1, 0.74, 0.48), 14, 0.05, 9),
+    "night": Moonlight((0.03, 0.048, 0.095), (0.13, 0.22, 0.5), 0.24, 0.16, 8),
+}
 
 
 def to_blender(x, y, z):
@@ -208,6 +228,12 @@ def welded(rows, columns):
 
 
 class Bake:
+    season, light = "winter", WINTER
+    # whether the sky's sheen on what it lights is baked too, as seen from straight ahead
+    sheen = False
+    # a branch grown this many times over is not drawn: every one is in winter
+    twigs = 6
+
     def __init__(self, export, model, roof, out, res, samples, trees, holds):
         self.model, self.site, self.roof, self.out = model, model["site"], roof, out
         self.res, self.holds = res, holds
@@ -228,6 +254,7 @@ class Bake:
                 x, z = it["pos"]
                 w, d = w / 2 + PANEL_MARGIN, d / 2 + PANEL_MARGIN
                 self.panels.append((it["roof"], rect((x - w, z - d, x + w, z + d))))
+        self.planted = self.site.get("trees", []) if trees else []
         self.parts = {}
         self.engine_parts()
         self.materials()
@@ -235,11 +262,10 @@ class Bake:
         self.reach = 0  # how far the farthest block stands from the plinth's middle
         if "surroundings" in holds:
             self.blocks()
-        self.snow_bed()
+        self.bed()
         for a, b in self.site.get("hedges", []):
             self.hedge(a, b)
-        if trees:
-            self.trees()
+        self.trees()
         self.roof_snow()
         self.lights()
         self.join()
@@ -284,7 +310,7 @@ class Bake:
             self.parts[name] = [ob]
 
     def materials(self):
-        self.snow_m = surface("bed", SNOW, 0.62, bump=(3.0, 0.18))
+        self.ground_m = surface("bed", SNOW, 0.62, bump=(3.0, 0.18))
         self.hedge_m = surface("hedge", (0.018, 0.04, 0.02), 0.9, (9, (0.055, 0.095, 0.042)), 0.62)
         self.bark_m = surface("bark", (0.06, 0.043, 0.034), 0.9, snow_from=0.55)
         self.birch_m = surface("birch", (0.62, 0.6, 0.56), 0.7, (5, (0.1, 0.09, 0.08)), 0.7)
@@ -336,7 +362,7 @@ class Bake:
         self.parts["land"] = [ob]
         under = rounded(x0 + 0.2, x1 - 0.2, z0 + 0.2, z1 - 0.2, CORNER)
         flat = [to_blender(x, -0.035, z) for x, z in under]
-        self.add("land", "under", flat, [list(reversed(range(len(flat))))], self.snow_m, False)
+        self.add("land", "under", flat, [list(reversed(range(len(flat))))], self.ground_m, False)
 
     def blocks(self):
         """The neighbours from the model's surroundings, at their full height under rounded snow."""
@@ -373,12 +399,13 @@ class Bake:
             self.parts.setdefault("blocks", []).append(ob)
             self.reach = max(self.reach, *(math.dist(p, middle) for p in poly))
 
-    def snow_bed(self, step=0.24):
+    def bed(self, step=0.24):
+        """What lies on the plinth: a sheet that stays off what is kept clear and goes under the rooms."""
         x0, x1, z0, z1 = self.box
         xs, zs = np.arange(x0 - 0.1, x1 + 0.2, step), np.arange(z0 - 0.1, z1 + 0.2, step)
         gx, gz = np.meshgrid(xs, zs)
         p = np.stack([gx.ravel(), gz.ravel()], 1)
-        rim = rounded(x0 + 0.12, x1 - 0.12, z0 + 0.12, z1 - 0.12, CORNER)
+        rim = self.rim = rounded(x0 + 0.12, x1 - 0.12, z0 + 0.12, z1 - 0.12, CORNER)
         d, at = np.full(len(p), 1e9), np.zeros((len(p), 2))
         for poly in self.clear + self.covered:
             e, q = nearest(p, poly)
@@ -389,6 +416,17 @@ class Bake:
         rooms = self.outside(p, [rect(q) for _, r in self.indoor for q in r["rects"]])
         edge, on_rim = nearest(p, rim)
         within = inside(p, rim)
+        h = self.bed_height(p, d, edge, eaves, rooms)
+        outer = ~within & (edge < step * 1.45)
+        p[outer], h[outer] = on_rim[outer], -0.07
+        inner = (d < 0) & (d > -step * 1.45)
+        p[inner], h[inner] = at[inner], -0.02
+        keep = ((d >= 0) | inner) & (within | outer)
+        self.sheet("land", "bed", p, h, keep, len(xs), len(zs))
+
+    def bed_height(self, p, d, edge, eaves, rooms):
+        """The snow's height at each point, by how far it is from the cleared ground, the rim, the eaves
+        and the rooms."""
         t = np.clip(np.minimum(d, eaves + 0.3) / 0.55, 0, 1)
         wave = ripple(p[:, 0], p[:, 1])
         h = 0.02 + 0.26 * np.sqrt(1 - (1 - t) ** 2) + 0.055 * wave * t
@@ -396,13 +434,7 @@ class Bake:
         h += np.exp(-(((d - 0.75) / 0.42) ** 2)) * 0.1 * (0.7 + 0.6 * ripple(*(p * 1.7).T))
         h *= np.sqrt(np.clip(edge / 0.3, 0, 1))
         # no snow indoors: it goes under the floor inside the walls
-        h = np.where(rooms < 0.2, -0.06, h * np.clip((rooms - 0.2) / 0.25, 0, 1))
-        outer = ~within & (edge < step * 1.45)
-        p[outer], h[outer] = on_rim[outer], -0.07
-        inner = (d < 0) & (d > -step * 1.45)
-        p[inner], h[inner] = at[inner], -0.02
-        keep = ((d >= 0) | inner) & (within | outer)
-        self.sheet("land", "bed", p, h, keep, len(xs), len(zs))
+        return np.where(rooms < 0.2, -0.06, h * np.clip((rooms - 0.2) / 0.25, 0, 1))
 
     def outside(self, p, polys):
         """How far outside the nearest polygon each point is, less than 0 inside one."""
@@ -419,7 +451,7 @@ class Bake:
         quads = np.stack([g[:-1, :-1], g[1:, :-1], g[1:, 1:], g[:-1, 1:]], -1).reshape(-1, 4)
         faces = quads[(quads >= 0).all(1)].tolist()
         verts = [to_blender(a, h, b) for (a, b), h in zip(p[keep], y[keep])]
-        self.add(part, name, verts, faces, self.snow_m)
+        self.add(part, name, verts, faces, self.ground_m)
 
     def roof_snow(self, inset=0.1, thick=0.24):
         """A soft layer on every roof: its top from the engine's own roof heights."""
@@ -483,7 +515,11 @@ class Bake:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         bm.to_mesh(ob.data)
         bm.free()
-        verts, m = [], 9
+        self.hedge_top(a, u, side, length)
+
+    def hedge_top(self, a, u, side, length):
+        """The snow along the hedge."""
+        half, n, m, verts = HEDGE_W / 2, max(2, int(length / 0.17) + 1), 9, []
         for i in range(n + 1):
             c, end = a + u * length * i / n, min(1, min(i, n - i) * length / n / 0.25) ** 0.5
             lift = 0.2 + 0.05 * float(ripple(c[0] * 2, c[1] * 2))
@@ -492,17 +528,18 @@ class Bake:
                 g = c + side * (half + 0.03) * math.cos(t) * (0.75 + 0.25 * end)
                 y = HEDGE_H - 0.05 + lift * max(0.0, math.sin(t)) ** 0.6 * end
                 verts.append(to_blender(g[0], y, g[1]))
-        self.add("land", "hedgecap", verts, welded(n, m), self.snow_m)
+        self.add("land", "hedgecap", verts, welded(n, m), self.ground_m)
 
     def trees(self):
-        for t in self.site.get("trees", []):
+        for t in self.planted:
             self.tree(t, random.Random(str(t["id"])))
 
     def tree(self, t, rng):
         birch, height = t["kind"] == "birch", float(t["height"])
         verts, faces, V = [], [], mathutils.Vector
+        depths = []  # each face's: how many times over its branch has grown
 
-        def tube(p, q, r0, r1, n):
+        def tube(p, q, r0, r1, n, depth=0):
             ax = (q - p).normalized()
             s1 = ax.orthogonal().normalized()
             s2, first = ax.cross(s1), len(verts)
@@ -513,6 +550,7 @@ class Bake:
             for k in range(n):
                 j = (k + 1) % n
                 faces.append([first + k, first + j, first + n + j, first + n + k])
+                depths.append(depth)
 
         def grow(p, d, length, r, depth):
             for i in range(3):
@@ -520,7 +558,7 @@ class Bake:
                 lift = 0.05 if depth < 4 else -0.05 if birch else 0.02
                 d = (d + bend + V((0, 0, lift))).normalized()
                 q, r2 = p + d * length / 3, r * (0.86 if i < 2 else 0.72)
-                tube(p, q, r, r2, 7 if depth < 2 else 4 if depth < 4 else 3)
+                tube(p, q, r, r2, 7 if depth < 2 else 4 if depth < 4 else 3, depth)
                 p, r = q, r2
                 if depth < 5 and (i > 0 or depth > 0):
                     for _ in range(2 if depth > 1 else 1):
@@ -551,8 +589,13 @@ class Bake:
         reach = max(math.hypot(v[0] - x, v[1] - y) for v in verts)
         k = max(0.6, min(1.6, float(t["crown"]) / 2 / max(reach, 1e-6)))
         verts = [(x + (v[0] - x) * k, y + (v[1] - y) * k, v[2]) for v in verts]
+        self.leaves(t, verts)
+        faces = [f for f, d in zip(faces, depths) if d < self.twigs]
         material = self.birch_m if birch else self.bark_m
         self.add("trees", f"tree-{t['id']}", verts, faces, material)
+
+    def leaves(self, t, verts):
+        """None in winter."""
 
     # ---- the light
     def lights(self):
@@ -643,17 +686,17 @@ class Bake:
     def state(self, name, lid):
         sun, sky = self.sun.data, self.sky.inputs
         floor = self.floor_m.node_tree.nodes["Principled BSDF"].inputs["Base Color"]
+        k = self.light["day" if name == "day" else "night"]
+        floor.default_value, sky[0].default_value = (*k.floor, 1), (*k.sky, 1)
+        sky[1].default_value = k.sky_strength
         if name == "day":
-            floor.default_value, sky[0].default_value = (0.4, 0.51, 0.64, 1), (0.5, 0.67, 0.95, 1)
-            sky[1].default_value, sun.energy, sun.color = 0.8, 6.5, (1, 0.74, 0.48)
-            sun.angle, el, az = math.radians(1.6), math.radians(14), math.radians(42)
+            sun.energy, sun.color, sun.angle = k.sun, k.sun_color, math.radians(1.6)
+            el, az = math.radians(k.altitude), math.radians(42)
             down = -math.sin(el)
             self.aim(self.sun, (math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), down))
-            self.sc.view_settings.exposure, leds, room = 0.05, 6, 9 if lid else 0
+            self.sc.view_settings.exposure, leds, room = k.exposure, 6, k.room if lid else 0
         else:
-            floor.default_value, sky[0].default_value = (0.03, 0.048, 0.095, 1), (0.13, 0.22, 0.5, 1)  # fmt: skip
-            sky[1].default_value, sun.energy, sun.color = 0.24, 0.16, (0.55, 0.7, 1)
-            sun.angle = math.radians(8)
+            sun.energy, sun.color, sun.angle = k.moon, (0.55, 0.7, 1), math.radians(k.softness)
             self.aim(self.sun, (0.45, 0.55, -0.72))
             self.sc.view_settings.exposure, leds, room = 0.9, 13, 15 if name == "night" else 0
         self.s.led.default_value = leds
@@ -722,7 +765,7 @@ class Bake:
         self.bg = {}
         bk = self.sc.render.bake
         bk.use_pass_direct = bk.use_pass_indirect = bk.use_pass_diffuse = bk.use_pass_emit = True
-        bk.use_pass_glossy = bk.use_pass_transmission = False
+        bk.use_pass_glossy, bk.use_pass_transmission = self.sheen, False
         bk.margin, bk.use_clear = 6, True
         size = {
             "house": self.res,
@@ -764,10 +807,19 @@ class Bake:
         if part == "floor":
             seen = bpy.data.images.load(path)
             seen.colorspace_settings.name = "Non-Color"
-            self.bg[name.removeprefix("floor-")] = [round(v, 4) for v in seen.pixels[:3]]
+            self.bg[name.removeprefix("floor-")] = self.far(seen, res)
             bpy.data.images.remove(seen)
         bpy.data.images.remove(im)
         print(f"house3d-bake: {name} {res} px {time.time() - t0:.0f} s", flush=True)
+
+    def far(self, floor, res):
+        """The floor's colour where the engine fades it into the page; its very edge bakes darker."""
+        px = np.empty(res * res * 4, np.float32)
+        floor.pixels.foreach_get(px)
+        side = (np.arange(res) + 0.5) / res - 0.5
+        out = np.hypot(side[:, None], side)
+        ring = px.reshape(res, res, 4)[(out > 0.4) & (out < 0.48)]
+        return [round(float(v), 4) for v in np.median(ring[:, :3], axis=0)]
 
     # ---- what the engine reads
     def windows(self):
@@ -844,6 +896,8 @@ class Bake:
         head["plinth"] = [round(float(v), 3) for v in self.box]
         if self.holds:
             head["holds"] = self.holds
+        if self.season != "winter":
+            head["season"] = self.season
         (self.out / "geo.bin").write_bytes(blob)
         (self.out / "geo.json").write_text(json.dumps(head, separators=(",", ":")))
         print(f"house3d-bake: geo.bin {len(blob) / 1e6:.1f} MB")
@@ -867,38 +921,3 @@ class Bake:
             self.sc.render.image_settings.file_format = "PNG"
             self.sc.render.filepath = str(self.out / f"look-{v}.png")
             bpy.ops.render.render(write_still=True)
-
-
-def main(argv):
-    args = argv[argv.index("--") + 1 :]
-    export, model, roof, out = (Path(a).resolve() for a in args[:4])
-    opt = dict(zip(args[4::2], args[5::2]))
-    model = json.loads(model.read_text())
-    if len(model.get("levels") or []) > 1:
-        sys.exit("house3d-bake: only one-storey houses are baked; this model has several levels")
-    out.mkdir(parents=True, exist_ok=True)
-    roofs = json.loads(roof.read_text())
-    holds = [h for h in HOLDS if h in opt.get("--with", "").split(",")]
-    if "future" in holds and not (model.get("future") or {}).get("items"):
-        sys.exit("house3d-bake: --with future, but the model has no future items")
-    if "surroundings" in holds and not (model.get("surroundings") or {}).get("buildings"):
-        sys.exit("house3d-bake: --with surroundings, but the model has no neighbouring buildings")
-    b = Bake(
-        export,
-        model,
-        roofs,
-        out,
-        int(opt["--res"]),
-        int(opt["--samples"]),
-        opt.get("--trees") != "off",
-        holds,
-    )
-    if "--look" in opt:
-        b.look(opt["--look"].split(","))
-        return
-    b.bake()
-    b.write(opt["--model-hash"])
-
-
-if __name__ == "__main__":
-    main(sys.argv)

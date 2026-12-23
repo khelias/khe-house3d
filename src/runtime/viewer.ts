@@ -252,13 +252,13 @@ export type Viewer = LiveViewer | FailedViewer;
 
 const FOV = 38, POLAR_CAP = 1.38;
 
-/** What a theme's name alone settles, before it loads: files to fetch, the lens, real lights at night, the one season it draws where it has no other, and whether it leaves out what a bake does not hold (the future items, the surroundings and the camera fans), so no tap or switch meets them. */
-const LOOKS: Record<ThemeName, { files: boolean; fov: number; realLights: boolean; season?: Season; lotAlone?: true }> = {
+/** What a theme's name alone settles, before it loads: files to fetch, the lens, real lights at night, and whether it leaves out what a bake does not hold (the future items, the surroundings and the camera fans), so no tap or switch meets them. */
+const LOOKS: Record<ThemeName, { files: boolean; fov: number; realLights: boolean; lotAlone?: true }> = {
   simple: { files: false, fov: FOV, realLights: false },
   real: { files: false, fov: FOV, realLights: true },
   photo: { files: true, fov: FOV, realLights: true },
   // looked at as a model on a table, from farther off through a longer lens
-  baked: { files: true, fov: 21, realLights: false, season: 'winter', lotAlone: true },
+  baked: { files: true, fov: 21, realLights: false, lotAlone: true },
 };
 
 async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURenderer, overcast: boolean, first: { night: boolean; open: boolean }, onFile: ((settled: number, total: number) => void) | undefined): Promise<Theme> {
@@ -363,8 +363,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   started.renderer = renderer;
 
   // the season is settled before the theme loads, so winter's overcast panorama is fetched with the others and summer's never is
-  const seasonFor = (choice: SeasonChoice): Season => look.season ?? seasonOf(choice);
-  const season0 = seasonFor(options.off?.includes('winter') ? 'summer' : (options.season ?? 'auto'));
+  const season0 = seasonOf(options.off?.includes('winter') ? 'summer' : (options.season ?? 'auto'));
   const { fov } = look, reach = Math.tan((FOV * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360);
   const opensAt = options.level ?? (options.mode === 'open' ? 0 : null);
   let weather: Weather | null = options.weather ?? null, disposed = false;
@@ -374,13 +373,15 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     else progress.set('files', settled / total);
   });
   progress.end('files');
+  // a bake has the one season it was made in
+  const only = theme.season;
   progress.begin('build');
   const compiled = compileScene(model, { ...theme.compile, ...(options.tufts === false && { tufts: false }), ...(studio && { stage: 'studio' as const }) });
   const assembled = assembleScene(compiled, theme);
   // the season's second compile runs only for a scene with season batches: now it is known
-  const seasonal = !look.season && compiled.batches.some((b) => b.season);
+  const seasonal = !only && compiled.batches.some((b) => b.season);
   stagesFor(seasonal);
-  assembled.setSeason(season0);
+  assembled.setSeason(only ?? season0);
   const scene = new Scene();
   scene.add(assembled.root);
   const lit = theme instanceof LitTheme || theme instanceof PhotoTheme;
@@ -428,7 +429,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   const levels = new Levels(assembled, compiled.bands, options.level !== undefined ? options.level : options.mode === 'open' ? Math.max(0, compiled.bands - 1) : null);
   const layerOn = new Map<GroupLayer, boolean>(GROUP_IDS.filter((g) => !GROUPS_OFF_LIST.includes(g) && !(look.lotAlone && g === 'fans') && compiled.groups.includes(g)).map((g): [GroupLayer, boolean] => [g as GroupLayer, g !== 'fans']));
   // winter is the season, drawn by a lit theme; Simple has no winter part
-  const hasWinter = lit && !look.season && compiled.batches.some((b) => b.season === 'winter');
+  const hasWinter = lit && !only && compiled.batches.some((b) => b.season === 'winter');
   for (const id of options.off ?? []) if (id !== 'markers' && id !== 'winter' && layerOn.has(id)) layerOn.set(id, false);
   let sunAlt = options.sun ?? SKY_ALT.day, night = 0;
   let markersOn = options.off?.includes('markers') !== true;
@@ -482,7 +483,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     snow.setNight(night);
     scene.add(snow.mesh);
   }
-  const winterOn = (): boolean => (hasWinter || look.season !== undefined) && assembled.season === 'winter';
+  const winterOn = (): boolean => (hasWinter || only !== undefined) && assembled.season === 'winter';
   const syncSnow = (): void => { if (snow) snow.mesh.visible = winterOn(); };
   syncSnow();
   // the roof's icicles hang with the roof, and the cut walls' caps show while the band over the cut is lifted
@@ -967,7 +968,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     },
     time: () => (sunTime ? new Date(sunTime) : new Date()),
     setSeason(choice) {
-      assembled.setSeason(seasonFor(choice));
+      assembled.setSeason(only ?? seasonOf(choice));
       // winter's sky and dusk follow the season
       applySun(sunAlt);
       syncSnow();

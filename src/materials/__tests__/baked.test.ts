@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Box3, Matrix4, Mesh, Raycaster, Texture, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
-import { compileScene } from '../../compiler/index.js';
+import { compileScene, ROLES } from '../../compiler/index.js';
 import { loadModel } from '../../core/index.js';
 import { carWins, pickRoom } from '../../runtime/picking.js';
 import { assembleScene, type AssembledScene } from '../assemble.js';
@@ -113,6 +113,18 @@ describe('the baked theme', () => {
     expect(drawn.filter((m) => m.name.startsWith('baked ')).map((m) => m.name.slice(6)).sort()).toEqual([...NAMES, 'car-shade', 'lid-depth'].sort());
     expect(drawn.filter((m) => !m.name.startsWith('baked ')).every((m) => (m.userData.class as string).startsWith('glow'))).toBe(true);
     expect(scene.stats().shadowDraws).toBe(0);
+  });
+
+  it.each([[undefined, 'winter'], ['winter', 'winter'], ['spring', 'summer'], ['summer', 'summer'], ['autumn', 'summer']] as const)('a set of %s goes with the scene in %s, and only winter has festive lights', async (season, scenes) => {
+    vi.stubGlobal('fetch', (url: string) => Promise.resolve(url.endsWith('.json') ? Response.json({ ...files.head, season }) : new Response(files.bin)));
+    const { theme, scene } = await dressed(), led = ROLES.indexOf('led');
+    expect(theme.season).toBe(scenes);
+    scene.setSeason(theme.season);
+    const lit: Mesh[] = [];
+    scene.root.traverseVisible((o) => { if (o instanceof Mesh && o.layers.isEnabled(0) && (o.userData.class as string | undefined)?.startsWith('glow')) lit.push(o as Mesh); });
+    // the lamps stay
+    expect(lit.length).toBeGreaterThan(0);
+    expect(lit.some((m) => m.geometry.attributes.role?.array.includes(led))).toBe(scenes === 'winter');
   });
 
   it('answers a tap on a room and on the car from the scene it does not draw', async () => {

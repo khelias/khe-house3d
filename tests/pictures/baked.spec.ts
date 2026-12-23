@@ -1,5 +1,6 @@
 // The baked theme (ADR-003) over the made-up house's small set in tests/pictures/baked-demo, made by
-// scripts/house3d-bake-light.sh tests/house3d/fixture-demo.md tests/pictures/baked-demo --res 256 --samples 64 --trees off
+// scripts/house3d-bake-light.sh tests/house3d/fixture-demo.md tests/pictures/baked-demo --res 256 --samples 64 --trees off,
+// and in baked-demo-summer the same with --season summer
 import { expect, test, type Page } from '@playwright/test';
 
 type Point = { clone(): Point; set(x: number, y: number, z: number): Point; project(camera: unknown): { x: number; y: number } };
@@ -10,6 +11,8 @@ type Win = {
     viewer: {
       camera: { position: Point };
       carScreen(): { x: number; y: number } | null;
+      season(): string;
+      setSeason(season: string): void;
       setMode(mode: 'roof' | 'open', instant: boolean): void;
       assembled: { stats(): { drawCalls: number; shadowDraws: number } };
       model: { rooms: { id: string; rects: [number, number, number, number][] }[] };
@@ -39,6 +42,18 @@ for (const [name, query] of [
   test(`baked picture ${name}`, async ({ page }) => {
     const errors = await open(page, query);
     await expect(page).toHaveScreenshot(`baked-${name}.png`);
+    expect(errors, 'console errors').toEqual([]);
+  });
+}
+
+for (const [name, query] of [['day', 'sun=20'], ['night', 'sun=-9']] as const) {
+  test(`baked picture summer-${name}, with no festive lights whatever season is asked for`, async ({ page }) => {
+    const errors = await open(page, `${query}&baked=baked-summer/&season=winter`);
+    const season = (): Promise<string> => page.evaluate(() => (window as unknown as Win).runtime.viewer.season());
+    expect(await season()).toBe('summer');
+    await page.evaluate(() => { (window as unknown as Win).runtime.viewer.setSeason('winter'); });
+    expect(await season()).toBe('summer');
+    await expect(page).toHaveScreenshot(`baked-summer-${name}.png`);
     expect(errors, 'console errors').toEqual([]);
   });
 }

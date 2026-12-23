@@ -14,7 +14,7 @@ khe-makett, take the `@khelias/house3d` npm package instead of a pinned copy:
 The engine is v2, in TypeScript, since 0.2.0 replaced v1 (the plain-JavaScript
 `house3d/` with vendored three.js and the Python scripts):
 [ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-architecture.md).
-A fourth theme, `baked`, draws a one-storey house in winter from light baked in Blender:
+A fourth theme, `baked`, draws a one-storey house from light baked in Blender, one set a season:
 [ADR-003](docs/decisions/003-a-theme-drawn-from-baked-light.md).
 
 ## Commands
@@ -139,14 +139,14 @@ A fourth theme, `baked`, draws a one-storey house in winter from light baked in 
   renders only what the index lacks.
   `STILLS_INDEX=OUTDIR/index.json node --test tests/stills/frames.test.mjs`
   (after `npm run build`) checks a set against its frame list.
-- `bash scripts/house3d-bake-light.sh MODEL OUTDIR [--res N] [--samples N] [--look STATE,...] [--trees off]`
-  bakes a one-storey house's winter light for the `baked` theme
+- `bash scripts/house3d-bake-light.sh MODEL OUTDIR [--res N] [--samples N] [--look STATE,...] [--trees off] [--season SEASON]`
+  bakes a one-storey house's light in winter, or in the spring, summer or autumn that `house3d_bake_seasons.py` has, for the `baked` theme
   ([ADR-003](docs/decisions/003-a-theme-drawn-from-baked-light.md)): the stills' export of the
-  scene, then `house3d_bake_light.py` in Blender, into OUTDIR's `<part>-<state>.ktx2`, `geo.bin` and
+  scene, then `house3d_bake.py` in Blender, into OUTDIR's `<part>-<state>.ktx2`, `geo.bin` and
   `geo.json` (`model` is the card model's hash). `--look day,night-open` renders pictures of the
   scene in half a minute and bakes nothing. A laptop step, outside the sandbox; not at the same time
   as `check.sh`, which rebuilds the `dist/` it reads. A real house's bake is private. The picture tests'
-  set, `tests/pictures/baked-demo/`, is the made-up house at `--res 256 --samples 64 --trees off`.
+  sets, `tests/pictures/baked-demo/` and `baked-demo-summer/` (`--season summer`), are the made-up house at `--res 256 --samples 64 --trees off`.
 
 ## Layout
 
@@ -163,7 +163,8 @@ scripts/           check.sh, the package build's helpers (pack-assets.mjs, the
                    house3d-stills-page.js (the export's page, bundled by
                    house3d-stills.vite.mjs), house3d-stills-view.sh (the set-up
                    the bake shares) and house3d_stills.py (the winter stills, in
-                   Blender), house3d-bake-light.sh with house3d_bake_light.py
+                   Blender), house3d-bake-light.sh with house3d_bake.py,
+                   house3d_bake_light.py and house3d_bake_seasons.py
 assets/            Foto's CC0 textures as KTX2 and models as glTF, their sources in
                    sources.json
 tests/house3d/     made-up houses: the test houses (fixture-model.md, the
@@ -242,8 +243,8 @@ dev/               the laptop-only dev pages over the compiler, the themes and t
 tests/stills/      the stills frames' tests (node --test over the built core;
                    check.sh runs them after npm run check)
 tests/pictures/    Playwright picture tests of the themes on the made-up
-                   houses (baselines in __snapshots__, the baked theme's set in
-                   baked-demo/)
+                   houses (baselines in __snapshots__, the baked theme's sets in
+                   baked-demo/ and baked-demo-summer/)
 tests/measure/     laptop-only headed real-GPU measurement suite (not in CI or
                    check.sh)
 schema/            house3d.schema.json, the model format as JSON Schema 2020-12

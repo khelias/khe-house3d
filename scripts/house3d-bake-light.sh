@@ -1,26 +1,28 @@
 #!/usr/bin/env bash
-# Bakes a one-storey house's winter light for the `baked` theme (ADR-003): builds the package, a view
+# Bakes a one-storey house's light in one season for the `baked` theme (ADR-003): builds the package, a view
 # folder with the card's model from MODEL and the export page, the scene exported from headless Chrome
 # (house3d-stills-export.mjs), the roofs' heights from the engine, the bake in Blender Cycles
-# (house3d_bake_light.py) and its PNGs encoded to KTX2 with basisu. OUTDIR gets the KTX2 files,
+# (house3d_bake.py) and its PNGs encoded to KTX2 with basisu. OUTDIR gets the KTX2 files,
 # geo.bin and geo.json, whose `model` is the card model's hash. A laptop step, never CI or run time:
 # outside the Bash sandbox (Chrome's and Cycles' GPU), Node 26 with `npm ci` done, Blender and basisu.
 # A real house's bake is private: never into this repo, a package or a public page.
 # --look STATES renders pictures of the scene (day, night, dark, each with -open) and bakes nothing.
 # --with holds in the set what the plain one leaves out: future (the model's Tulevik items, in the
 # same light) and surroundings (its neighbouring buildings as plain blocks), either or both.
+# --season spring, summer or autumn bakes the garden in leaf in that season's light (geo.json's `season`);
+# winter, the default, is the only one with snow, festive LEDs and --with.
 # --trees off leaves the trees out, over half of geo.bin: the picture tests' small set.
 # Usage: scripts/house3d-bake-light.sh MODEL OUTDIR [--res N] [--samples N] [--look day,night-open] [--trees off]
-#        [--with future,surroundings]
+#        [--season winter|spring|summer|autumn] [--with future,surroundings]
 set -euo pipefail
 usage() {
-  echo "usage: $0 MODEL OUTDIR [--res N] [--samples N] [--look STATE[,STATE...]] [--trees off] [--with future,surroundings]" >&2
+  echo "usage: $0 MODEL OUTDIR [--res N] [--samples N] [--look STATE[,STATE...]] [--trees off] [--season winter|spring|summer|autumn] [--with future,surroundings]" >&2
   exit 2
 }
 [ $# -ge 2 ] || usage
 model=$1 outdir=$2
 shift 2
-res=2048 samples=128 look='' trees=on with=''
+res=2048 samples=128 look='' trees=on season=winter with=''
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || usage
   case $1 in
@@ -28,6 +30,7 @@ while [ $# -gt 0 ]; do
     --samples) samples=$2 ;;
     --look) look=$2 ;;
     --trees) trees=$2 ;;
+    --season) season=$2 ;;
     --with) with=$2 ;;
     *) usage ;;
   esac
@@ -35,6 +38,8 @@ while [ $# -gt 0 ]; do
 done
 [[ $res =~ ^[0-9]+$ && $samples =~ ^[0-9]+$ ]] || usage
 [[ $with =~ ^((future|surroundings)(,(future|surroundings))?)?$ ]] || usage
+[[ $season =~ ^(winter|spring|summer|autumn)$ ]] || usage
+[ "$season" = winter ] || [ -z "$with" ] || { echo "house3d-bake: --with has a winter set only" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 me=house3d-bake
 [ -n "$look" ] || command -v basisu >/dev/null || { echo "$me: no basisu (Homebrew basis_universal)" >&2; exit 1; }
@@ -46,7 +51,7 @@ if len(json.load(open(sys.argv[1], encoding="utf-8")).get("levels") or []) > 1:
     sys.exit("house3d-bake: only one-storey houses are baked; this model has several levels")
 PY
 # the size only sets the export's camera, which the bake does not read
-node "$here/house3d-stills-export.mjs" "$tmp/view" "$tmp/export" --size 740x462 ${with:+--with "$with"}
+node "$here/house3d-stills-export.mjs" "$tmp/view" "$tmp/export" --size 740x462 --season "$season" ${with:+--with "$with"}
 # a grid over each roof, its heights asked of the engine, so every roof kind it knows gets its snow
 python3 -I - "$tmp/view/model.json" "$model" "$cli" "$tmp/roof.json" <<'PY'
 import json, subprocess, sys
@@ -76,9 +81,9 @@ PY
 # built beside the output and moved in at the end, geo.json (it names the model) last: a stopped run
 # never leaves new geometry over old light
 mkdir "$tmp/out"
-"$blender" -b --factory-startup --python-exit-code 1 --python "$here/house3d_bake_light.py" -- \
+"$blender" -b --factory-startup --python-exit-code 1 --python "$here/house3d_bake.py" -- \
   "$tmp/export/parked" "$tmp/view/model.json" "$tmp/roof.json" "$tmp/out" --model-hash "$hash" \
-  --res "$res" --samples "$samples" --trees "$trees" ${with:+--with "$with"} ${look:+--look "$look"} 2>&1 | grep -E 'house3d|Error|error|Traceback|File '
+  --res "$res" --samples "$samples" --trees "$trees" --season "$season" ${with:+--with "$with"} ${look:+--look "$look"} 2>&1 | grep -E 'house3d|Error|error|Traceback|File '
 if [ -n "$look" ]; then
   mv "$tmp"/out/look-*.png "$outdir/"
   exit 0

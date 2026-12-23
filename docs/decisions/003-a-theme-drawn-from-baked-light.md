@@ -1,6 +1,6 @@
 # ADR-003: A theme drawn from light baked ahead in Blender
 
-- **Status:** Accepted (2026-12-22), amended 2026-12-23: a set may hold the future layer and the neighbours (point 7)
+- **Status:** Accepted (2026-12-22), amended 2026-12-23: a set may hold the future layer and the neighbours (point 7), and there is one per season (point 8)
 - **Related:** [ADR-001](001-own-3d-engine.md) point 7, which this amends; [ADR-002](002-v2-compiled-typescript-webgpu-architecture.md)
 
 ## Context
@@ -15,7 +15,7 @@ and turned at 60 frames a second, with path-traced light from every side.
 ## Decision
 
 1. **A fourth theme, `baked`,** beside Simple, Päris and Foto, for one-storey
-   houses. It draws a dark plinth with the lot under snow, from geometry and
+   houses. It draws a dark plinth with the lot on it, from geometry and
    lightmaps made ahead, with no light computed at run time.
 2. **The bake is a laptop step per house** (`scripts/house3d-bake-light.sh`),
    from the scene the engine itself compiles and the model, with no dimension
@@ -40,6 +40,12 @@ and turned at 60 frames a second, with path-traced light from every side.
    the neighbours are plain snowy blocks at full height (the part `blocks`),
    without the street, cut back where one would meet the plinth. The engine's
    side follows: it still cuts both layers from the model it draws.
+8. **A set is of one season** (`--season`), which `geo.json` names; one without a
+   `season` is winter's. Spring, summer and autumn have a lawn in place of the
+   snow, leaves on the hedge and the trees, what those have dropped under them,
+   and light of their own; they have no festive LEDs and take no `--with`. The
+   engine's two seasons stay: it answers `summer` for all three. A consumer that
+   has no set for a season draws another theme.
 
 ## Alternatives considered
 
@@ -47,6 +53,9 @@ and turned at 60 frames a second, with path-traced light from every side.
   camera moves.
 - **Baking the live scene in the browser** (three's progressive lightmaps):
   the cost moves to the tablet's first opening, without path-traced quality.
+- **One set whose garden parts change:** the snow lies on the roof and on the
+  furniture, and the light through the windows is the season's, so nothing but
+  the walls would be shared.
 - **One room per lightmap:** a room's light is found by a vertex attribute
   instead, so one picture holds the whole house.
 

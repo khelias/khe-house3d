@@ -1,4 +1,4 @@
-// The baked theme (ADR-003): a one-storey winter house drawn from light computed ahead in Blender. The compiled
+// The baked theme (ADR-003): a one-storey house in one season, drawn from light computed ahead in Blender. The compiled
 // scene stays for what it means, not how it looks: its batches answer the taps from a layer the camera does not
 // draw, and only its lights (the LEDs, the lamps, a door's glow) are drawn. What is seen is the set's own parts,
 // hung where the compiler's would be: the lid with the lift band, the car and each gate leaf with its mover.
@@ -6,7 +6,7 @@ import { Color, DoubleSide, Mesh, PlaneGeometry, SRGBColorSpace, Texture, type B
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { attribute, float, mix, positionLocal, select, smoothstep, texture, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, type TextureNode, type UniformNode, type WebGPURenderer } from 'three/webgpu';
-import { GROUND_BAND, type Batch, type CompiledScene, type Finish, type GroupId, type MaterialRole } from '../../compiler/index.js';
+import { GROUND_BAND, type Batch, type CompiledScene, type Finish, type GroupId, type MaterialRole, type Season } from '../../compiler/index.js';
 import { LitTheme } from '../lit.js';
 import type { ExtraMesh, Fade } from '../theme.js';
 import { BAKED_STATES, OUTSIDE, bakedUrl, checkHead, lightmap, partGeometry, type BakedHead, type BakedSource, type BakedState } from './set.js';
@@ -102,6 +102,11 @@ export class BakedTheme extends LitTheme {
       left = left.filter((_, i) => !got[i]);
     }
     this.loader.dispose();
+  }
+
+  /** The compiled scene's season the set goes with: spring and autumn have no festive lights either. */
+  get season(): Season {
+    return (this.head.season ?? 'winter') === 'winter' ? 'winter' : 'summer';
   }
 
   /** The page's colour round the view for a night grade. */

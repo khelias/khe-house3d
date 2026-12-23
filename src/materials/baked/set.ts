@@ -26,6 +26,8 @@ export interface BakedHead {
   format: 1;
   /** The card model's hash (`house3d model --card --hash`) the set was made from. */
   model: string;
+  /** The season it was baked in; a set without one is winter's. */
+  season?: 'winter' | 'spring' | 'summer' | 'autumn';
   parts: Record<string, BakedPart>;
   /** The plinth's plan, [x0, x1, z0, z1] in metres: what the home view frames. */
   plinth: readonly [number, number, number, number];
