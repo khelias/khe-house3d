@@ -40,7 +40,9 @@ const EXPORT = (car, layers) => `(async () => {
 })()`;
 
 function serve(root, out) {
-  const server = http.createServer((req, res) => {
+  // a connection stays open while the page works: closed after Node's 5 s, the page's next upload could meet it closing
+  // ("Failed to fetch"), and a browser does not send a POST again
+  const server = http.createServer({ keepAliveTimeout: 0 }, (req, res) => {
     const url = decodeURIComponent(req.url.split('?')[0]);
     if (req.method === 'POST' && url.startsWith('/up/')) {
       const [token, car, name, ...rest] = url.slice(4).split('/');

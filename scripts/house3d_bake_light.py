@@ -48,6 +48,8 @@ WARM = (1.0, 0.64, 0.29)
 OUTSIDE = 64
 NEAR = 4.0  # a window's light on the snow is lost past this many metres
 BLOCK_GAP = 0.8  # a neighbour stops this far from the plinth
+# what the winter sky shows in the solar panels' glass, linear RGB: without the mirror light they bake black
+PANEL_SKY = (0.028, 0.034, 0.044)
 PANEL_MARGIN = 0.15  # the roof's snow stays off a panel field and this much round it
 FADE = 0.27  # where the engine starts to fade the floor, of its side from the middle (theme.ts)
 # Tulevik's light at night, in watts: a bulb every half metre, a tub's water, a store's strip and a
@@ -276,6 +278,13 @@ class Bake:
         skip = {"surroundings", "icicles", "fans", "trees"}
         if "future" not in self.holds:
             skip.add("future")
+        elif not self.sheen:
+            self.s.mats.append(surface("panel", PANEL_SKY, 0.4))
+            mats.append({"role": "panel", "vc": False})
+            for e in self.s.man["meshes"]:
+                if e["group"] == "future":
+                    black = [mats[m]["role"] == "blackGlass" for m in e["mats"]]
+                    e["mats"] = [len(mats) - 1 if b else m for b, m in zip(black, e["mats"])]
         for e in self.s.man["meshes"]:
             if e["group"] in skip:
                 continue
