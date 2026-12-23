@@ -1,11 +1,11 @@
 // Outdoor luminaires (site.lights) and lamp-post heads (site.props lamp_post, v1 scene/layers/lights.js):
 // bodies in the `frame` role, every glow (lenses, outward halos as wall-facing quads, ground pools,
 // up/down facade washes clipped to the roof underside, lamp-post head sleeves) in the `glow`, `halo`
-// (halos and pools) and `beam` (washes) roles on the `'night'` driver. A wall light is in its wall's storey, and its up
-// wash is split at the wall's cuts like the wall, so what a lifted roof takes away is not lit. Decor only (drawn by lit
-// themes); no real-time lights.
+// (halos and pools) and `beam` (washes) roles, on the `'night'` driver, or on `'band:<k>'` where a lifted band takes the
+// light with it: a wall light is in its wall's storey, its up wash split at the wall's cuts like the wall, and a ceiling
+// light goes with the roof it hangs under. Decor only (drawn by lit themes); no real-time lights.
 import { BoxGeometry, BufferAttribute, CircleGeometry, CylinderGeometry, Float32BufferAttribute, PlaneGeometry } from 'three';
-import { clamp, isExteriorWall, type Vec3, type Wall } from '../../core/index.js';
+import { clamp, inRects, isExteriorWall, type Vec3, type Wall } from '../../core/index.js';
 import { centred, type Range } from '../shapes.js';
 import { bandAbove, bandOf, cutOf, sink, type BuildContext, type LayerBuilder } from './context.js';
 import { floorAt, slabsOf } from './outdoor-slabs.js';
@@ -144,10 +144,14 @@ export const buildLights: LayerBuilder = (ctx) => {
       }
       continue;
     }
-    // ceiling luminaire
-    add({ role: 'frame', geometry: new CylinderGeometry(DISC_R, DISC_R, DISC_H, 20).translate(x, y - DISC_H / 2, z), decor: true, tag: 'fixture' });
-    add({ role: 'glow', geometry: centred(new CircleGeometry(DISC_R * 0.95, 20).rotateX(Math.PI / 2).translate(x, y - DISC_H - 0.002, z)), decor: true, drive: 'night', tag: 'lens' });
-    add({ role: 'halo', geometry: dim(new PlaneGeometry(HALO, HALO).rotateX(-Math.PI / 2).translate(x, y - DISC_H - 0.05, z), HALO_STRENGTH), decor: true, drive: 'night', tag: 'halo' });
+    // a ceiling luminaire goes with what it hangs under, a storey over it or else a roof: its body in that band (casting like the roof,
+    // so in its batch), its glow by the band's drive; the light on the ground stays, or the porch would go dark. The pergola never lifts
+    const isUnderPergola = !!site.pergola && y <= (site.pergola.height ?? 0) + 0.01 && inRects([site.pergola.rect], [x, z]);
+    const storey = ctx.storeyOf({ pos: l.pos }), isUnderStorey = (ctx.model.rooms ?? []).some((r) => ctx.levelOf(r) > storey && inRects(r.rects, [x, z]));
+    const band = isUnderPergola ? -1 : isUnderStorey ? bandAbove(ctx, storey) : ctx.storeys.list.length - 1, drive = isUnderPergola ? 'night' : `band:${band}`;
+    add({ role: 'frame', geometry: new CylinderGeometry(DISC_R, DISC_R, DISC_H, 20).translate(x, y - DISC_H / 2, z), band, cast: true, receive: true, decor: true, tag: 'fixture' });
+    add({ role: 'glow', geometry: centred(new CircleGeometry(DISC_R * 0.95, 20).rotateX(Math.PI / 2).translate(x, y - DISC_H - 0.002, z)), decor: true, drive, tag: 'lens' });
+    add({ role: 'halo', geometry: dim(new PlaneGeometry(HALO, HALO).rotateX(-Math.PI / 2).translate(x, y - DISC_H - 0.05, z), HALO_STRENGTH), decor: true, drive, tag: 'halo' });
     add({ role: 'halo', geometry: dim(new PlaneGeometry(POOL, POOL).rotateX(-Math.PI / 2).translate(x, POOL_Y, z), POOL_STRENGTH), decor: true, drive: 'night', tag: 'pool' });
   }
 

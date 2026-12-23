@@ -42,7 +42,7 @@ describe.each(['fixture-demo.md', 'fixture-model.md'] as const)('per-kind lights
       expect(heads.every((p) => p.replaces === undefined)).toBe(true);
     }
     expect(parts.filter((p) => p.tag === 'halo' || p.tag === 'pool').every((p) => p.role === 'halo')).toBe(true);
-    expect(parts.filter((p) => isLight(p.role)).every((p) => (p.drive === 'night' || (p.tag === 'wash' && p.drive === 'band:0')) && p.decor)).toBe(true);
+    expect(parts.filter((p) => isLight(p.role)).every((p) => (p.drive === 'night' || (p.tag !== 'pool' && p.drive === 'band:0')) && p.decor)).toBe(true);
     expect(compiled.drivers[0]).toBe('night');
     expect(driveSlots.has(0)).toBe(true);
   });
@@ -93,6 +93,26 @@ describe.each(['fixture-demo.md', 'fixture-model.md'] as const)('per-kind lights
     expect(simple.doors.map((d) => d.ref)).toEqual(compiled.doors.map((d) => d.ref));
     for (const d of simple.doors) expect(simple.drivers.indexOf(d.ref), d.ref).toBeGreaterThan(0);
     expect(collectParts(model, 'doorglow').every((p) => p.decor)).toBe(true);
+  });
+});
+
+describe('a ceiling light', () => {
+  const on = (pos: [number, number, number], fixture: 'fixture-demo.md' | 'fixture-twostorey.md' = 'fixture-demo.md') => {
+    const model = modelOf(fixture);
+    model.site.lights = [{ kind: 'ceiling', pos }];
+    model.site.props = [];
+    return collectParts(model, 'lights').map((p) => `${p.tag} ${p.band} ${p.drive ?? '-'}`);
+  };
+  test('goes with the roof it hangs under, its light on the ground stays', () => {
+    expect(on([-2, 2.42, 2.9])).toEqual(['fixture 0 -', 'lens -1 band:0', 'halo -1 band:0', 'pool -1 night']);
+  });
+  test('stays under the pergola, but not on the eave over it', () => {
+    expect(on([13, 2.6, 12])).toEqual(['fixture -1 -', 'lens -1 night', 'halo -1 night', 'pool -1 night']);
+    expect(on([13, 2.8, 10.45])[0]).toBe('fixture 0 -');
+  });
+  test('on two storeys goes with the storey over it, else with the roof', () => {
+    expect(on([6, 2.5, 4], 'fixture-twostorey.md')[1]).toBe('lens -1 band:0');
+    expect(on([13.5, 2.5, 4], 'fixture-twostorey.md')[1]).toBe('lens -1 band:1');
   });
 });
 
