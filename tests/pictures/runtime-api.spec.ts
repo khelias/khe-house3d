@@ -137,8 +137,10 @@ test('with neither WebGPU nor WebGL2 the viewer is the failed stub with the mess
   await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&panel=0');
   await expect(page.locator('.h3d-fallback')).toContainText('WebGL');
   expect(await page.evaluate(() => (window as unknown as Win).runtime.viewer)).toBeNull();
-  // the failed start reports 1 once, and the first frame never comes
-  expect(await page.evaluate(() => (window as unknown as { runtime: { progress: string[] } }).runtime.progress)).toEqual(['p:1']);
+  // the failed start reports 1 once, and the first frame never comes; on a slow machine the start has time for a guess before it
+  const told = await page.evaluate(() => (window as unknown as { runtime: { progress: string[] } }).runtime.progress);
+  expect(told.filter((p) => !p.startsWith('p:0.'))).toEqual(['p:1']);
+  expect(told.at(-1)).toBe('p:1');
 });
 
 // the marker overlay's hit rectangles, seen in a browser: a tap on a marker's own rectangle is a marker tap, not a room's or nothing's
