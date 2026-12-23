@@ -88,8 +88,8 @@ if [ -n "$look" ]; then
   exit 0
 fi
 for f in "$tmp"/out/*.png; do
-  # the floor is one smooth gradient, where ETC1S leaves blocks
-  case $(basename "$f") in floor-*) codec=(-uastc -uastc_level 2) ;; *) codec=(-q 200) ;; esac
+  # the floor and the neighbours are smooth gradients, where ETC1S leaves blocks and pink and green patches
+  case $(basename "$f") in floor-* | blocks-*) codec=(-uastc -uastc_level 2) ;; *) codec=(-q 200) ;; esac
   basisu -ktx2 "${codec[@]}" -mipmap -mip_clamp -linear "$f" -output_file "${f%.png}.ktx2" >/dev/null
 done
 rm -f "$outdir/geo.json"
