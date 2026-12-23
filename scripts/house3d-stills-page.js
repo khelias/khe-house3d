@@ -10,12 +10,12 @@
 // built it from: the batch's class (lit class, `+`, photograph) and every vertex's role. Unlit
 // materials (glows, the floor's shade, the sky) are left out, and so are the detail photographs the
 // theme multiplies over the house's surfaces in world space.
-import { Color, Mesh, NoColorSpace, OrthographicCamera, PlaneGeometry, RenderTarget, Scene, SRGBColorSpace, Vector3 } from 'three';
+import { Box3, Color, Mesh, NoColorSpace, OrthographicCamera, PlaneGeometry, RenderTarget, Scene, SRGBColorSpace, Vector3 } from 'three';
 import { MeshBasicNodeMaterial, NoToneMapping } from 'three/webgpu';
 import { texture, uv, vec4, float } from 'three/tsl';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { createViewer } from '../src/runtime/index.ts';
-import { collectParts, ROLES } from '../src/compiler/index.ts';
+import { collectParts, isLight, ROLES } from '../src/compiler/index.ts';
 import { OPACITY, roleColor } from '../src/materials/finishes.ts';
 import { CARD_FILES, CARD_OF } from '../src/materials/photo/cards.ts';
 import { SURFACES, splitClass } from '../src/materials/photo/details.ts';
@@ -45,9 +45,11 @@ const wait = async (done, seconds, what) => {
   if (!done()) throw new Error(`${what} in ${seconds} s`);
 };
 
-/** The model mounted on el as the card's tablet hero mounts it, the car away. */
-export async function mount(el, model) {
-  const viewer = await createViewer(el, model, { ...HERO, car: 'away', onIdle: () => { idle.count++; } });
+/** The model mounted on el as the card's tablet hero mounts it, the car away; `layers` switches on
+ * what the hero leaves off (`future`, for the bake's Tulevik). */
+export async function mount(el, model, layers = []) {
+  const off = HERO.off.filter(l => !layers.includes(l));
+  const viewer = await createViewer(el, model, { ...HERO, off, car: 'away', onIdle: () => { idle.count++; } });
   if (viewer.failed) throw new Error('mount failed: neither WebGPU nor WebGL2');
   return viewer;
 }
@@ -92,7 +94,7 @@ const flipRows = (px, w, h) => {
 };
 
 /** Writes one car state's export through put(name, body). Returns what it wrote, for the log. */
-export async function exportScene(viewer, put) {
+export async function exportScene(viewer, put, layers = []) {
   const { renderer, camera, model, compiled } = viewer, finish = compiled.finish;
   const loader = new KTX2Loader().setTranscoderPath(`${ASSETS}basis/`).detectSupport(renderer);
   // the two backends read a render target back from opposite ends
@@ -253,7 +255,7 @@ export async function exportScene(viewer, put) {
     camera: { fov: camera.fov, aspect: camera.aspect, matrix: Array.from(camera.matrixWorld.elements) },
     home: viewer.homeCamera()
   }));
-  const lights = { leds: ledsOf(drawn), roofLeds: ledsOf(drawn.filter(o => o.userData.group === 'icicles')), lamps: lampsOf(model) };
+  const lights = { leds: ledsOf(drawn), roofLeds: ledsOf(drawn.filter(o => o.userData.group === 'icicles')), lamps: lampsOf(model), ...(layers.includes('future') && { future: futureOf(model) }) };
   await put('lights.json', JSON.stringify(lights));
   return { backend: viewer.backend, meshes: meshes.length, materials: materials.length, textures: textures.length, bytes: offset, leds: lights.leds.length / 3, lamps: lights.lamps.length };
 }
@@ -297,12 +299,41 @@ function ledsOf(drawn) {
   return out;
 }
 
+const round = v => +v.toFixed(3);
+const middle = p => {
+  p.geometry.computeBoundingBox();
+  return p.geometry.boundingBox.getCenter(new Vector3());
+};
+
+// what the bake needs of the future layer, whose glows are not exported: where its bulbs, LED strips
+// and the tub's water light stand, and what on the ground keeps the snow off
+function futureOf(model) {
+  const items = model.future?.items ?? [], bulbs = [], strips = [], tubs = [], rects = new Map();
+  const parts = collectParts(model, ['future']);
+  parts.forEach((p, i) => {
+    const kind = items[p.ref?.id]?.kind, at = middle(p), box = p.geometry.boundingBox;
+    if (p.tag === 'bulb') bulbs.push(at.toArray().map(round));
+    else if (p.role === 'tubGlow' && p.tag === 'glow') tubs.push([round(at.x), round(at.z)]);
+    else if (p.tag === 'led') {
+      // a strip's pool is the next one of its item, out from the edge it hangs under
+      const pool = parts.slice(i + 1).find(q => q.tag === 'pool' && q.ref?.id === p.ref?.id);
+      const out = pool ? middle(pool).sub(at).setY(0).normalize() : new Vector3();
+      const x = box.max.x - box.min.x, z = box.max.z - box.min.z;
+      strips.push({ kind, at: at.toArray().map(round), half: x > z ? [round(x / 2), 0] : [0, round(z / 2)], out: [round(out.x), round(out.z)] });
+    } else if (['tub', 'greenhouse', 'woodstore'].includes(kind) && !isLight(p.role) && box.min.y < 0.4) {
+      // a tub's deck and walks keep their own outlines, a greenhouse or store is one
+      const key = kind === 'tub' ? i : `item${p.ref.id}`;
+      rects.set(key, (rects.get(key) ?? new Box3()).union(box));
+    }
+  });
+  // the pv items that got panels: the engine leaves one off a roof's faces out
+  const panels = [...new Set(parts.filter(p => items[p.ref?.id]?.kind === 'pv').map(p => p.ref.id))];
+  return { bulbs, strips, tubs, panels, clear: [...rects.values()].map(r => [r.min.x, r.min.z, r.max.x, r.max.z].map(round)) };
+}
+
 // the batches keep no part names, so the luminaires' halos are found among the compiler's parts;
 // a fixture with `night: false` is dark at night in the card, so it lights nothing here
 function lampsOf(model) {
   const dark = new Set((model.fixtures ?? []).filter(f => f.night === false).map(f => `fixture:${f.id}`));
-  return collectParts(model, ['lights', 'fixtures']).filter(p => p.tag === 'halo' && !dark.has(p.drive)).map(p => {
-    p.geometry.computeBoundingBox();
-    return { p: p.geometry.boundingBox.getCenter(new Vector3()).toArray().map(x => +x.toFixed(3)) };
-  });
+  return collectParts(model, ['lights', 'fixtures']).filter(p => p.tag === 'halo' && !dark.has(p.drive)).map(p => ({ p: middle(p).toArray().map(round) }));
 }

@@ -35,7 +35,7 @@ model=${HOUSE3D_MODEL:-${common:+$(dirname "$common")/../khe-meta/house/house-mo
 if [ -n "$model" ] && [ -f "$model" ]; then
   if [ "${built:-0}" = 1 ]; then
     allow=()
-    for f in tests/house3d/fixture-*.md; do
+    for f in tests/house3d/*.md; do
       allow+=(--allow-devices-key "$f")
     done
     allow+=(--allow-devices-key schema/house3d.schema.json --allow-devices-key src/core/generated/schema-validator.js)

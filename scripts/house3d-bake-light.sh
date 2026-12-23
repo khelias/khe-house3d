@@ -7,17 +7,20 @@
 # outside the Bash sandbox (Chrome's and Cycles' GPU), Node 26 with `npm ci` done, Blender and basisu.
 # A real house's bake is private: never into this repo, a package or a public page.
 # --look STATES renders pictures of the scene (day, night, dark, each with -open) and bakes nothing.
+# --with holds in the set what the plain one leaves out: future (the model's Tulevik items, in the
+# same light) and surroundings (its neighbouring buildings as plain blocks), either or both.
 # --trees off leaves the trees out, over half of geo.bin: the picture tests' small set.
 # Usage: scripts/house3d-bake-light.sh MODEL OUTDIR [--res N] [--samples N] [--look day,night-open] [--trees off]
+#        [--with future,surroundings]
 set -euo pipefail
 usage() {
-  echo "usage: $0 MODEL OUTDIR [--res N] [--samples N] [--look STATE[,STATE...]] [--trees off]" >&2
+  echo "usage: $0 MODEL OUTDIR [--res N] [--samples N] [--look STATE[,STATE...]] [--trees off] [--with future,surroundings]" >&2
   exit 2
 }
 [ $# -ge 2 ] || usage
 model=$1 outdir=$2
 shift 2
-res=2048 samples=128 look='' trees=on
+res=2048 samples=128 look='' trees=on with=''
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || usage
   case $1 in
@@ -25,11 +28,13 @@ while [ $# -gt 0 ]; do
     --samples) samples=$2 ;;
     --look) look=$2 ;;
     --trees) trees=$2 ;;
+    --with) with=$2 ;;
     *) usage ;;
   esac
   shift 2
 done
 [[ $res =~ ^[0-9]+$ && $samples =~ ^[0-9]+$ ]] || usage
+[[ $with =~ ^((future|surroundings)(,(future|surroundings))?)?$ ]] || usage
 here=$(cd "$(dirname "$0")" && pwd)
 me=house3d-bake
 [ -n "$look" ] || command -v basisu >/dev/null || { echo "$me: no basisu (Homebrew basis_universal)" >&2; exit 1; }
@@ -41,7 +46,7 @@ if len(json.load(open(sys.argv[1], encoding="utf-8")).get("levels") or []) > 1:
     sys.exit("house3d-bake: only one-storey houses are baked; this model has several levels")
 PY
 # the size only sets the export's camera, which the bake does not read
-node "$here/house3d-stills-export.mjs" "$tmp/view" "$tmp/export" --size 740x462
+node "$here/house3d-stills-export.mjs" "$tmp/view" "$tmp/export" --size 740x462 ${with:+--with "$with"}
 # a grid over each roof, its heights asked of the engine, so every roof kind it knows gets its snow
 python3 -I - "$tmp/view/model.json" "$model" "$cli" "$tmp/roof.json" <<'PY'
 import json, subprocess, sys
@@ -73,7 +78,7 @@ PY
 mkdir "$tmp/out"
 "$blender" -b --factory-startup --python-exit-code 1 --python "$here/house3d_bake_light.py" -- \
   "$tmp/export/parked" "$tmp/view/model.json" "$tmp/roof.json" "$tmp/out" --model-hash "$hash" \
-  --res "$res" --samples "$samples" --trees "$trees" ${look:+--look "$look"} 2>&1 | grep -E 'house3d|Error|error|Traceback|File '
+  --res "$res" --samples "$samples" --trees "$trees" ${with:+--with "$with"} ${look:+--look "$look"} 2>&1 | grep -E 'house3d|Error|error|Traceback|File '
 if [ -n "$look" ]; then
   mv "$tmp"/out/look-*.png "$outdir/"
   exit 0
