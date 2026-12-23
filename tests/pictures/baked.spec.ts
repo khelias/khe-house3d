@@ -17,12 +17,13 @@ type Win = {
   };
 };
 
-async function open(page: Page, query: string): Promise<string[]> {
+/** `moves` keeps the camera's flights, which the pictures land at once. */
+async function open(page: Page, query: string, moves = false): Promise<string[]> {
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`/runtime.html?theme=baked&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&car=parked&${query}`);
+  await page.goto(`/runtime.html?theme=baked&fixture=fixture-demo&forcewebgl=1&governor=0&instant=${moves ? 0 : 1}&panel=0&car=parked&${query}`);
   await page.waitForFunction(() => (window as unknown as Win).__ready === true, null, { timeout: 60_000 });
   // the states not shown load after the first frame
   await page.waitForLoadState('networkidle');
@@ -153,5 +154,54 @@ test('a room is framed in what a sheet leaves free, a tap keeps the view at its 
 
   await run(['dispose']);
   expect(await page.locator('.h3d-overlay, .h3d-trail').count()).toBe(0);
+  expect(errors, 'console errors').toEqual([]);
+});
+
+test('a flight under way is seen, follows a new size, turns to a new place and stops where a finger takes it; with reduced motion it lands at once', async ({ page }) => {
+  type Api = { flyTo(t: unknown, o?: unknown): void; view(): { position: number[] }; homeCamera(): { position: number[] } };
+  const fly = (to: unknown): Promise<void> => page.evaluate((t) => ((window as unknown as Win).runtime.viewer as unknown as Api).flyTo(t), to);
+  const pos = (): Promise<number[]> => page.evaluate(() => ((window as unknown as Win).runtime.viewer as unknown as Api).view().position);
+  const home = (): Promise<number[]> => page.evaluate(() => ((window as unknown as Win).runtime.viewer as unknown as Api).homeCamera().position);
+  const off = (a: number[], b: number[]): number => Math.hypot(...a.map((x, i) => x - b[i]!));
+  const settle = async (): Promise<number[]> => { let a = await pos(); for (;;) { await frames(page); const b = await pos(); if (off(a, b) < 0.02) return b; a = b; } };
+  /** Waits until the camera has left `from`, and says where it is. */
+  const leaves = async (from: number[]): Promise<number[]> => { let p = from; await expect.poll(async () => off((p = await pos()), from)).toBeGreaterThan(0.3); return p; };
+  const SIDE = { azimuth: 200, elevation: 30 };
+
+  // where the side view lands, at both sizes, without a flight
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, 'sun=20');
+  await fly(SIDE);
+  const wide = await pos();
+  await frames(page);
+  expect(off(await pos(), wide), 'there in the same breath').toBeLessThan(0.05);
+  await page.setViewportSize({ width: 700, height: 800 });
+  const narrow = await settle();
+  expect(off(narrow, wide)).toBeGreaterThan(1);
+
+  const errors = await open(page, 'sun=20', true);
+  const start = await settle();
+  await fly(SIDE);
+  const way = await leaves(start);
+  expect(off(way, wide), 'still on its way').toBeGreaterThan(0.3);
+  await page.setViewportSize({ width: 700, height: 800 });
+  expect(off(await settle(), narrow), 'lands where the place is at the new size').toBeLessThan(0.1);
+
+  // called back on the way
+  await fly('home');
+  await leaves(narrow);
+  await fly(SIDE);
+  expect(off(await settle(), narrow)).toBeLessThan(0.1);
+
+  // a finger takes it on the way: it goes to neither end
+  await fly('home');
+  await leaves(narrow);
+  await page.mouse.move(350, 400);
+  await page.mouse.down();
+  await page.mouse.move(356, 402);
+  await page.mouse.up();
+  const left = await settle();
+  expect(off(left, await home())).toBeGreaterThan(1);
+  expect(off(left, narrow)).toBeGreaterThan(0.2);
   expect(errors, 'console errors').toEqual([]);
 });
