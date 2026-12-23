@@ -1,6 +1,7 @@
 // The baked theme (ADR-003) over the made-up house's small set in tests/pictures/baked-demo, made by
 // scripts/house3d-bake-light.sh tests/house3d/fixture-demo.md tests/pictures/baked-demo --res 256 --samples 64 --trees off,
-// and in baked-demo-summer the same with --season summer
+// and in baked-demo-summer the same with --season summer; baked-yard-summer is tests/house3d/baked-yard.md with
+// --season summer --with future,surroundings
 import { expect, test, type Page } from '@playwright/test';
 
 type Point = { clone(): Point; set(x: number, y: number, z: number): Point; project(camera: unknown): { x: number; y: number } };
@@ -15,10 +16,20 @@ type Win = {
       setSeason(season: string): void;
       setMode(mode: 'roof' | 'open', instant: boolean): void;
       assembled: { stats(): { drawCalls: number; shadowDraws: number } };
-      model: { rooms: { id: string; rects: [number, number, number, number][] }[] };
+      model: { rooms: { id: string; rects: [number, number, number, number][] }[]; future?: { items: { id: string; pos: [number, number] }[] } };
+      layers(): { id: string; on: boolean }[];
+      setLayer(id: string, on: boolean): void;
     };
   };
 };
+
+/** Where a point of the model (metres) is on the page. */
+const screenOf = (page: Page, at: readonly [number, number, number]): Promise<{ x: number; y: number }> => page.evaluate((q) => {
+  const { camera } = (window as unknown as Win).runtime.viewer, p = camera.position.clone().set(...q).project(camera);
+  return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight };
+}, at);
+
+const YARD = 'fixture=baked-yard&baked=baked-yard/';
 
 /** `moves` keeps the camera's flights, which the pictures land at once. */
 async function open(page: Page, query: string, moves = false, theme = 'baked'): Promise<string[]> {
@@ -26,7 +37,7 @@ async function open(page: Page, query: string, moves = false, theme = 'baked'): 
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`/runtime.html?theme=${theme}&fixture=fixture-demo&forcewebgl=1&governor=0&instant=${moves ? 0 : 1}&panel=0&car=parked&${query}`);
+  await page.goto(`/runtime.html?theme=${theme}&forcewebgl=1&governor=0&instant=${moves ? 0 : 1}&panel=0&car=parked&${query}&fixture=fixture-demo`);
   await page.waitForFunction(() => (window as unknown as Win).__ready === true, null, { timeout: 60_000 });
   // the states not shown load after the first frame
   await page.waitForLoadState('networkidle');
@@ -38,6 +49,9 @@ for (const [name, query] of [
   ['night', 'sun=-9'],
   ['one-room-lit', 'sun=-9&level=0&warm=r1'],
   ['door-open', 'sun=20&level=0&door=1'],
+  ['yard-day', `sun=20&${YARD}`],
+  ['yard-night', `sun=-9&${YARD}`],
+  ['yard-night-open', `sun=-9&level=0&${YARD}`],
 ] as const) {
   test(`baked picture ${name}`, async ({ page }) => {
     const errors = await open(page, query);
@@ -57,6 +71,25 @@ for (const [name, query] of [['day', 'sun=20'], ['night', 'sun=-9']] as const) {
     expect(errors, 'console errors').toEqual([]);
   });
 }
+
+test('what a set holds is on for good, and only its future items answer a tap', async ({ page }) => {
+  const held = (): Promise<{ id: string; on: boolean }[]> => page.evaluate(() => (window as unknown as Win).runtime.viewer.layers().filter((l) => l.id === 'future' || l.id === 'surroundings'));
+  await open(page, `sun=20&off=future&${YARD}`);
+  const both = [{ id: 'future', on: true }, { id: 'surroundings', on: true }];
+  expect(await held()).toEqual(both);
+  const before = await page.screenshot();
+  await page.evaluate(() => { const v = (window as unknown as Win).runtime.viewer; v.setLayer('future', false); v.setLayer('surroundings', false); });
+  await frames(page);
+  expect((await held()).every((l) => l.on)).toBe(true);
+  expect((await page.screenshot()).equals(before), 'nothing leaves the picture').toBe(true);
+  const [x, z] = await page.evaluate(() => (window as unknown as Win).runtime.viewer.model.future!.items.find((i) => i.id === 'woodstore')!.pos), store = await screenOf(page, [x, 0.8, z]);
+  await page.mouse.click(store.x, store.y);
+  expect(await page.evaluate(() => [...(window as unknown as Win).runtime.events])).toContain('feature:woodstore');
+
+  // the plain set of a house whose model has both: neither is in the scene
+  await open(page, 'sun=20');
+  expect(await held()).toEqual([]);
+});
 
 test('the baked house lifts its roof and takes taps on the car and a room', async ({ page }) => {
   await open(page, 'sun=20');

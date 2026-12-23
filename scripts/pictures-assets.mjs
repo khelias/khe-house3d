@@ -1,5 +1,5 @@
 // Copies what the picture page may load into the dev bundle (.pictures-build/): Foto's assets, the
-// made-up house's small baked sets and three's Basis transcoder. Run by `npm run pictures:build` after the bundle is built.
+// made-up houses' small baked sets and three's Basis transcoder. Run by `npm run pictures:build` after the bundle is built.
 import { cpSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -11,3 +11,4 @@ cpSync('node_modules/three/examples/jsm/libs/basis', join(out, 'basis'), { recur
 cpSync('node_modules/three/examples/jsm/libs/basis', join(out, 'photo-assets', 'basis'), { recursive: true });
 cpSync('tests/pictures/baked-demo', join(out, 'baked'), { recursive: true });
 cpSync('tests/pictures/baked-demo-summer', join(out, 'baked-summer'), { recursive: true });
+cpSync('tests/pictures/baked-yard-summer', join(out, 'baked-yard'), { recursive: true });

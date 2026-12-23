@@ -78,6 +78,8 @@ PATCHES = 26  # the flowers grow in this many
 TREE = {"apple": (8, 0.085), "birch": (14, 0.075), "maple": (3.75, 0.1)}
 HEDGE_LEAVES = 34  # clumps to a square metre of hedge
 APPLES = 26  # on a tree
+# a neighbour is plain: how much lighter than the floor it stands on, by day and by night
+BLOCK = {"day": 1.5, "night": 2.5}
 DRIFT = (-0.4, -0.3)  # how far the wind takes what falls
 
 
@@ -153,6 +155,8 @@ class SeasonBake(Bake):
         depth, leaves = self.look_of["hedge"]
         self.ground_m = lawn(self.look_of)
         self.hedge_m = surface("hedge", depth, 0.9, (9, leaves))
+        self.block_m = surface("block", (0.5, 0.5, 0.5), 0.8)
+        self.as_floor.append((self.block_m, BLOCK))
         self.bark_m = surface("bark", (0.09, 0.065, 0.05), 0.9)
         self.birch_m = surface("birch", (0.62, 0.6, 0.56), 0.7, (5, (0.1, 0.09, 0.08)))
 

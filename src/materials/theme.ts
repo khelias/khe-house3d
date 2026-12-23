@@ -32,6 +32,8 @@ export interface ExtraMesh {
   mover?: string;
   /** Its render order while its band fades, when that is not the one it has at rest. */
   fadingOrder?: number;
+  /** Stands in a tap's way, as no compiled batch does it for it. */
+  blocks?: true;
 }
 
 /** The layer of the batches a theme does not draw: a tap's ray still meets them, the camera does not. */
@@ -47,8 +49,8 @@ export interface Theme {
   edgeKey(band: number): string;
   material(cls: string, band: number, fade: Fade, finish: Finish): Material;
   edgeMaterial(band: number, fade: Fade): Material;
-  /** The linear colour a role's vertices are multiplied by (the material reads `vertexColor`); absent when the material carries the colour. */
-  roleColor?(role: MaterialRole, finish: Finish): Color;
+  /** The linear colour a role's vertices are multiplied by (the material reads `vertexColor`); absent when the material carries the colour. `group` is the batch's. */
+  roleColor?(role: MaterialRole, finish: Finish, group?: GroupId): Color;
   /** The model of a kind it replaces (`compile.replace`); none draws nothing at that kind's slots. */
   prop?(kind: string): PropModel | undefined;
   /** Two prop parts sharing a key share a material; required with `prop` for parts without a role. */
@@ -68,6 +70,8 @@ export interface Theme {
   order?(batch: Pick<Batch, 'band'>): number;
   /** The one season it draws; absent, it follows the viewer's. */
   readonly season?: Season;
+  /** The model's layers drawn into it, on for good; absent, it draws what it is given. */
+  readonly holds?: readonly GroupId[];
   /** Meshes the theme brings itself. */
   extra?(compiled: CompiledScene, fadeOf: (band: number) => Fade): ExtraMesh[];
   /** What the first frame did not need, loaded after it; `changed` draws again. */

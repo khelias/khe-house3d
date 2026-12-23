@@ -37,13 +37,15 @@ and turned at 60 frames a second, with path-traced light from every side.
    parts to hide, since snow, shadows and bulb light change on the house and the
    land too. The future items join the house and lid, lit at night by their own
    bulbs, LED strips and tub, and keep the snow off their ground and panels;
-   the neighbours are plain snowy blocks at full height (the part `blocks`),
-   without the street, cut back where one would meet the plinth. The engine's
-   side follows: it still cuts both layers from the model it draws.
+   the neighbours are plain blocks at full height (the part `blocks`), snowy in
+   winter and else in the floor's colour a little lighter, without the street,
+   cut back where one would meet the plinth. The engine draws the bulbs, strips
+   and tub live over the pictures, and a future item in the set answers a tap. A
+   layer in the set is on for good, and one that is not is not in the scene.
 8. **A set is of one season** (`--season`), which `geo.json` names; one without a
    `season` is winter's. Spring, summer and autumn have a lawn in place of the
    snow, leaves on the hedge and the trees, what those have dropped under them,
-   and light of their own; they have no festive LEDs and take no `--with`. The
+   and light of their own; they have no festive LEDs. The
    engine's two seasons stay: it answers `summer` for all three. A consumer that
    has no set for a season draws another theme.
 
@@ -63,7 +65,8 @@ and turned at 60 frames a second, with path-traced light from every side.
 
 - The street, the sun's clock, the weather's sky and the camera fans (they would
   lie under the snow) are not in the theme: a consumer that needs one shows Foto,
-  and until the engine reads `holds`, the same for the neighbours and the future layer.
-- A change to the model needs a new bake; until then Foto shows.
+  as does one that wants a layer its set does not hold.
+- A change to the model needs a new bake of every set, one per season and
+  combination of layers; until then Foto shows.
 - Two bakes of one model have the same geometry and pictures that differ by the
   GPU's rounding, so a test compares them by a tolerance, not by bytes.

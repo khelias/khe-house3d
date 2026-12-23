@@ -7,12 +7,13 @@
 import { Raycaster, Vector2, type Mesh } from 'three';
 import { TimestampQuery } from 'three/webgpu';
 import { createViewer, type LiveViewer, type SeasonChoice, type ThemeName } from '../src/runtime/index.js';
+import yard from '../tests/house3d/baked-yard.md?raw';
 import demo from '../tests/house3d/fixture-demo.md?raw';
 import model from '../tests/house3d/fixture-model.md?raw';
 import storeys from '../tests/house3d/fixture-storeys.md?raw';
 import twostorey from '../tests/house3d/fixture-twostorey.md?raw';
 
-const FIXTURES: Record<string, string> = { 'fixture-demo': demo, 'fixture-model': model, 'fixture-twostorey': twostorey, 'fixture-storeys': storeys };
+const FIXTURES: Record<string, string> = { 'fixture-demo': demo, 'fixture-model': model, 'fixture-twostorey': twostorey, 'fixture-storeys': storeys, 'baked-yard': yard };
 const el = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const query = new URLSearchParams(location.search);
 

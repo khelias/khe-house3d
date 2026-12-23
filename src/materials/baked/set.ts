@@ -9,6 +9,8 @@ export type BakedState = (typeof BAKED_STATES)[number];
 /** Added to a room's number where a surface only takes its light through a window: it glows with the room and takes no tint. */
 export const OUTSIDE = 64;
 
+export type BakedLayer = 'future' | 'surroundings';
+
 export interface BakedPart {
   n: number;
   lo: readonly [number, number, number];
@@ -28,6 +30,8 @@ export interface BakedHead {
   model: string;
   /** The season it was baked in; a set without one is winter's. */
   season?: 'winter' | 'spring' | 'summer' | 'autumn';
+  /** The layers baked in beside the lot itself: Tulevik's items, the neighbours as plain blocks. */
+  holds?: readonly BakedLayer[];
   parts: Record<string, BakedPart>;
   /** The plinth's plan, [x0, x1, z0, z1] in metres: what the home view frames. */
   plinth: readonly [number, number, number, number];

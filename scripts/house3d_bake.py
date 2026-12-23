@@ -34,8 +34,6 @@ def main(argv):
     if "surroundings" in holds and not (model.get("surroundings") or {}).get("buildings"):
         sys.exit("house3d-bake: --with surroundings, but the model has no neighbouring buildings")
     season = opt.get("--season", "winter")
-    if season != "winter" and holds:
-        sys.exit("house3d-bake: --with has a winter set only")
     bake = Bake if season == "winter" else partial(SeasonBake, season)
     b = bake(
         export,

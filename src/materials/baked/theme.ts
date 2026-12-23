@@ -9,7 +9,7 @@ import { MeshBasicNodeMaterial, type Node, type TextureNode, type UniformNode, t
 import { GROUND_BAND, type Batch, type CompiledScene, type Finish, type GroupId, type MaterialRole, type Season } from '../../compiler/index.js';
 import { LitTheme } from '../lit.js';
 import type { ExtraMesh, Fade } from '../theme.js';
-import { BAKED_STATES, OUTSIDE, bakedUrl, checkHead, lightmap, partGeometry, type BakedHead, type BakedSource, type BakedState } from './set.js';
+import { BAKED_STATES, OUTSIDE, bakedUrl, checkHead, lightmap, partGeometry, type BakedHead, type BakedLayer, type BakedSource, type BakedState } from './set.js';
 
 type Vec3Node = Node<'vec3'>;
 interface Slot { node: TextureNode; file: string; ready: UniformNode<'float', number> }
@@ -22,8 +22,8 @@ const FLOOR_UP_TO = 0.12;
 // the car's shade: how far it reaches past the car in metres, and how dark it is
 const SHADE_OUT = 0.35, SHADE = 0.6;
 const GLASS_DAY = 0.75, GLASS_NIGHT = 0.1, GLASS_OPACITY = 0.16;
-// the floor runs into the page's colour well before its own edge
-const FLOOR_FADE = [0.27, 0.49] as const;
+// the floor runs into the page's colour well before its own edge; the bake makes it big enough for the neighbours by the first
+export const FLOOR_FADE = [0.27, 0.49] as const;
 // at rest the lid is drawn after the floor and before the glass and the lamps, which may lie in front of it; while it
 // fades, after those of the house, so that they come through it as it goes. Its own lamps are drawn over it either way
 const LID_ORDER = { rest: -0.5, fading: 0.5, depth: -0.1, lamps: 1 } as const;
@@ -115,9 +115,13 @@ export class BakedTheme extends LitTheme {
     return c(this.head.bg.day).lerp(c(this.head.bg.night), night);
   }
 
-  /** The lights alone; a future item is not in a bake, so its lights are not drawn either, and a camera's fan lies under the snow. */
+  get holds(): readonly BakedLayer[] {
+    return this.head.holds ?? [];
+  }
+
+  /** The lights alone; a camera's fan lies under the snow. */
   drawn(b: Pick<Batch, 'class' | 'group'>): boolean {
-    return b.class.split(':')[0] === 'glow' && b.group !== 'future' && b.group !== 'fans';
+    return b.class.split(':')[0] === 'glow' && b.group !== 'fans';
   }
 
   /** The lamps that lift with the lid lie on it. */
@@ -125,9 +129,9 @@ export class BakedTheme extends LitTheme {
     return b.band === 0 ? LID_ORDER.lamps : 0;
   }
 
-  /** The LEDs' wash on the wall is in the pictures: added again, black adds nothing. */
-  override roleColor(role: MaterialRole, finish: Finish): Color {
-    return role === 'wash' ? new Color(0) : super.roleColor(role, finish);
+  /** The LEDs' wash on the wall is in the pictures, and so is what Tulevik's lamps throw on the ground: added again, black adds nothing. */
+  override roleColor(role: MaterialRole, finish: Finish, group?: GroupId): Color {
+    return role === 'wash' || (role === 'halo' && group === 'future') ? new Color(0) : super.roleColor(role, finish);
   }
 
   extra(compiled: CompiledScene, fadeOf: (band: number) => Fade): ExtraMesh[] {
@@ -142,7 +146,7 @@ export class BakedTheme extends LitTheme {
       mesh.name = `baked ${name}`;
       if (name === 'floor') mesh.renderOrder = -1;
       if (name === 'lid') mesh.renderOrder = LID_ORDER.rest;
-      return { mesh, group, band, ...(mover && { mover }), ...(name === 'lid' && { fadingOrder: LID_ORDER.fading }) };
+      return { mesh, group, band, ...(mover && { mover }), ...(name === 'lid' && { fadingOrder: LID_ORDER.fading }), ...(name === 'blocks' && { blocks: true as const }) };
     });
     const lid = this.shapes.get('lid');
     if (lid) parts.push({ mesh: this.lidDepth(lid), group: 'static', band: 0, fadingOrder: LID_ORDER.fading + LID_ORDER.depth });

@@ -75,7 +75,7 @@ export interface ViewerOptions {
   /** Foto's assets base URL (its textures, models and skies). */
   assets?: string;
   quality?: 'low' | 'high';
-  /** The baked theme's set (scripts/house3d-bake-light.sh): its folder, or a file's address by its name. A one-storey house, always in winter (ADR-003); `assets` holds the transcoder. */
+  /** The baked theme's set (scripts/house3d-bake-light.sh): its folder, or a file's address by its name. A one-storey house in the set's own season, with the layers it holds (ADR-003); `assets` holds the transcoder. */
   baked?: BakedSource;
   /** Foto's sky above the dusk: 'clear' or 'overcast', else (the default) the season's, overcast in winter as v1 shows it. Päris and Simple ignore it. */
   weather?: Weather;
@@ -162,7 +162,7 @@ export interface ViewerOptions {
 export interface ViewerApi {
   /** True when neither WebGPU nor WebGL2 started: every method does nothing and `message` shows in the place. */
   readonly failed: boolean;
-  /** The switchable groups the scene has, and whether each is on. */
+  /** The groups the scene has, and whether each is on; one that a baked set holds is on for good. */
   layers(): { id: LayerChoice; on: boolean }[];
   setLayer(id: LayerChoice, on: boolean): void;
   /** The car: out of sight, parked, or driving in through the gate (parked with reduced motion or its layer off); a model without a car ignores it. */
@@ -252,13 +252,13 @@ export type Viewer = LiveViewer | FailedViewer;
 
 const FOV = 38, POLAR_CAP = 1.38;
 
-/** What a theme's name alone settles, before it loads: files to fetch, the lens, real lights at night, and whether it leaves out what a bake does not hold (the future items, the surroundings and the camera fans), so no tap or switch meets them. */
-const LOOKS: Record<ThemeName, { files: boolean; fov: number; realLights: boolean; lotAlone?: true }> = {
+/** What a theme's name alone settles, before it loads: files to fetch, the lens and real lights at night. */
+const LOOKS: Record<ThemeName, { files: boolean; fov: number; realLights: boolean }> = {
   simple: { files: false, fov: FOV, realLights: false },
   real: { files: false, fov: FOV, realLights: true },
   photo: { files: true, fov: FOV, realLights: true },
   // looked at as a model on a table, from farther off through a longer lens
-  baked: { files: true, fov: 21, realLights: false, lotAlone: true },
+  baked: { files: true, fov: 21, realLights: false },
 };
 
 async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURenderer, overcast: boolean, first: { night: boolean; open: boolean }, onFile: ((settled: number, total: number) => void) | undefined): Promise<Theme> {
@@ -324,10 +324,6 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   const themeName: ThemeName = studio ? 'real' : (options.theme ?? 'real');
   const look = LOOKS[themeName];
   const model: HouseModel = { ...seen };
-  if (look.lotAlone) {
-    delete model.future;
-    delete model.surroundings;
-  }
   const reduceMotion = options.reduceMotion ?? false;
   const nav = navigator as Navigator & { deviceMemory?: number };
   const hint: QualityHint = { cores: nav.hardwareConcurrency, ...(nav.deviceMemory !== undefined && { memory: nav.deviceMemory }), coarse: matchMedia('(pointer: coarse)').matches, mobile: /Android|iPhone|iPad|Mobile/i.test(nav.userAgent) };
@@ -373,6 +369,13 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     else progress.set('files', settled / total);
   });
   progress.end('files');
+  // no tap or switch meets what a bake does not hold; the neighbours it holds take no tap, its future items take theirs
+  // and light their own lamps
+  const held: readonly GroupId[] | undefined = theme.holds;
+  if (held) {
+    delete model.surroundings;
+    if (!held.includes('future')) delete model.future;
+  }
   // a bake has the one season it was made in
   const only = theme.season;
   progress.begin('build');
@@ -427,10 +430,12 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   scene.add(lights.root);
 
   const levels = new Levels(assembled, compiled.bands, options.level !== undefined ? options.level : options.mode === 'open' ? Math.max(0, compiled.bands - 1) : null);
-  const layerOn = new Map<GroupLayer, boolean>(GROUP_IDS.filter((g) => !GROUPS_OFF_LIST.includes(g) && !(look.lotAlone && g === 'fans') && compiled.groups.includes(g)).map((g): [GroupLayer, boolean] => [g as GroupLayer, g !== 'fans']));
+  const layerOn = new Map<GroupLayer, boolean>(GROUP_IDS.filter((g) => !GROUPS_OFF_LIST.includes(g) && !(held && g === 'fans') && compiled.groups.includes(g)).map((g): [GroupLayer, boolean] => [g as GroupLayer, g !== 'fans']));
   // winter is the season, drawn by a lit theme; Simple has no winter part
   const hasWinter = lit && !only && compiled.batches.some((b) => b.season === 'winter');
   for (const id of options.off ?? []) if (id !== 'markers' && id !== 'winter' && layerOn.has(id)) layerOn.set(id, false);
+  // what is in a bake's pictures stays, whatever `off` says
+  for (const id of held ?? []) layerOn.set(id as GroupLayer, true);
   let sunAlt = options.sun ?? SKY_ALT.day, night = 0;
   let markersOn = options.off?.includes('markers') !== true;
 
@@ -923,8 +928,8 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
         invalidate();
         return;
       }
-      // a group the scene has not, or 'static', is not switchable
-      if (!layerOn.has(id)) return;
+      // a group the scene has not, 'static', or what is in a bake's pictures is not switchable
+      if (!layerOn.has(id) || held?.includes(id)) return;
       layerOn.set(id, on);
       if (id === 'car' && carRig) carRig.setOn(on);
       else assembled.setGroup(id, on);

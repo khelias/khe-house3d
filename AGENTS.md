@@ -139,14 +139,15 @@ A fourth theme, `baked`, draws a one-storey house from light baked in Blender, o
   renders only what the index lacks.
   `STILLS_INDEX=OUTDIR/index.json node --test tests/stills/frames.test.mjs`
   (after `npm run build`) checks a set against its frame list.
-- `bash scripts/house3d-bake-light.sh MODEL OUTDIR [--res N] [--samples N] [--look STATE,...] [--trees off] [--season SEASON]`
+- `bash scripts/house3d-bake-light.sh MODEL OUTDIR [--res N] [--samples N] [--look STATE,...] [--trees off] [--season SEASON] [--with future,surroundings]`
   bakes a one-storey house's light in winter, or in the spring, summer or autumn that `house3d_bake_seasons.py` has, for the `baked` theme
   ([ADR-003](docs/decisions/003-a-theme-drawn-from-baked-light.md)): the stills' export of the
   scene, then `house3d_bake.py` in Blender, into OUTDIR's `<part>-<state>.ktx2`, `geo.bin` and
-  `geo.json` (`model` is the card model's hash). `--look day,night-open` renders pictures of the
+  `geo.json` (`model` is the card model's hash). `--with` puts Tulevik's items, the neighbours or both into the set. `--look day,night-open` renders pictures of the
   scene in half a minute and bakes nothing. A laptop step, outside the sandbox; not at the same time
   as `check.sh`, which rebuilds the `dist/` it reads. A real house's bake is private. The picture tests'
-  sets, `tests/pictures/baked-demo/` and `baked-demo-summer/` (`--season summer`), are the made-up house at `--res 256 --samples 64 --trees off`.
+  sets, `tests/pictures/baked-demo/` and `baked-demo-summer/` (`--season summer`), are the made-up house at `--res 256 --samples 64 --trees off`,
+  and `baked-yard-summer/` is `tests/house3d/baked-yard.md` with `--season summer --with future,surroundings` besides.
 
 ## Layout
 
@@ -173,7 +174,8 @@ tests/house3d/     made-up houses: the test houses (fixture-model.md, the
                    storey with a stair, a plinth and chimneys;
                    fixture-storeys.md, a basement, a ground storey and an
                    attic with stairs) and fixture-demo.md, the
-                   gable house the khe.ee/ha demo shows
+                   gable house the khe.ee/ha demo shows; baked-yard.md, a small one with
+                   every kind of Tulevik light and two neighbours, for the bake alone
 src/core/          v2's framework-free domain layer in TypeScript: the model's
                    types, Markdown layer reading, validation (the schema, then
                    cross-field rules), roofs, storeys, openings, frame, sun,
@@ -244,7 +246,7 @@ tests/stills/      the stills frames' tests (node --test over the built core;
                    check.sh runs them after npm run check)
 tests/pictures/    Playwright picture tests of the themes on the made-up
                    houses (baselines in __snapshots__, the baked theme's sets in
-                   baked-demo/ and baked-demo-summer/)
+                   baked-demo/, baked-demo-summer/ and baked-yard-summer/)
 tests/measure/     laptop-only headed real-GPU measurement suite (not in CI or
                    check.sh)
 schema/            house3d.schema.json, the model format as JSON Schema 2020-12

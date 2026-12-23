@@ -10,7 +10,7 @@
 # --with holds in the set what the plain one leaves out: future (the model's Tulevik items, in the
 # same light) and surroundings (its neighbouring buildings as plain blocks), either or both.
 # --season spring, summer or autumn bakes the garden in leaf in that season's light (geo.json's `season`);
-# winter, the default, is the only one with snow, festive LEDs and --with.
+# winter, the default, is the only one with snow and festive LEDs.
 # --trees off leaves the trees out, over half of geo.bin: the picture tests' small set.
 # Usage: scripts/house3d-bake-light.sh MODEL OUTDIR [--res N] [--samples N] [--look day,night-open] [--trees off]
 #        [--season winter|spring|summer|autumn] [--with future,surroundings]
@@ -39,7 +39,6 @@ done
 [[ $res =~ ^[0-9]+$ && $samples =~ ^[0-9]+$ ]] || usage
 [[ $with =~ ^((future|surroundings)(,(future|surroundings))?)?$ ]] || usage
 [[ $season =~ ^(winter|spring|summer|autumn)$ ]] || usage
-[ "$season" = winter ] || [ -z "$with" ] || { echo "house3d-bake: --with has a winter set only" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 me=house3d-bake
 [ -n "$look" ] || command -v basisu >/dev/null || { echo "$me: no basisu (Homebrew basis_universal)" >&2; exit 1; }

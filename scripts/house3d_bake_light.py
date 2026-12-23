@@ -316,6 +316,9 @@ class Bake:
         self.birch_m = surface("birch", (0.62, 0.6, 0.56), 0.7, (5, (0.1, 0.09, 0.08)), 0.7)
         self.plinth_m = surface("plinth", (0.03, 0.022, 0.018), 0.42, (1.2, (0.05, 0.035, 0.027)))
         self.floor_m = surface("floor", (0.5, 0.5, 0.5), 0.9)
+        # what takes the floor's colour of the state, and how much lighter
+        self.as_floor = [(self.floor_m, {"day": 1, "night": 1})]
+        self.block_m = surface("block", (0.60, 0.66, 0.74), 0.8, snow_from=0.7)
 
     def add(self, part, name, verts, faces, material, smooth=True):
         me = bpy.data.meshes.new(name)
@@ -365,10 +368,9 @@ class Bake:
         self.add("land", "under", flat, [list(reversed(range(len(flat))))], self.ground_m, False)
 
     def blocks(self):
-        """The neighbours from the model's surroundings, at their full height under rounded snow."""
+        """The neighbours from the model's surroundings, at their full height with rounded edges."""
         x0, x1, z0, z1 = self.box
         middle = ((x0 + x1) / 2, (z0 + z1) / 2)
-        material = surface("block", (0.60, 0.66, 0.74), 0.8, snow_from=0.7)
         for b in self.model["surroundings"]["buildings"]:
             poly = off_plinth([tuple(p) for p in b["outline"]], self.box)
             poly = [p for p, q in zip(poly, poly[1:] + poly[:1]) if math.dist(p, q) > 1e-3]
@@ -393,7 +395,7 @@ class Bake:
             me = bpy.data.meshes.new("block")
             bm.to_mesh(me)
             bm.free()
-            me.materials.append(material)
+            me.materials.append(self.block_m)
             ob = bpy.data.objects.new("block", me)
             self.sc.collection.objects.link(ob)
             self.parts.setdefault("blocks", []).append(ob)
@@ -685,9 +687,12 @@ class Bake:
 
     def state(self, name, lid):
         sun, sky = self.sun.data, self.sky.inputs
-        floor = self.floor_m.node_tree.nodes["Principled BSDF"].inputs["Base Color"]
-        k = self.light["day" if name == "day" else "night"]
-        floor.default_value, sky[0].default_value = (*k.floor, 1), (*k.sky, 1)
+        when = "day" if name == "day" else "night"
+        k = self.light[when]
+        for m, lighter in self.as_floor:
+            color = m.node_tree.nodes["Principled BSDF"].inputs["Base Color"]
+            color.default_value = (*(min(0.9, v * lighter[when]) for v in k.floor), 1)
+        sky[0].default_value = (*k.sky, 1)
         sky[1].default_value = k.sky_strength
         if name == "day":
             sun.energy, sun.color, sun.angle = k.sun, k.sun_color, math.radians(1.6)
@@ -909,7 +914,8 @@ class Bake:
         cam = bpy.data.objects.new("look", cd)
         self.sc.collection.objects.link(cam)
         self.sc.camera, cd.angle_y, cd.clip_end = cam, math.radians(21), 2000
-        span, az, el = max(x1 - x0, z1 - z0), math.radians(22), math.radians(39)
+        span = max(x1 - x0, z1 - z0, 1.5 * self.reach)
+        az, el = math.radians(22), math.radians(39)
         d = mathutils.Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), -math.sin(el)))  # fmt: skip
         cam.location = mathutils.Vector(to_blender((x0 + x1) / 2, 0, (z0 + z1) / 2)) - d * span * 3.4  # fmt: skip
         self.aim(cam, d)

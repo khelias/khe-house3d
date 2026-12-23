@@ -250,11 +250,16 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     if (theme.opaqueAtRest && band !== GROUND_BAND && m instanceof NodeMaterial && !m.userData.alwaysTransparent && !m.alphaToCoverage && m.opacityNode && !m.outputNode) m.outputNode = vec4(output.rgb, m.opacityNode as Node<'float'>);
   };
   for (const b of bandIds(compiled.bands)) bandRoot(b);
-  const roleColors = theme.roleColor ? ROLES.map((r) => theme.roleColor!(r, compiled.finish)) : null;
+  const groupColors = new Map<GroupId, Color[]>();
+  const colorsOf = (group: GroupId): Color[] => {
+    let c = groupColors.get(group);
+    if (!c) groupColors.set(group, (c = ROLES.map((r) => theme.roleColor!(r, compiled.finish, group))));
+    return c;
+  };
   for (const b of compiled.batches) {
     // a lit theme dresses a role by a vertex colour: the builders' grey shade times the role's colour
     const drawn = theme.drawn?.(b) ?? true;
-    const geometry = roleColors && drawn ? tinted(b.geometry, roleColors) : b.geometry;
+    const geometry = theme.roleColor && drawn ? tinted(b.geometry, colorsOf(b.group)) : b.geometry;
     geometries.add(geometry);
     geometries.add(b.geometry);
     const m = theme.material(b.class, b.band, fadeOf(b.band), compiled.finish);
@@ -269,7 +274,7 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     (b.season ? seasonRoot(b.band, b.season) : bandRoot(b.band)).add(mesh);
   }
   for (const d of propDraws(compiled, theme)) {
-    const geometry = bakeProps(d, d.cls === null ? null : (p) => (p.role && theme.roleColor?.(p.role, compiled.finish)) || WHITE);
+    const geometry = bakeProps(d, d.cls === null ? null : (p) => (p.role && theme.roleColor?.(p.role, compiled.finish, d.group)) || WHITE);
     geometries.add(geometry);
     const m = d.cls !== null ? theme.material(d.cls, d.band, fadeOf(d.band), compiled.finish) : theme.propMaterial!(d.kind, d.part, d.band, fadeOf(d.band), compiled.finish);
     track(d.band, m);
@@ -283,8 +288,8 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
   for (const x of theme.extra?.(compiled, fadeOf) ?? []) {
     geometries.add(x.mesh.geometry);
     track(x.band, x.mesh.material as Material);
-    // no `class`: a tap is the compiled batches' to answer
-    x.mesh.userData = { group: x.group, band: x.band, ...(x.mover && { mover: x.mover }) };
+    // a tap is the compiled batches' to answer, which a `class` marks (picking.ts)
+    x.mesh.userData = { group: x.group, band: x.band, ...(x.mover && { mover: x.mover }), ...(x.blocks && { class: 'extra' }) };
     if (x.mover) toMove(x.mover, x.mesh);
     if (x.fadingOrder !== undefined) reordered.push({ mesh: x.mesh, band: x.band, rest: x.mesh.renderOrder, fading: x.fadingOrder });
     bandRoot(x.band).add(x.mesh);

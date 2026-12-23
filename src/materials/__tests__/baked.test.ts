@@ -4,15 +4,16 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Box3, Matrix4, Mesh, Raycaster, Texture, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
-import { compileScene, ROLES } from '../../compiler/index.js';
+import { compileScene, ROLES, type MaterialRole } from '../../compiler/index.js';
 import { loadModel } from '../../core/index.js';
 import { carWins, pickRoom } from '../../runtime/picking.js';
 import { assembleScene, type AssembledScene } from '../assemble.js';
 import { BakedTheme, checkHead, partGeometry, type BakedPart } from '../baked/index.js';
+import { FLOOR_FADE } from '../baked/theme.js';
 import { PICK_LAYER } from '../theme.js';
 
 const fixture = (name: string): string => readFileSync(new URL(`../../../tests/house3d/${name}.md`, import.meta.url), 'utf8');
-const demo = fixture('fixture-demo'), twostorey = fixture('fixture-twostorey');
+const demo = fixture('fixture-demo'), yard = fixture('baked-yard'), twostorey = fixture('fixture-twostorey');
 const loaded: string[] = [], lost = new Set<string>();
 vi.mock('three/addons/loaders/KTX2Loader.js', () => ({
   KTX2Loader: class {
@@ -47,8 +48,8 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 const load = (first = { night: false, open: false }): Promise<BakedTheme> => BakedTheme.load('set', { renderer: {} as WebGPURenderer, transcoder: 'basis/', first });
-async function dressed(): Promise<{ theme: BakedTheme; scene: AssembledScene; model: ReturnType<typeof loadModel>; compiled: ReturnType<typeof compileScene> }> {
-  const theme = await load(), model = loadModel(demo), compiled = compileScene(model, theme.compile), scene = assembleScene(compiled, theme);
+async function dressed(text = demo): Promise<{ theme: BakedTheme; scene: AssembledScene; model: ReturnType<typeof loadModel>; compiled: ReturnType<typeof compileScene> }> {
+  const theme = await load(), model = loadModel(text), compiled = compileScene(model, theme.compile), scene = assembleScene(compiled, theme);
   scene.setSeason('winter');
   scene.root.updateMatrixWorld(true);
   return { theme, scene, model, compiled };
@@ -125,6 +126,33 @@ describe('the baked theme', () => {
     // the lamps stay
     expect(lit.length).toBeGreaterThan(0);
     expect(lit.some((m) => m.geometry.attributes.role?.array.includes(led))).toBe(scenes === 'winter');
+  });
+
+  it("draws Tulevik's bulbs, strips and tub live, not the light they throw on the ground, which is in the pictures", async () => {
+    const { scene } = await dressed(yard), at = (r: MaterialRole): number => ROLES.indexOf(r), peak = new Map<number, number>();
+    const lit = meshes(scene).filter((m) => m.userData.group === 'future' && m.layers.isEnabled(0));
+    expect(lit.length).toBeGreaterThan(0);
+    for (const { geometry: g } of lit) g.attributes.role!.array.forEach((r, i) => peak.set(r, Math.max(peak.get(r) ?? 0, ...[0, 1, 2].map((k) => g.attributes.color!.array[i * 3 + k]!))));
+    for (const r of ['glow', 'bulbHalo', 'tubGlow'] as const) expect(peak.get(at(r)), r).toBeGreaterThan(0);
+    expect(peak.get(at('halo'))).toBe(0);
+  });
+
+  it("a neighbour in the set stands in a tap's way, the set's other parts do not", async () => {
+    const parts = files.head as { parts: Record<string, BakedPart> };
+    vi.stubGlobal('fetch', (url: string) => Promise.resolve(url.endsWith('.json') ? Response.json({ ...files.head, parts: { ...parts.parts, blocks: parts.parts.land } }) : new Response(files.bin)));
+    const { scene } = await dressed();
+    expect(meshes(scene).filter((m) => m.name.startsWith('baked ') && m.userData.class !== undefined).map((m) => m.name)).toEqual(['baked blocks']);
+  });
+
+  it('names the layers its set holds, none in a set that says nothing', async () => {
+    expect((await load()).holds).toEqual([]);
+    vi.stubGlobal('fetch', (url: string) => Promise.resolve(url.endsWith('.json') ? Response.json({ ...files.head, holds: ['future'] }) : new Response(files.bin)));
+    expect((await load()).holds).toEqual(['future']);
+  });
+
+  it('fades the floor from where the bake expects it to', () => {
+    const bake = readFileSync(new URL('../../../scripts/house3d_bake_light.py', import.meta.url), 'utf8');
+    expect(Number(/^FADE = ([\d.]+)/m.exec(bake)?.[1])).toBe(FLOOR_FADE[0]);
   });
 
   it('answers a tap on a room and on the car from the scene it does not draw', async () => {
