@@ -25,6 +25,9 @@ less; v1's getters are methods here.
 | `setSky('clear' \| 'overcast' \| null)` | `setSky(...)`; also `options.weather` at the start |
 | `setMarkers(list)`, `setRoomChips(list)`, `setSelection(id)` | the same |
 | `focusRoom(id)` | `focusRoom(id)`; `null` returns to the overview with the camera kept |
+| (none) | `setInset({top, right, bottom, left})` and `options.inset`, new in 0.4.0: what covers the view's edges, CSS pixels. The home view, a flight's place and a focused room stand in the part left free, the lens unchanged; `homeCamera()` is the home view for that part, its lens and aspect that part's, so a picture taken without an inset does not match it |
+| (none) | `flyTo('home' \| {azimuth, elevation, box, margin}, {inset, instant})`, new in 0.4.0: a flight round the house. Azimuth is degrees from the street side towards the west (home's is 25). A new call on the way turns the flight without stopping it, a touch ends it, a resize re-aims it; at once with `reduceMotion` or `instant`. `onHome` is false at any other place |
+| (none) | `setTrail(points \| null)`, new in 0.4.0: a dotted line through points in model metres, a dot at the last, shown while the roof is lifted; `--h3d-trail` and `--h3d-trail-width` set its colour and width |
 | `setLayer(id, on)`, `layers` | `setLayer(id, on)`, `layers()`; `markers` is a layer id, and so are `future`, `car`, `fans`, `trees`, `surroundings` and `winter` |
 | `setMode('roof' \| 'open')`, `setLevel(k)`, `mode`, `level`, `storeys` | `setMode`, `setLevel`, `mode()`, `level()`, `storeys()` |
 | `setCar(state)`, `carState`, `carScreen` | `setCar`, `carState()`, `carScreen()` |
@@ -44,6 +47,7 @@ Differences that are not renames:
   enough to hold it, and never over a marker, a chip or another name.
 - The home view keeps a margin of 0.15 of the view's width and height by default (v1: 0.12);
   `homeMargin` sets it, and the home camera equals v1's for the same margin (a test holds it to 1 mm).
+- `narrowBelow` is the view's width in CSS pixels under which rooms go without their names (420; 0 keeps them).
 - A door's open glow is not hidden from `snapshot`; v1 took the poster without it.
 - A marker with `role: 'pergola-light'` lights the pergola as its state says; with no such marker the
   pergola's light follows the night. `busy()` is true while the car drives, a door glows or such a

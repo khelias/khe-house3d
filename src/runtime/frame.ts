@@ -18,9 +18,11 @@ export type HomeBox = readonly [number, number, number, number, number, number?]
  * degrees up on a clearly upright screen (below 0.8 wide over high), where a low view leaves the house small.
  */
 export function homeDir(aspect: number): Vector3 {
-  const az = 25 * D2R, el = (aspect < 0.8 ? 40 : 27) * D2R;
-  return new Vector3(-Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+  return dirOf(25 * D2R, (aspect < 0.8 ? 40 : 27) * D2R);
 }
+
+/** The unit direction from the target to a camera `az` round from the street side towards the west and `el` up, radians. */
+export const dirOf = (az: number, el: number): Vector3 => new Vector3(-Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
 
 /**
  * The orbit target and the distance along `dir` (unit, target to camera) at which every corner of the box

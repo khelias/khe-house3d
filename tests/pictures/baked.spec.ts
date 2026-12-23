@@ -63,3 +63,95 @@ test('the baked house lifts its roof and takes taps on the car and a room', asyn
   await page.mouse.click(room.x, room.y);
   expect(await events()).toContain(`room:${room.id}`);
 });
+
+/** 400 ms and at least four frames: a software GPU may take longer than that for one. */
+const frames = (page: Page): Promise<unknown> => page.evaluate(async () => { await new Promise((r) => setTimeout(r, 400)); for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame); });
+
+test('a flight frames the house beside a panel, taps land, a resize on the way and a turn back are followed, and the trail shows with the roof off', async ({ page }) => {
+  const errors = await open(page, 'sun=-8');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  type Fly = { flyTo(t: unknown, o?: unknown): void; setInset(i: unknown): void; setTrail(p: unknown): void };
+  const at = (): Promise<{ x: number; y: number }> => page.evaluate(() => {
+    const { viewer: v } = (window as unknown as Win).runtime, xs = v.model.rooms.flatMap((r) => r.rects.flatMap((q) => [q[0], q[2]])), zs = v.model.rooms.flatMap((r) => r.rects.flatMap((q) => [q[1], q[3]]));
+    const p = v.camera.position.clone().set((Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...zs) + Math.max(...zs)) / 2).project(v.camera);
+    return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight };
+  });
+  const settle = async (): Promise<{ x: number; y: number }> => { let a = await at(); for (;;) { await frames(page); const b = await at(); if (Math.hypot(a.x - b.x, a.y - b.y) < 0.2) return b; a = b; } };
+  await page.evaluate(() => { const v = (window as unknown as Win).runtime.viewer as unknown as Fly & { setMode(m: string, i: boolean): void }; v.setMode('open', true); v.flyTo({ azimuth: 20, elevation: 60 }, { inset: { right: 500 } }); });
+  await page.waitForTimeout(120);
+  // the window changes while it flies: it lands where the place is now
+  await page.setViewportSize({ width: 1100, height: 700 });
+  const side = await settle();
+  expect(Math.abs(side.x - 300), 'in the middle of what the panel leaves').toBeLessThan(90);
+
+  const room = await page.evaluate(() => {
+    const { viewer: v } = (window as unknown as Win).runtime, r = v.model.rooms[0]!, [x0, z0, x1, z1] = r.rects[0]!;
+    const p = v.camera.position.clone().set((x0 + x1) / 2, 0.02, (z0 + z1) / 2).project(v.camera);
+    return { id: r.id, x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight };
+  });
+  await page.mouse.click(room.x, room.y);
+  expect(await page.evaluate(() => [...(window as unknown as Win).runtime.events])).toContain(`room:${room.id}`);
+
+  await page.evaluate(() => { const v = (window as unknown as Win).runtime.viewer, a = v.model.rooms[0]!.rects[0]!, b = v.model.rooms.at(-1)!.rects[0]!; (v as unknown as Fly).setTrail([[(a[0] + a[2]) / 2, 0, (a[1] + a[3]) / 2], [(b[0] + b[2]) / 2, 0, (b[1] + b[3]) / 2]]); });
+  await expect(page.locator('.h3d-trail')).toBeVisible();
+  const dot = (await page.locator('.h3d-trail circle').getAttribute('cx'))!;
+  expect(Number(dot)).toBeGreaterThan(0);
+
+  // home again, sent off and called back on the way
+  await page.evaluate(() => { const v = (window as unknown as Win).runtime.viewer as unknown as Fly; v.flyTo('home', { inset: {} }); });
+  await page.waitForTimeout(100);
+  await page.evaluate(() => { const v = (window as unknown as Win).runtime.viewer as unknown as Fly; v.flyTo({ azimuth: 200, elevation: 30 }); });
+  await page.waitForTimeout(100);
+  await page.evaluate(() => { const v = (window as unknown as Win).runtime.viewer as unknown as Fly & { setMode(m: string, i: boolean): void }; v.setMode('roof', true); v.flyTo('home'); });
+  await settle();
+  const [now, home] = await page.evaluate(() => { const v = (window as unknown as Win).runtime.viewer as unknown as { view(): { position: number[] }; homeCamera(): { position: number[] } }; return [v.view().position, v.homeCamera().position]; });
+  expect(Math.hypot(...now.map((x, i) => x - home[i]!))).toBeLessThan(0.05);
+  await expect(page.locator('.h3d-trail')).toBeHidden();
+  expect(errors, 'console errors').toEqual([]);
+});
+
+test('a room is framed in what a sheet leaves free, a tap keeps the view at its place, a drag keeps it where the finger left it, and nothing is left behind', async ({ page }) => {
+  const errors = await open(page, 'sun=20');
+  type Api = { flyTo(t: unknown, o?: unknown): void; setInset(i: unknown): void; focusRoom(id: string | null): void; setMode(m: string, i: boolean): void; dispose(): void; view(): { position: number[]; target: number[] } };
+  // the page's own copy of each call, by name: a function cannot cross into the page
+  const run = (...calls: [keyof Api, ...unknown[]][]): Promise<unknown> => page.evaluate((list) => {
+    const v = (window as unknown as Win).runtime.viewer as unknown as Record<string, (...a: unknown[]) => unknown>;
+    return list.map(([name, ...args]) => v[name]!(...args)).at(-1);
+  }, calls as [string, ...unknown[]][]);
+  const pos = async (): Promise<number[]> => ((await run(['view'])) as { position: number[] }).position;
+  const settle = async (): Promise<number[]> => { let a = await pos(); for (;;) { await frames(page); const b = await pos(); if (Math.hypot(...a.map((x, i) => x - b[i]!)) < 0.02) return b; a = b; } };
+  const off = (a: number[], b: number[]): number => Math.hypot(...a.map((x, i) => x - b[i]!));
+  const { width, height } = page.viewportSize()!;
+  const room = await page.evaluate(() => { const r = (window as unknown as Win).runtime.viewer.model.rooms[0]!; return { id: r.id, rect: r.rects[0]! }; });
+  const middle = (): Promise<{ x: number; y: number }> => page.evaluate(([x0, z0, x1, z1]) => {
+    const { viewer: v } = (window as unknown as Win).runtime, p = v.camera.position.clone().set((x0 + x1) / 2, 0, (z0 + z1) / 2).project(v.camera);
+    return { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight };
+  }, room.rect);
+
+  // the room and the sheet that comes with it, in one go
+  await run(['setMode', 'open', true], ['focusRoom', room.id], ['setInset', { bottom: 300 }]);
+  await settle();
+  const m = await middle();
+  expect(Math.abs(m.x - width / 2)).toBeLessThan(60);
+  expect(Math.abs(m.y - (height - 300) / 2)).toBeLessThan(60);
+
+  // a tap is no move: the place is framed again for a wider panel
+  await run(['flyTo', 'home', { inset: {} }]);
+  const wide = await settle();
+  await page.mouse.click(5, 5);
+  await run(['setInset', { right: 500 }]);
+  expect(off(await settle(), wide), 'further off beside the panel').toBeGreaterThan(5);
+
+  // a drag is: the camera stays
+  await page.mouse.move(200, 200);
+  await page.mouse.down();
+  await page.mouse.move(320, 220, { steps: 6 });
+  await page.mouse.up();
+  const left = await settle();
+  await run(['setInset', {}]);
+  expect(off(await settle(), left)).toBeLessThan(0.05);
+
+  await run(['dispose']);
+  expect(await page.locator('.h3d-overlay, .h3d-trail').count()).toBe(0);
+  expect(errors, 'console errors').toEqual([]);
+});

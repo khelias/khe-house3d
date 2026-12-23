@@ -232,7 +232,8 @@ src/runtime/       v2's runtime shell on top of the themes: `createViewer` (rend
                    season and weather (sky.ts, `setSky`, the overcast panorama fetched
                    only when winter or the weather can show it),
                    ClusteredLighting on WebGPU; the viewer API (`docs/viewer-api.md`: the real
-                   sun by place and time, room focus, snapshot, `setPicture` and the home
+                   sun by place and time, room focus, the camera's flights and the inset (flight.ts), the
+                   trail on the floor (trail.ts), snapshot, `setPicture` and the home
                    camera for the stills, the studio stage in studio.ts, the failed stub);
                    its own tsconfig has the DOM lib, and core, compiler and materials never
                    import it

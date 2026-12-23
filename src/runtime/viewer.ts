@@ -14,7 +14,8 @@ import { BakedTheme, LitTheme, PICK_LAYER, PhotoTheme, RealTheme, SimpleTheme, a
 import { createBakedRig } from './baked.js';
 import { CarRig } from './car.js';
 import { createSnowfall, type Snowfall } from './snowfall.js';
-import { frameLoop, frameStep, homeCamera, homeView, isTap, syncCamera, type HomeBox } from './frame.js';
+import { Flight, framePose, freeFrame, goalPose, poseOf, shiftCentre, type FlightGoal, type FreeFrame, type Inset, type Pose } from './flight.js';
+import { dirOf, frameLoop, frameStep, homeCamera, isTap, syncCamera, type HomeBox } from './frame.js';
 import { DoorAlerts } from './doors.js';
 import { GlowDrivers } from './glows.js';
 import { Governor, startLevel, type Level, type QualityHint } from './governor.js';
@@ -29,6 +30,7 @@ import { createStudioRig, type StudioRig } from './studio.js';
 import { RoomTints } from './rooms.js';
 import { seasonOf, type SeasonChoice } from './season.js';
 import { fotoSky, loadOvercastLate, needsOvercast, type Weather } from './sky.js';
+import { TRAIL_STYLE, createTrail } from './trail.js';
 
 export type ThemeName = 'simple' | 'real' | 'photo' | 'baked';
 /** A switchable layer: a compiled group (Tulevik is `future`; the car; the camera fans), `markers` (the overlay's markers and chips) or `winter`, which is the season. */
@@ -56,7 +58,7 @@ export interface ViewState {
   position: [number, number, number];
   target: [number, number, number];
 }
-/** The home view's camera for the current size. */
+/** The home view's camera for the current size, or under an inset for the part it leaves free: its lens and aspect. */
 export interface HomeCameraInfo extends ViewState {
   fov: number;
   aspect: number;
@@ -87,6 +89,10 @@ export interface ViewerOptions {
   view?: ViewState;
   /** The home view's margin, a share of the view's width and height kept clear round the house, 0 to 0.4 (default 0.15). */
   homeMargin?: number;
+  /** The view's width, CSS pixels, under which rooms go without their names (default 420). */
+  narrowBelow?: number;
+  /** What covers the view's edges from the start (`setInset`). */
+  inset?: Inset;
   reduceMotion?: boolean;
   /** Draws through WebGL2 even where WebGPU exists (the picture tests). */
   forceWebGL?: boolean;
@@ -195,6 +201,12 @@ export interface ViewerApi {
   setSelection(id: string | null): void;
   /** Moves the camera in on a room (0.6 s, at once with reduced motion), selects its floor and shows all its markers; null returns to the overview with the camera kept. */
   focusRoom(id: string | null): void;
+  /** Says what covers the view's edges: the home view, a flight's goal and a focused room stand in the part left free. A view at its place or in a room is framed again at once, one on its way is sent on; one the user moved keeps its place, its centre eased over. */
+  setInset(inset: Inset): void;
+  /** Flies the camera to a place, or 'home', out of any room's focus; `inset` replaces the inset on the way. A flight sent elsewhere turns without stopping, a touch ends it, and it is at once with reduced motion or `instant`. */
+  flyTo(to: 'home' | FlightGoal, options?: { inset?: Inset; instant?: boolean }): void;
+  /** Draws a dotted line through these points (model metres), a dot at the last, while the roof is lifted; null takes it away. */
+  setTrail(points: readonly (readonly [number, number, number])[] | null): void;
   /** What a tap at CSS pixel (x, y) of the view would do. */
   pick(x: number, y: number): Tap;
   /** Back to the home view (and out of a room's focus). */
@@ -260,7 +272,7 @@ async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURender
   return PhotoTheme.load(o.assets, { quality: o.quality ?? 'high', renderer, skies: overcast ? ['day', 'dusk', 'overcast'] : ['day', 'dusk'], ...(onFile && { onFile }) });
 }
 
-const FOCUS_SPAN = 7, FOCUS_S = 0.6, PICTURE_FADE_MS = 1000, SUN_TICK_MS = 60_000;
+const FOCUS_SPAN = 7, FOCUS_RESPONSE = 0.55, FLY_RESPONSE = 0.9, PICTURE_FADE_MS = 1000, SUN_TICK_MS = 60_000;
 const CSS = `.h3d-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; transition: opacity ${PICTURE_FADE_MS}ms ease; }
 .h3d-picture.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .h3d-picture { transition: none; } }
@@ -278,7 +290,7 @@ function failedViewer(el: HTMLElement, message: string): FailedViewer {
   return {
     failed: true, layers: () => [], setLayer: noop, setCar: noop, carState: () => 'away', carScreen: () => null, setLevel: noop, setMode: noop, mode: () => 'roof', level: () => null, storeys: () => [],
     view: () => ({ position: [0, 0, 0], target: [0, 0, 0] }), setSun: noop, sun: () => null, setSunAltitude: noop, setTime: noop, time: () => new Date(), setSeason: noop, season: () => 'summer', setSky: noop,
-    setMarkers: noop, setRoomChips: noop, setSelection: noop, focusRoom: noop, pick: () => ({ none: true }), reset: noop, homeCamera: () => null, snapshot: () => null, setPicture: () => Promise.resolve(false),
+    setMarkers: noop, setRoomChips: noop, setSelection: noop, focusRoom: noop, setInset: noop, flyTo: noop, setTrail: noop, pick: () => ({ none: true }), reset: noop, homeCamera: () => null, snapshot: () => null, setPicture: () => Promise.resolve(false),
     busy: () => false, invalidate: noop, resize: noop, quality: () => ({ level: null, frameMs: 0 }),
     dispose() {
       style.remove();
@@ -498,18 +510,19 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   let selection: string | null = null, focus: string | null = null;
   const shownBand = (): number | undefined => (levels.level === null ? undefined : levels.level <= 0 ? GROUND_BAND : levels.level - 1);
   const overlayDeps: OverlayDeps = {
-    camera, width: () => el.clientWidth, height: () => el.clientHeight, rooms, roomById, narrowBelow: 420, icon: (name) => icon(name ?? 'info'),
+    camera, width: () => el.clientWidth, height: () => el.clientHeight, rooms, roomById, narrowBelow: options.narrowBelow ?? 420, icon: (name) => icon(name ?? 'info'),
     options: { labels: options.labels, onMarker: options.onMarker, onRoom: options.onRoom }, reduceMotion,
     roofFade: () => levels.fade(compiled.bands - 1), mode: () => levels.mode, selection: () => selection, focus: () => focus, markersOn: () => markersOn,
     invalidate: () => invalidate(), shown: () => levels.level ?? storeys - 1, ghost: (id) => glowDrivers.ghost(id),
   } as OverlayDeps;
   // the overlay's host sits over the canvas and takes no pointer, so a drag that starts on a marker orbits
   const style = document.createElement('style');
-  style.textContent = `${OVERLAY_STYLE}\n${CSS}`;
+  style.textContent = `${OVERLAY_STYLE}\n${TRAIL_STYLE}\n${CSS}`;
   const host = document.createElement('div');
   host.className = 'h3d-overlay';
   el.append(style, host);
   const overlay: Overlay = createOverlay(host as unknown as OverlayElement, overlayDeps);
+  const trail = createTrail(host);
 
   // frame loop: on demand
   let last: number | null = null, first = true, userMoved = false;
@@ -572,7 +585,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   const busyNow = (): boolean => carRig?.state === 'driving' || glowDrivers.lit();
   // each frame, before the loop may stop, so a consumer that drops the picture on a change gets this frame drawn
   function report(): void {
-    const h = !userMoved && levels.level === null && focus === null;
+    const h = !userMoved && !flight && goal === null && levels.level === null && focus === null;
     if (h !== atHome) {
       atHome = h;
       options.onHome?.(h);
@@ -584,21 +597,54 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     }
   }
 
-  // the camera's tween to a focused room
-  let tween: { t: number; dir: Vector3; from: { target: Vector3; dist: number }; to: { target: Vector3; dist: number } } | null = null;
+  // the camera's flight, the place it stands at while the user has not moved it (null is home) or the room it looks into, and what covers the view
+  let flight: Flight | null = null, goal: FlightGoal | null = null, room: { box: HomeBox; dir: Vector3 } | null = null, inset: Inset = options.inset ?? {}, shift: readonly [number, number] = [0, 0];
+  // whether the camera's move under way is the viewer's own
+  let ours = false;
+  function setPose(p: Pose): void {
+    shift = p.shift;
+    shiftCentre(camera, size[0], size[1], shift);
+    controls.target.fromArray(p.target);
+    camera.position.copy(controls.target).addScaledVector(dirOf(p.az, p.el), p.dist);
+  }
+  function fly(to: Pose, response: number, instant = reduceMotion): void {
+    if (instant) {
+      flight = null;
+      ours = true;
+      // what is left of a flick would turn the camera off its place
+      controls.enableDamping = false;
+      controls.update();
+      controls.enableDamping = !reduceMotion;
+      setPose(to);
+      controls.update();
+      ours = false;
+      refitFog();
+    } else if (flight) flight.aim(to, response);
+    else flight = new Flight(poseOf(camera.position, controls.target, shift), to, response);
+    invalidate();
+  }
+  /** The user took the camera: it stays where they leave it, and only its centre goes on to the free part's. */
+  function takeOver(): void {
+    userMoved = true;
+    room = null;
+    const to = free().shift;
+    flight = Math.hypot(to[0] - shift[0], to[1] - shift[1]) < 0.05 ? null : new Flight(poseOf(camera.position, controls.target, shift), { ...poseOf(camera.position, controls.target, shift), shift: to }, FOCUS_RESPONSE);
+  }
   function tick(now: number): boolean {
     const { dt, k } = frameStep(now, last, reduceMotion);
     last = now;
     let moving = false;
-    if (tween) {
-      tween.t = Math.min(1, tween.t + dt / FOCUS_S);
-      const e = tween.t < 0.5 ? 2 * tween.t * tween.t : 1 - Math.pow(-2 * tween.t + 2, 2) / 2;
-      controls.target.lerpVectors(tween.from.target, tween.to.target, e);
-      camera.position.copy(controls.target).addScaledVector(tween.dir, tween.from.dist + (tween.to.dist - tween.from.dist) * e);
-      if (tween.t >= 1) tween = null;
+    const flew = flight !== null;
+    if (flight) {
+      const f = flight.step(dt);
+      if (userMoved) shiftCentre(camera, size[0], size[1], (shift = f.pose.shift));
+      else setPose(f.pose);
+      if (f.done) flight = null;
       moving = true;
     }
+    ours = flew;
     if (syncCamera(controls, camera)) moving = true;
+    ours = false;
     if (levels.update(k)) moving = true;
     bandStates();
     if (carRig?.update(dt)) moving = true;
@@ -608,6 +654,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     lights.setPergola(glowDrivers.pergolaLight());
     doorAlerts.update();
     if (overlay.frame(dt)) moving = true;
+    trail.frame(camera, el.clientWidth, el.clientHeight, Math.max(0, 1 - levels.fade(compiled.bands - 1) * 1.6));
     if (governor && dt > 0) {
       const next = governor.update(dt * 1000);
       times.push(dt * 1000);
@@ -644,20 +691,22 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   // size: a ResizeObserver that ignores 1 px sizes (a layout pass in flight)
   const homeMargin = Number.isFinite(options.homeMargin) ? Math.min(0.4, Math.max(0, options.homeMargin as number)) : 0.15;
   const limits = [controls.minDistance, controls.maxDistance] as const;
-  const homeFor = (): ReturnType<typeof homeCamera> => homeCamera(homeFrame, camera.aspect, fov, homeMargin, limits);
+  // the last real size: a hidden view keeps it
+  let size: [number, number] = [el.clientWidth || 1, el.clientHeight || 1];
+  const free = (): FreeFrame => freeFrame(size[0], size[1], inset, fov);
+  const homeFor = (): ReturnType<typeof homeCamera> => { const f = free(); return homeCamera(homeFrame, f.aspect, f.fov, homeMargin, limits); };
   let home = homeCamera(homeFrame, 1, fov, homeMargin, limits);
-  function goHome(): void {
+  const placePose = (): Pose => (room ? framePose(room.box, room.dir, free(), 0.15, limits) : goalPose(goal, homeFrame, free(), homeMargin, limits, Math.PI / 2 - POLAR_CAP));
+  /** The camera to its place for the size and the inset now: at once, or as a flight; one on its way is sent there. */
+  function toPlace(instant = !flight): void {
     home = homeFor();
-    camera.position.copy(home.position);
-    controls.target.copy(home.target);
-    controls.update();
-    refitFog();
-    invalidate();
+    fly(placePose(), room ? FOCUS_RESPONSE : FLY_RESPONSE, instant || reduceMotion);
   }
   const startView = options.view;
   function resize(): void {
     const w = el.clientWidth, h = el.clientHeight;
     if (w <= 1 || h <= 1) return;
+    size = [w, h];
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -666,21 +715,33 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
       framed = true;
       if (startView) {
         userMoved = true;
+        shift = free().shift;
         controls.target.fromArray(startView.target);
         camera.position.fromArray(startView.position);
+        shiftCentre(camera, w, h, shift);
         controls.update();
         refitFog();
         invalidate();
-      } else goHome();
-    } else if (!userMoved) goHome();
-    else invalidate();
+      } else toPlace();
+    } else if (!userMoved) toPlace();
+    else {
+      flight = null;
+      shift = free().shift;
+      shiftCentre(camera, w, h, shift);
+      invalidate();
+    }
   }
   let framed = false;
   const ro = new ResizeObserver(resize);
   ro.observe(el);
   controls.addEventListener('start', () => {
-    if (!first) userMoved = true;
-    tween = null;
+    if (flight && !userMoved) takeOver();
+  });
+  // a tap leaves the view at its place; a drag, and what is left of a flick, moves it
+  controls.addEventListener('change', () => {
+    if (ours || flight || first || userMoved) return;
+    userMoved = true;
+    room = null;
   });
   resize();
 
@@ -745,7 +806,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     if (roomTints.setHover(null)) invalidate();
     canvas.style.cursor = '';
   };
-  const onWheel = (): void => { userMoved = true; tween = null; };
+  const onWheel = (): void => { if (!userMoved) takeOver(); };
   const onUp = (ev: PointerEvent): void => {
     const d = down, up = local(ev);
     down = null;
@@ -948,23 +1009,42 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
         const st = storeysAll.list[Math.min(storeysAll.list.length - 1, Math.max(0, levelOf(r, storeysAll)))]!;
         // a room on another storey than the one shown from inside is framed with its storey shown
         if (levels.level !== null && st.index !== levels.level) setLevelNow(st.index);
-        const h = homeView([fx0, fz0, fx1, fz1, st.cut, st.floor], dir, camera.aspect, fov, 0.15);
-        const to = { target: h.target, dist: Math.min(controls.maxDistance, Math.max(controls.minDistance, h.distance)) };
-        tween = { t: reduceMotion ? 1 : 0, dir, from: { target: controls.target.clone(), dist: camera.position.distanceTo(controls.target) }, to };
-        userMoved = true;
-      }
+        room = { box: [fx0, fz0, fx1, fz1, st.cut, st.floor], dir };
+        userMoved = false;
+        toPlace(false);
+      } else if (room) takeOver();
+      invalidate();
+    },
+    setInset(next) {
+      inset = next;
+      if (!userMoved) return toPlace();
+      home = homeFor();
+      takeOver();
+      invalidate();
+    },
+    flyTo(to, o = {}) {
+      if (o.inset) inset = o.inset;
+      goal = to === 'home' ? null : to;
+      room = null;
+      userMoved = false;
+      if (focus !== null) setFocus(null);
+      toPlace(!!o.instant);
+    },
+    setTrail(points) {
+      trail.set(points);
       invalidate();
     },
     pick,
     reset() {
       userMoved = false;
-      tween = null;
+      goal = null;
+      room = null;
       setFocus(null);
-      goHome();
+      toPlace(true);
     },
     homeCamera() {
       const h = homeFor();
-      return { position: vec(h.position), target: vec(h.target), fov, aspect: h.aspect };
+      return { position: vec(h.position), target: vec(h.target), fov: free().fov, aspect: h.aspect };
     },
     snapshot(maxWidth) {
       if (first || disposed) return null;
@@ -1009,6 +1089,8 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
       theme.dispose();
       void renderer.dispose();
       canvas.remove();
+      host.remove();
+      style.remove();
     },
   };
   return viewer;
