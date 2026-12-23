@@ -4,6 +4,8 @@
 // while the fade is between 0 and 1. A theme that draws props gets the compiler's slots as one merged
 // geometry per (group, band, kind, part, shadow flags), or per class for parts drawn in a role's class.
 import { BufferAttribute, BufferGeometry, Color, Group, LineSegments, Matrix3, Matrix4, Mesh, Vector3, type Material, type Object3D } from 'three';
+import { output, vec4 } from 'three/tsl';
+import { NodeMaterial, type Node } from 'three/webgpu';
 import { GROUND_BAND, ROLES, bandIds, inSeason, type CompiledScene, type GroupId, type MaterialRole, type Season, type Slot } from '../compiler/index.js';
 import { PICK_LAYER, newFade, type Fade, type PropModel, type PropPart, type Theme } from './theme.js';
 
@@ -243,6 +245,9 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
   const track = (band: number, m: Material): void => {
     if (!materials.has(band)) materials.set(band, new Set());
     materials.get(band)!.add(m);
+    // three writes a material's shader once, and one that is opaque then gets an alpha of 1, which turning transparent
+    // later does not undo: the fade goes on after it, so the lift needs no shader of its own
+    if (theme.opaqueAtRest && band !== GROUND_BAND && m instanceof NodeMaterial && !m.userData.alwaysTransparent && !m.alphaToCoverage && m.opacityNode && !m.outputNode) m.outputNode = vec4(output.rgb, m.opacityNode as Node<'float'>);
   };
   for (const b of bandIds(compiled.bands)) bandRoot(b);
   const roleColors = theme.roleColor ? ROLES.map((r) => theme.roleColor!(r, compiled.finish)) : null;
@@ -260,6 +265,7 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     mesh.userData = { group: b.group, band: b.band, class: b.class, roles: b.roles, ranges: b.ranges, cast: b.cast, ...(b.season && { season: b.season }), ...(b.mover && { mover: b.mover }) };
     if (b.mover) toMove(b.mover, mesh);
     if (!drawn) mesh.layers.set(PICK_LAYER);
+    mesh.renderOrder = theme.order?.(b) ?? 0;
     (b.season ? seasonRoot(b.band, b.season) : bandRoot(b.band)).add(mesh);
   }
   for (const d of propDraws(compiled, theme)) {
@@ -273,12 +279,14 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
     mesh.userData = { group: d.group, band: d.band, prop: d.cls ?? d.part, kinds: [...new Set(d.items.map((i) => i.slot.kind))], cast: d.cast };
     bandRoot(d.band).add(mesh);
   }
+  const reordered: { mesh: Mesh; band: number; rest: number; fading: number }[] = [];
   for (const x of theme.extra?.(compiled, fadeOf) ?? []) {
     geometries.add(x.mesh.geometry);
     track(x.band, x.mesh.material as Material);
     // no `class`: a tap is the compiled batches' to answer
     x.mesh.userData = { group: x.group, band: x.band, ...(x.mover && { mover: x.mover }) };
     if (x.mover) toMove(x.mover, x.mesh);
+    if (x.fadingOrder !== undefined) reordered.push({ mesh: x.mesh, band: x.band, rest: x.mesh.renderOrder, fading: x.fadingOrder });
     bandRoot(x.band).add(x.mesh);
   }
   for (const e of compiled.edges) {
@@ -299,6 +307,7 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
       fadeOf(band).value = f;
       g.position.y = (1 - f) * RISE;
       g.visible = f > GONE;
+      for (const r of reordered) if (r.band === band) r.mesh.renderOrder = f < 1 ? r.fading : r.rest;
       // the shadow pass ignores opacity: a band casts only while it is fully on (house3d.js)
       const casts = f > FULL;
       g.traverse((o) => {

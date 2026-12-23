@@ -18,12 +18,12 @@ type Win = {
 };
 
 /** `moves` keeps the camera's flights, which the pictures land at once. */
-async function open(page: Page, query: string, moves = false): Promise<string[]> {
+async function open(page: Page, query: string, moves = false, theme = 'baked'): Promise<string[]> {
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`/runtime.html?theme=baked&fixture=fixture-demo&forcewebgl=1&governor=0&instant=${moves ? 0 : 1}&panel=0&car=parked&${query}`);
+  await page.goto(`/runtime.html?theme=${theme}&fixture=fixture-demo&forcewebgl=1&governor=0&instant=${moves ? 0 : 1}&panel=0&car=parked&${query}`);
   await page.waitForFunction(() => (window as unknown as Win).__ready === true, null, { timeout: 60_000 });
   // the states not shown load after the first frame
   await page.waitForLoadState('networkidle');
@@ -204,4 +204,49 @@ test('a flight under way is seen, follows a new size, turns to a new place and s
   expect(off(left, await home())).toBeGreaterThan(1);
   expect(off(left, narrow)).toBeGreaterThan(0.2);
   expect(errors, 'console errors').toEqual([]);
+});
+
+for (const theme of ['baked', 'photo', 'real', 'simple']) {
+  test(`a lifted roof fades in ${theme}: almost gone, it hides next to nothing`, async ({ page }) => {
+    await open(page, 'sun=20', false, theme);
+    type Scene = { setBandFade(band: number, fade: number): void };
+    // the levels write a fade only as it changes, so one set here stays
+    const at = async (fade: number): Promise<string> => {
+      await page.evaluate((f) => { const v = (window as unknown as Win).runtime.viewer as unknown as { assembled: Scene; setInset(i: unknown): void; setMode(m: string, i: boolean): void }; if (f === 0) v.setMode('open', true); v.assembled.setBandFade(0, f); v.setInset({ top: f }); }, fade);
+      await frames(page);
+      return (await page.screenshot()).toString('base64');
+    };
+    const gone = await at(0), nearly = await at(0.03);
+    // how many of a hundred pixels differ plainly
+    const differ = await page.evaluate(async ([a, b]) => {
+      const read = async (src: string): Promise<Uint8ClampedArray> => { const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${src}`)).blob()), c = new OffscreenCanvas(i.width, i.height).getContext('2d')!; c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data; };
+      const [p, q] = [await read(a!), await read(b!)];
+      let n = 0;
+      for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i]! - q[i]!) + Math.abs(p[i + 1]! - q[i + 1]!) + Math.abs(p[i + 2]! - q[i + 2]!) > 60) n++;
+      return (n / (p.length / 4)) * 100;
+    }, [gone, nearly]);
+    // Foto and Päris fade each surface of the roof by itself, so a thin white veil is left of it; opaque it differs by over 20
+    expect(differ).toBeLessThan(theme === 'baked' ? 1 : 4);
+  });
+}
+
+test('the lamps under the baked roof come through it as it goes', async ({ page }) => {
+  await open(page, 'sun=-9');
+  // the pergola's lights and the lamps in the rooms: how many pixels are bright and warm
+  const warm = async (fade: number): Promise<number> => {
+    await page.evaluate((f) => { const v = (window as unknown as Win).runtime.viewer as unknown as { assembled: { setBandFade(b: number, f: number): void }; setInset(i: unknown): void; setMode(m: string, i: boolean): void }; if (f === 0) v.setMode('open', true); v.assembled.setBandFade(0, f); v.setInset({ top: f }); }, fade);
+    await frames(page);
+    const shot = (await page.screenshot()).toString('base64');
+    return page.evaluate(async (src) => {
+      const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${src}`)).blob()), c = new OffscreenCanvas(i.width, i.height).getContext('2d')!;
+      c.drawImage(i, 0, 0);
+      const d = c.getImageData(0, 0, i.width, i.height).data;
+      let n = 0;
+      for (let k = 0; k < d.length; k += 4) if (d[k]! > 150 && d[k]! > d[k + 2]! + 30) n++;
+      return n;
+    }, shot);
+  };
+  const gone = await warm(0);
+  expect(gone).toBeGreaterThan(50);
+  expect(await warm(0.03)).toBeGreaterThan(gone * 0.9);
 });

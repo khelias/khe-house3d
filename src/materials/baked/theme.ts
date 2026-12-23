@@ -24,6 +24,9 @@ const SHADE_OUT = 0.35, SHADE = 0.6;
 const GLASS_DAY = 0.75, GLASS_NIGHT = 0.1, GLASS_OPACITY = 0.16;
 // the floor runs into the page's colour well before its own edge
 const FLOOR_FADE = [0.27, 0.49] as const;
+// at rest the lid is drawn after the floor and before the glass and the lamps, which may lie in front of it; while it
+// fades, after those of the house, so that they come through it as it goes. Its own lamps are drawn over it either way
+const LID_ORDER = { rest: -0.5, fading: 0.5, depth: -0.1, lamps: 1 } as const;
 
 export interface BakedLoad {
   renderer: WebGPURenderer;
@@ -112,6 +115,11 @@ export class BakedTheme extends LitTheme {
     return b.class.split(':')[0] === 'glow' && b.group !== 'future' && b.group !== 'fans';
   }
 
+  /** The lamps that lift with the lid lie on it. */
+  order(b: Pick<Batch, 'band'>): number {
+    return b.band === 0 ? LID_ORDER.lamps : 0;
+  }
+
   /** The LEDs' wash on the wall is in the pictures: added again, black adds nothing. */
   override roleColor(role: MaterialRole, finish: Finish): Color {
     return role === 'wash' ? new Color(0) : super.roleColor(role, finish);
@@ -128,8 +136,11 @@ export class BakedTheme extends LitTheme {
       const mesh = new Mesh(this.shapes.get(name), material);
       mesh.name = `baked ${name}`;
       if (name === 'floor') mesh.renderOrder = -1;
-      return { mesh, group, band, ...(mover && { mover }) };
+      if (name === 'lid') mesh.renderOrder = LID_ORDER.rest;
+      return { mesh, group, band, ...(mover && { mover }), ...(name === 'lid' && { fadingOrder: LID_ORDER.fading }) };
     });
+    const lid = this.shapes.get('lid');
+    if (lid) parts.push({ mesh: this.lidDepth(lid), group: 'static', band: 0, fadingOrder: LID_ORDER.fading + LID_ORDER.depth });
     return car ? [...parts, { mesh: this.carShade(car), group: 'car', band: GROUND_BAND, mover: 'car' }] : parts;
   }
 
@@ -175,8 +186,27 @@ export class BakedTheme extends LitTheme {
       m.userData.alwaysTransparent = true;
       m.opacityNode = float(1).sub(smoothstep(...FLOOR_FADE, uv().sub(vec2(0.5, 0.5)).length()));
     } else m.opacityNode = own;
+    if (part === 'lid') {
+      // transparent at rest too: three compiles a material again to make it so, which would stall the lift
+      m.transparent = true;
+      m.forceSinglePass = true;
+      m.userData.alwaysTransparent = true;
+    }
     this.made.add(m);
     return m;
+  }
+
+  /** The lid's depth alone, just before its colour: a lid half gone shows the house under it, not its own far side and trusses. */
+  private lidDepth(lid: BufferGeometry): Mesh {
+    // a hair further off than the colour, which has to pass it
+    const m = new MeshBasicNodeMaterial({ side: DoubleSide, fog: false, transparent: true, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    m.forceSinglePass = true;
+    m.userData.alwaysTransparent = true;
+    this.made.add(m);
+    const mesh = new Mesh(lid, m);
+    mesh.name = 'baked lid-depth';
+    mesh.renderOrder = LID_ORDER.rest + LID_ORDER.depth;
+    return mesh;
   }
 
   /** The ground under the car, dark and soft at the edge: not in the pictures, so it leaves with the car. */

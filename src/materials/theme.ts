@@ -30,6 +30,8 @@ export interface ExtraMesh {
   group: GroupId;
   band: number;
   mover?: string;
+  /** Its render order while its band fades, when that is not the one it has at rest. */
+  fadingOrder?: number;
 }
 
 /** The layer of the batches a theme does not draw: a tap's ray still meets them, the camera does not. */
@@ -62,6 +64,8 @@ export interface Theme {
   setDriver?(index: number, value: number): void;
   /** False for a batch that only answers taps; absent, every batch is drawn. */
   drawn?(batch: Pick<Batch, 'class' | 'group'>): boolean;
+  /** The render order of a batch, 0 when absent. */
+  order?(batch: Pick<Batch, 'band'>): number;
   /** Meshes the theme brings itself. */
   extra?(compiled: CompiledScene, fadeOf: (band: number) => Fade): ExtraMesh[];
   /** What the first frame did not need, loaded after it; `changed` draws again. */

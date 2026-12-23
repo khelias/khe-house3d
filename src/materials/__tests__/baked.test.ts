@@ -110,7 +110,7 @@ describe('the baked theme', () => {
   it('draws its own parts and the lights, and nothing else of the compiled scene', async () => {
     const { scene } = await dressed();
     const drawn = meshes(scene).filter((m) => m.layers.isEnabled(0));
-    expect(drawn.filter((m) => m.name.startsWith('baked ')).map((m) => m.name.slice(6)).sort()).toEqual([...NAMES, 'car-shade'].sort());
+    expect(drawn.filter((m) => m.name.startsWith('baked ')).map((m) => m.name.slice(6)).sort()).toEqual([...NAMES, 'car-shade', 'lid-depth'].sort());
     expect(drawn.filter((m) => !m.name.startsWith('baked ')).every((m) => (m.userData.class as string).startsWith('glow'))).toBe(true);
     expect(scene.stats().shadowDraws).toBe(0);
   });
