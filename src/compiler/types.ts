@@ -69,7 +69,7 @@ export interface Part {
   room?: number;
   /** A wall's index in `model.walls`, or a room's, kept as a vertex range after merging. */
   ref?: { kind: RefKind; id: number };
-  /** Glow driver ref (`'night'`, `'fixture:<id>'`, `'door:<wall>.<opening>'`); defaults to `'night'` on light parts (`isLight`). */
+  /** Glow driver ref (`'night'`, `'fixture:<id>'`, `'door:<wall>.<opening>'`, `'band:<k>'` for the night while band k is shown); defaults to `'night'` on light parts (`isLight`). */
   drive?: string;
   /** What it is, as v1's `userData.part` says (for tests; never read by a theme). */
   tag?: string;

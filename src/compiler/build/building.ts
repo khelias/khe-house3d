@@ -9,7 +9,7 @@ import { cornerBoards, type Rect2D, type Vec2, type Wall, type WallFace } from '
 import { byGroup, frameAt } from './building-geo.js';
 import { buildRoofs } from './building-roof.js';
 import { wallBuilder, type WallSpec } from './building-wall.js';
-import { bandAbove, bandOf, sink, type BuildContext, type LayerBuilder } from './context.js';
+import { bandAbove, bandOf, cutOf, sink, type BuildContext, type LayerBuilder } from './context.js';
 import { box, merge, strut } from '../shapes.js';
 import type { MaterialRole } from '../types.js';
 
@@ -148,7 +148,7 @@ export const buildBuilding: LayerBuilder = (ctx: BuildContext) => {
       top: raw, strip: strips.get(i), kinks: typeof w.top === 'string' ? roof.kinks(w.top) : null, y0: levels[s] ?? 0,
     };
     // a storey over the ground's lifts with the roofs
-    const cut = W.cutOf(w), mW = s > st.ground ? W.liftMats(w) : W.wallMats(w), here = bandOf(ctx, s);
+    const cut = cutOf(ctx, w), mW = s > st.ground ? W.liftMats(w) : W.wallMats(w), here = bandOf(ctx, s);
     if (!cut) return W.buildWall(here, base, mW, i);
     // below the cut up to the lower of the roof and the cut, above it only where the roof is higher
     W.buildWall(here, { ...base, top: (x, z) => Math.min(raw(x, z), cut), cross: { at: cut, raw } }, mW, i);
@@ -173,7 +173,7 @@ export const buildBuilding: LayerBuilder = (ctx: BuildContext) => {
   corners.forEach((c) => {
     const w = walls[c.wall] as Wall, { u, side, t } = c.f;
     const roofAt = roof.topFn(w.top), topAt = roofAt(c.p[0], c.p[1]);
-    const s = levelOf(w), cut = W.cutOf(w), y0 = levels[s] ?? 0, here = bandOf(ctx, s);
+    const s = levelOf(w), cut = cutOf(ctx, w), y0 = levels[s] ?? 0, here = bandOf(ctx, s);
     const spans: [number, number, number][] = cut ? [[here, y0, Math.min(topAt, cut)], [bandAbove(ctx, s), cut, topAt]] : [[here, y0, topAt]];
     const M = frameAt(w.a[0], 0, w.a[1], Math.atan2(-u[1], u[0]));
     // a piece's top, made at the corner's height, follows the roof over its width and depth as the wall's does, under

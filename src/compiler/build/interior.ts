@@ -7,7 +7,7 @@ import { BoxGeometry, Matrix4, PlaneGeometry, Quaternion, Vector3, type BufferGe
 import type { Wall } from '../../core/index.js';
 import { bake } from '../shapes.js';
 import type { Part } from '../types.js';
-import { bandOf, sink, type BuildContext } from './context.js';
+import { bandOf, cutOf, sink, type BuildContext } from './context.js';
 import { furnitureParts } from './interior-furniture.js';
 
 const SKIRT_H = 0.07, SKIRT_D = 0.012, FLOOR_Y = 0.02;
@@ -78,15 +78,11 @@ export function buildInterior(ctx: BuildContext): Part[] {
     // the cut ones stand in their storey's band as a group of their own, which the runtime shows while the band over the cut is lifted
     add({ role: 'cut', geometry, band: bandOf(ctx, level), group: cut ? 'cuts' : 'static', receive: true, decor: true, tag: 'cap' });
   };
-  const cutOf = (w: Wall): number => {
-    const cut = st.list[ctx.levelOf(w)]?.cut ?? ctx.ceiling;
-    return w.cut ?? (typeof w.top === 'string' || w.top > cut ? cut : 0);
-  };
   frames.forEach((f) => {
     const { w, L, ux, uz } = f;
     if (w.finish === 'panel') return;
     // a wall stands up to the lower of its top and its cut (building.js)
-    const cut = cutOf(w), wallTop = ctx.roof.topFn(w.top);
+    const cut = cutOf(ctx, w), wallTop = ctx.roof.topFn(w.top);
     const top = (u: number): number => (cut ? Math.min(cut, wallTop(w.a[0] + ux * u, w.a[1] + uz * u)) : wallTop(w.a[0] + ux * u, w.a[1] + uz * u));
     if (Math.abs(top(0) - top(L)) >= 0.005) return;
     const y = top(0), lo = -endReach(f, w.a, [-ux, -uz]), hi = L + endReach(f, w.b, [ux, uz]);

@@ -1,6 +1,6 @@
 // What a layer builder gets and how it emits parts. Builders return Part[] with semantic roles
 // and declarative flags; a theme decides what a role looks like.
-import type { HouseModel, ItemLike, PlanFrame, RoofFrame, Storeys, Vec2 } from '../../core/index.js';
+import type { HouseModel, ItemLike, PlanFrame, RoofFrame, Storeys, Vec2, Wall } from '../../core/index.js';
 import type { Finish } from '../finish.js';
 import type { DoorRef, FoliageTier, LayerId, Mover, Part, Slot } from '../types.js';
 
@@ -36,6 +36,12 @@ export const bandOf = (ctx: Pick<BuildContext, 'storeys'>, s: number): number =>
 
 /** The band over storey s's cut (v1 `bands.above(s)`). */
 export const bandAbove = (ctx: Pick<BuildContext, 'storeys'>, s: number): number => Math.max(0, Math.min(s, ctx.storeys.list.length - 1));
+
+/** The height a wall is cut at, up to a roof or above its storey's cut, else 0. */
+export const cutOf = (ctx: Pick<BuildContext, 'storeys' | 'ceiling' | 'levelOf'>, w: Wall): number => {
+  const cut = ctx.storeys.list[ctx.levelOf(w)]?.cut ?? ctx.ceiling;
+  return w.cut ?? (typeof w.top === 'string' || w.top > cut ? cut : 0);
+};
 
 export type PartInit = Pick<Part, 'role' | 'geometry'> & Partial<Omit<Part, 'role' | 'geometry' | 'layer'>>;
 

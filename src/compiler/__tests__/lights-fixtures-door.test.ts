@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { compileScene, collectParts } from '../index.js';
 import { BY_ROLE } from './options.js';
-import { FIXTURES, expectLayerParity, modelOf } from './parity-helpers.js';
+import { FIXTURES, expectLayerParity, geoStats, modelOf } from './parity-helpers.js';
+import type { HouseModel } from '../../core/index.js';
 import { isLight } from '../types.js';
 
 describe.each(FIXTURES)('lights and fixtures parity on %s', (fixture) => {
@@ -41,7 +42,7 @@ describe.each(['fixture-demo.md', 'fixture-model.md'] as const)('per-kind lights
       expect(heads.every((p) => p.replaces === undefined)).toBe(true);
     }
     expect(parts.filter((p) => p.tag === 'halo' || p.tag === 'pool').every((p) => p.role === 'halo')).toBe(true);
-    expect(parts.filter((p) => isLight(p.role)).every((p) => p.drive === 'night' && p.decor)).toBe(true);
+    expect(parts.filter((p) => isLight(p.role)).every((p) => (p.drive === 'night' || (p.tag === 'wash' && p.drive === 'band:0')) && p.decor)).toBe(true);
     expect(compiled.drivers[0]).toBe('night');
     expect(driveSlots.has(0)).toBe(true);
   });
@@ -92,5 +93,58 @@ describe.each(['fixture-demo.md', 'fixture-model.md'] as const)('per-kind lights
     expect(simple.doors.map((d) => d.ref)).toEqual(compiled.doors.map((d) => d.ref));
     for (const d of simple.doors) expect(simple.drivers.indexOf(d.ref), d.ref).toBeGreaterThan(0);
     expect(collectParts(model, 'doorglow').every((p) => p.decor)).toBe(true);
+  });
+});
+
+describe('a wall light on a wall its storey cuts', () => {
+  const at = (model: HouseModel, light: { pos: [number, number, number]; face: [number, number] }) => {
+    model.site.lights = [{ kind: 'wall', ...light }];
+    return collectParts(model, 'lights').filter((p) => p.tag === 'wash').map((p) => (
+      { on: `${p.band} ${p.drive}`, box: geoStats([p.geometry]).bbox, uv: Array.from(p.geometry.attributes.uv!.array) }
+    ));
+  };
+  // the made-up house's east gable, cut at its 2.7 m ceiling
+  test('its up wash is split at the cut, the upper part lit while the roof is on', () => {
+    const [down, low, high] = at(modelOf('fixture-demo.md'), { pos: [16.22, 2.1, 6.7], face: [1, 0] });
+    expect([down!.on, low!.on, high!.on]).toEqual(['-1 night', '-1 night', '-1 band:0']);
+    expect(low!.box.max.y).toBeCloseTo(2.7, 5);
+    expect(high!.box.min.y).toBeCloseTo(2.7, 5);
+    // one cone over the two parts, faded out at its far end
+    const v = (uv: number[]): number[] => uv.filter((_, i) => i % 2 === 1);
+    expect(Math.max(...v(low!.uv))).toBeCloseTo(Math.min(...v(high!.uv)), 5);
+    expect(Math.max(...v(high!.uv))).toBeCloseTo(1, 5);
+  });
+  test('a light above the cut sends no light up from the cut wall', () => {
+    const washes = at(modelOf('fixture-demo.md'), { pos: [16.22, 2.75, 5.2], face: [1, 0] });
+    expect(washes.map((w) => w.on)).toEqual(['-1 night', '-1 band:0']);
+  });
+  // two storeys, cut at 2.6 and 5.6 m, their north walls in one plane, the upper one under an eave below its cut
+  test('on two storeys each light stays with its own storey', () => {
+    const ground = at(modelOf('fixture-twostorey.md'), { pos: [6, 2, -0.22], face: [0, -1] });
+    expect(ground.map((w) => w.on)).toEqual(['-1 night', '-1 night', '-1 band:0']);
+    const upper = at(modelOf('fixture-twostorey.md'), { pos: [6, 4.6, -0.22], face: [0, -1] });
+    expect(upper.map((w) => w.on)).toEqual(['0 night', '0 night']);
+    // over the porch, a room of the ground storey
+    const porch = at(modelOf('fixture-twostorey.md'), { pos: [12.22, 4.6, 4], face: [1, 0] });
+    expect(porch.map((w) => w.on).slice(0, 2)).toEqual(['0 night', '0 night']);
+  });
+  test('a light turned a little off its wall still ends with it', () => {
+    const washes = at(modelOf('fixture-demo.md'), { pos: [15.7, 2.1, 10.22], face: [0.1, 1] });
+    expect(Math.max(...washes.map((w) => w.box.max.x))).toBeLessThan(16.25);
+    expect(Math.max(...washes.map((w) => w.box.max.y))).toBeLessThan(3.4);
+  });
+  test('its washes end at the house corner, with the cone still centred on the light', () => {
+    for (const w of at(modelOf('fixture-demo.md'), { pos: [15.7, 2.1, 10.22], face: [0, 1] })) {
+      expect(w.box.max.x).toBeCloseTo(16.2, 3);
+      expect(w.box.min.x).toBeCloseTo(14.3, 3);
+      const u = w.uv.filter((_, i) => i % 2 === 0);
+      expect(Math.max(...u)).toBeCloseTo(0.5 + 0.5 / 2.8, 3);
+    }
+  });
+  test('a wall that ends at the outer corner is not lengthened by the wall it meets', () => {
+    const model = modelOf('fixture-demo.md');
+    // the same corner written the other way: the south wall runs to the east wall's outer face
+    for (const w of model.walls!) if (w.a[0] === 16 && w.a[1] === 10) w.a = [16.2, 10];
+    for (const w of at(model, { pos: [15.7, 2.1, 10.22], face: [0, 1] })) expect(w.box.max.x).toBeCloseTo(16.2, 3);
   });
 });

@@ -12,7 +12,7 @@ import { WebGPURenderer } from 'three/webgpu';
 import { loadModel, modelFrame } from '../src/core/index.js';
 import { compileScene, finishOf, type MaterialRole } from '../src/compiler/index.js';
 import { CarRig, SKY_ALT, createRig, needsOvercast, type Weather } from '../src/runtime/index.js';
-import { nightGoal } from '../src/runtime/glows.js';
+import { bandOfRef, nightGoal } from '../src/runtime/glows.js';
 import { LitTheme, PhotoTheme, RealTheme, SimpleTheme, assembleScene, newFade, themeStats, type Theme } from '../src/materials/index.js';
 import demo from '../tests/house3d/fixture-demo.md?raw';
 import model from '../tests/house3d/fixture-model.md?raw';
@@ -151,8 +151,10 @@ async function frame(renderer: WebGPURenderer): Promise<void> {
     const night = rig.apply(params.get('sun') !== null ? Number(params.get('sun')) : params.get('sky') === 'dusk' ? SKY_ALT.dusk : SKY_ALT.day, { winter: season === 'winter', weather: weather() });
     const fixtureNight = new Map((house.fixtures ?? []).map((f) => [f.id, f.night !== false] as const));
     compiled.drivers.forEach((ref, i) => {
+      const band = bandOfRef(ref);
       if (ref.startsWith('fixture:') && fixtureNight.get(ref.slice('fixture:'.length)) !== false) theme.setDriver(i, night);
       else if (ref.startsWith('festive:') || ref === 'car:lamp' || ref === 'car:halo' || ref === 'on' || ref === 'pergola') theme.setDriver(i, nightGoal(ref, night));
+      else if (band !== null) theme.setDriver(i, night * assembled.fade(band).value);
     });
   }
 

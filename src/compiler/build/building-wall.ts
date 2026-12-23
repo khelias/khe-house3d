@@ -68,11 +68,6 @@ export function wallBuilder(ctx: BuildContext, add: Emit) {
     return lifted;
   };
 
-  /** A wall up to a roof or above its storey's cut is cut there. */
-  const cutOf = (w: Wall): number => {
-    const cut = st.list[levelOf(w)]?.cut ?? ctx.ceiling;
-    return w.cut ?? (typeof w.top === 'string' || w.top > cut ? cut : 0);
-  };
   const inRoom = (x: number, z: number, level: number): boolean =>
     rooms.some((r) => levelOf(r) === level && r.floor !== 'paving' && r.rects.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1));
 
@@ -300,5 +295,5 @@ export function wallBuilder(ctx: BuildContext, add: Emit) {
     spans(lo, hi, gaps, 0.01).forEach(([a, b]) => piece('base', m.base as MaterialRole, a, b, 0, h, zc - d / 2, zc + d / 2));
   }
 
-  return { buildWall, outerSide, cutOf, wallMats, liftMats, lifted };
+  return { buildWall, outerSide, wallMats, liftMats, lifted };
 }
