@@ -1,7 +1,7 @@
 # ADR-001: The 3D view is our own three.js engine over the measured house model
 
 - **Status:** Accepted (2026-12-06); in part superseded by [ADR-002](002-v2-compiled-typescript-webgpu-architecture.md) since 0.2.0 (2026-12-12), which retired v1: the clauses of points 3 to 7 it names
-- **Related:** [estate ADR-001](https://github.com/khelias/khe-architecture/blob/main/decisions/001-repo-per-product.md), [estate ADR-012](https://github.com/khelias/khe-architecture/blob/main/decisions/012-estate-architecture-is-public.md), [estate ADR-043](https://github.com/khelias/khe-architecture/blob/main/decisions/043-household-parts-are-public-source-built-into-khe-sites.md), [estate ADR-052](https://github.com/khelias/khe-architecture/blob/main/decisions/052-the-3d-house-engine-has-a-repo-of-its-own.md)
+- **Related:** [estate ADR-001](https://github.com/khelias/khe-architecture/blob/main/decisions/001-repo-per-product.md), [estate ADR-012](https://github.com/khelias/khe-architecture/blob/main/decisions/012-estate-architecture-is-public.md), [estate ADR-052](https://github.com/khelias/khe-architecture/blob/main/decisions/052-the-3d-house-engine-has-a-repo-of-its-own.md), [estate ADR-056](https://github.com/khelias/khe-architecture/blob/main/decisions/056-the-workshop-publishes-its-own-rooms.md)
 
 ## Context
 
@@ -199,7 +199,7 @@ JSON:
    light, matt architectural model with plain walls and no trims, so a
    house never wears another house's look. The geometry layer, not a layer
    of its own: the look is as shareable as the geometry and both shells
-   need it. It follows estate ADR-043 point 2: the public engine carries a
+   need it. It follows estate ADR-056 point 2: the public engine carries a
    neutral default and a house's own values come from its model. A real
    house's finishes come from its drawings' finish list (the explanatory
    note and the facade sheets) and from Maa- ja Ruumiamet open data (the
