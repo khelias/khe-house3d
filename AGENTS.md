@@ -77,8 +77,8 @@ A fourth theme, `baked`, draws a one-storey house from light baked in Blender, o
   CI, a tile per patterned class checked against its pattern-off mean, and the
   theme budgets re-asserted in the browser. `npm run pictures:build &&
   npx playwright test --update-snapshots` rewrites the baselines (fixtures only, never a real
-  house). It is not in `check.sh`; CI runs it as the `pictures` job (25 minutes,
-  uploads `test-results/` when it fails).
+  house). It is not in `check.sh`; CI runs it as the `pictures` job in four
+  shards (`-- --shard=N/4`), each uploading its `test-results/` when it fails.
 - `npm run pictures:build && MEASURE_OUT=DIR/measure.json npx playwright test
   -c tests/measure/playwright.measure.config.ts` runs the laptop-only headed
   real-GPU measurement suite (`tests/measure/`, not in CI or `check.sh`): 8 real

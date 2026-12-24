@@ -16,6 +16,8 @@ export default defineConfig({
   // the runner's browser sometimes needs over 30 s to open a context after a heavy Foto page; a test body normally takes seconds
   timeout: 120_000,
   retries: 0,
+  // one test at a time, since SwiftShader takes every core; CI's shards split the list by test, not by file
+  fullyParallel: true,
   workers: 1,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   // 20 s an expectation: SwiftShader draws the foliage slowly, and the 5 s default timed out (no pixel diff) on a loaded laptop
