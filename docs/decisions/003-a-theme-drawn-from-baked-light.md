@@ -45,8 +45,10 @@ and turned at 60 frames a second, with path-traced light from every side.
 8. **A set is of one season** (`--season`), which `geo.json` names; one without a
    `season` is winter's. Spring, summer and autumn have a lawn in place of the
    snow, leaves on the hedge and the trees, what those have dropped under them,
-   and light of their own; they have no festive LEDs. The
-   engine's two seasons stay: it answers `summer` for all three. A consumer that
+   and light of their own; they have no festive LEDs.
+   `bare` (2026-12-24) is winter without its snow: bare trees, a pale lawn and the
+   festive LEDs, for a snowless December; no flakes fall there. The engine's two seasons stay: it answers
+   `summer` for the three and `winter` for `bare`. A consumer that
    has no set for a season draws another theme.
 
 ## Alternatives considered

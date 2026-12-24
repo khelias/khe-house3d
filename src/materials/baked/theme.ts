@@ -104,9 +104,14 @@ export class BakedTheme extends LitTheme {
     this.loader.dispose();
   }
 
-  /** The compiled scene's season the set goes with: spring and autumn have no festive lights either. */
+  /** The compiled scene's season the set goes with: winter's festive lights are there without its snow too, spring and autumn have none. */
   get season(): Season {
-    return (this.head.season ?? 'winter') === 'winter' ? 'winter' : 'summer';
+    return ['winter', 'bare'].includes(this.head.season ?? 'winter') ? 'winter' : 'summer';
+  }
+
+  /** No snow falls over winter without its snow, though the scene has winter's lights. */
+  get snowless(): boolean {
+    return this.head.season === 'bare';
   }
 
   /** The page's colour round the view for a night grade. */

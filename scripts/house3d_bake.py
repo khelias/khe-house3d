@@ -2,7 +2,7 @@
 
 Usage:  blender -b --factory-startup --python-exit-code 1 --python house3d_bake.py --
             EXPORT MODEL_JSON ROOF_JSON OUTDIR --model-hash HASH --res N --samples N [--look VIEW]
-            [--trees off] [--with future,surroundings] [--season spring|summer|autumn]
+            [--trees off] [--with future,surroundings] [--season bare|spring|summer|autumn]
 
 house3d_bake_light.py says what EXPORT, MODEL_JSON, ROOF_JSON and OUTDIR hold.
 """

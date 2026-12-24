@@ -15,7 +15,7 @@ Assistant demo at [khe.ee/ha](https://khe.ee/ha/), on a made-up house.
 The view has four styles: a neon wireframe, a lit one with the sun where it
 stands at that hour, a photographic one with a textured lawn and sky, the
 house's wood, metal and concrete, and leafy trees, and a one-storey house as a lit
-model on a dark base, in any of the four seasons, from light worked out ahead
+model on a dark base, in any of the four seasons or a winter without snow, from light worked out ahead
 in Blender, which opens fastest. The roofs lift off to show the rooms, and a house of more storeys,
 an attic or a basement shows each storey from inside. The house's own look, its
 colours, cladding and trims, is part of its model; without one the view

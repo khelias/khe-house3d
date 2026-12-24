@@ -483,7 +483,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   carRig?.setLot(frame.lotCx, frame.lotCz);
   carRig?.setCar(options.car ?? 'away', reduceMotion);
   if (carRig && layerOn.get('car') === false) carRig.setOn(false);
-  if (options.snowfall && lit && !reduceMotion) {
+  if (options.snowfall && lit && !reduceMotion && !(theme instanceof BakedTheme && theme.snowless)) {
     snow = createSnowfall(frame.lotBox);
     snow.setNight(night);
     scene.add(snow.mesh);

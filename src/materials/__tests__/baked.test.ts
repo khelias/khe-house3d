@@ -116,10 +116,10 @@ describe('the baked theme', () => {
     expect(scene.stats().shadowDraws).toBe(0);
   });
 
-  it.each([[undefined, 'winter'], ['winter', 'winter'], ['spring', 'summer'], ['summer', 'summer'], ['autumn', 'summer']] as const)('a set of %s goes with the scene in %s, and only winter has festive lights', async (season, scenes) => {
+  it.each([[undefined, 'winter'], ['winter', 'winter'], ['bare', 'winter'], ['spring', 'summer'], ['summer', 'summer'], ['autumn', 'summer']] as const)('a set of %s goes with the scene in %s, and only winter, with its snow or without, has festive lights', async (season, scenes) => {
     vi.stubGlobal('fetch', (url: string) => Promise.resolve(url.endsWith('.json') ? Response.json({ ...files.head, season }) : new Response(files.bin)));
     const { theme, scene } = await dressed(), led = ROLES.indexOf('led');
-    expect(theme.season).toBe(scenes);
+    expect([theme.season, theme.snowless]).toEqual([scenes, season === 'bare']);
     scene.setSeason(theme.season);
     const lit: Mesh[] = [];
     scene.root.traverseVisible((o) => { if (o instanceof Mesh && o.layers.isEnabled(0) && (o.userData.class as string | undefined)?.startsWith('glow')) lit.push(o as Mesh); });

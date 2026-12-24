@@ -78,9 +78,9 @@ async function main(argv) {
   const arg = name => { const i = argv.indexOf(name); return i < 0 ? null : argv[i + 1]; };
   const [root, out] = argv, [w, h] = (arg('--size') || '').split('x').map(Number);
   const layers = (arg('--with') || '').split(',').filter(Boolean);
-  // the engine knows two seasons, by the leaves and the snow
-  const asked = arg('--season') ?? 'winter', season = asked === 'winter' ? 'winter' : 'summer';
-  if (!['winter', 'spring', 'summer', 'autumn'].includes(asked) || !root || !out || ![w, h].every(Number.isFinite)) {
+  // the engine knows two seasons, by the leaves; winter has the festive lights, with its snow or without
+  const asked = arg('--season') ?? 'winter', season = asked === 'winter' || asked === 'bare' ? 'winter' : 'summer';
+  if (!['winter', 'bare', 'spring', 'summer', 'autumn'].includes(asked) || !root || !out || ![w, h].every(Number.isFinite)) {
     console.error('usage: house3d-stills-export.mjs VIEWDIR OUT --size WxH [--with future] [--season SEASON]');
     process.exit(2);
   }

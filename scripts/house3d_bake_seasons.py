@@ -1,4 +1,4 @@
-"""The bake's spring, summer and autumn (scripts/house3d-bake-light.sh --season): the winter bake of
+"""The bake's spring, summer, autumn and snowless winter (scripts/house3d-bake-light.sh --season): the winter bake of
 house3d_bake_light.py with a lawn where its snow lies, leaves on the hedge and the trees, what the
 trees drop, and each season's own light. The house, the plinth and what is written stay the same.
 """
@@ -70,6 +70,15 @@ LOOKS = {
         # the sun is low enough for the lamps to be on
         "day": Daylight((0.50, 0.47, 0.40), (0.60, 0.70, 0.90), 0.75, 7.0, (1, 0.72, 0.44), 25, 0.1, 5),
         "night": Moonlight((0.034, 0.042, 0.075), (0.16, 0.22, 0.46), 0.36, 0.5, 3),
+    },
+    # winter without its snow: bare trees, a pale wet lawn, a low sun behind thin cloud, and the festive lights
+    "bare": {
+        "lawn": ((0.105, 0.112, 0.042), (0.17, 0.162, 0.07), (0.27, 0.235, 0.12)),
+        "hedge": ((0.014, 0.03, 0.016), (0.038, 0.062, 0.028)),
+        "falls": {"apple": 150, "birch": 260, "maple": 130},
+        "fallen": [(0.16, 0.085, 0.035), (0.11, 0.06, 0.03), (0.22, 0.13, 0.05)],
+        "day": Daylight((0.45, 0.44, 0.42), (0.58, 0.67, 0.82), 0.85, 6.0, (1, 0.76, 0.52), 15, 0.15, 9),
+        "night": Moonlight((0.036, 0.044, 0.075), (0.17, 0.23, 0.45), 0.42, 0.45, 5),
     },
 }  # fmt: skip
 FLOWER = [(0.85, 0.6, 0.02)] * 3 + [(0.9, 0.9, 0.85)]  # dandelions, a daisy among them
@@ -148,6 +157,8 @@ class SeasonBake(Bake):
     def __init__(self, season, *args):
         self.season, self.look_of = season, LOOKS[season]
         self.light = self.look_of
+        if "leaf" not in self.look_of:
+            self.twigs = Bake.twigs
         super().__init__(*args)
 
     def materials(self):
@@ -244,7 +255,9 @@ class SeasonBake(Bake):
         self.scatter("land", "hedgeleaf", leaves, rng)
 
     def leaves(self, t, verts):
-        """Leaves round every branch."""
+        """Leaves round every branch, where the season has any."""
+        if "leaf" not in self.look_of:
+            return
         (kind, more), height, look = grown(t), float(t["height"]), self.look_of
         size = TREE[kind][1] * math.sqrt(more)
         rng, at = random.Random(str(t["id"]) + self.season), [Vector(v) for v in verts]

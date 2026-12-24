@@ -28,8 +28,8 @@ export interface BakedHead {
   format: 1;
   /** The card model's hash (`house3d model --card --hash`) the set was made from. */
   model: string;
-  /** The season it was baked in; a set without one is winter's. */
-  season?: 'winter' | 'spring' | 'summer' | 'autumn';
+  /** The season it was baked in, `bare` being winter without its snow; a set without one is winter's. */
+  season?: 'winter' | 'bare' | 'spring' | 'summer' | 'autumn';
   /** The layers baked in beside the lot itself: Tulevik's items, the neighbours as plain blocks. */
   holds?: readonly BakedLayer[];
   parts: Record<string, BakedPart>;

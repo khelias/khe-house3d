@@ -140,7 +140,7 @@ A fourth theme, `baked`, draws a one-storey house from light baked in Blender, o
   `STILLS_INDEX=OUTDIR/index.json node --test tests/stills/frames.test.mjs`
   (after `npm run build`) checks a set against its frame list.
 - `bash scripts/house3d-bake-light.sh MODEL OUTDIR [--res N] [--samples N] [--look STATE,...] [--trees off] [--season SEASON] [--with future,surroundings]`
-  bakes a one-storey house's light in winter, or in the spring, summer or autumn that `house3d_bake_seasons.py` has, for the `baked` theme
+  bakes a one-storey house's light in winter, or in the spring, summer, autumn or snowless winter (`bare`) that `house3d_bake_seasons.py` has, for the `baked` theme
   ([ADR-003](docs/decisions/003-a-theme-drawn-from-baked-light.md)): the stills' export of the
   scene, then `house3d_bake.py` in Blender, into OUTDIR's `<part>-<state>.ktx2`, `geo.bin` and
   `geo.json` (`model` is the card model's hash). `--with` puts Tulevik's items, the neighbours or both into the set. `--look day,night-open` renders pictures of the
