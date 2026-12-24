@@ -16,7 +16,7 @@ night with the rooms dark, and the same three for what the open house shows. The
 LEDs are left to the engine, which draws them live, and so are the lamps a marker switches.
 OUTDIR gets <part>-<state>.png, geo.bin (uint16 positions and uvs, int8 rooms, uint32 indices) and
 geo.json, whose `holds` names what --with put in: the future layer joins the parts above, lit by
-its own bulbs, strips and tub, and the neighbours are plain snowy blocks; its `season` names one that
+its own bulbs, strips and tub, and the neighbours are plain blocks, snowy in winter; its `season` names one that
 is not winter. Seeds are fixed: two runs give the same geometry and pictures that differ only by the
 GPU's rounding (under 0.4 of 255 in the mean).
 """
