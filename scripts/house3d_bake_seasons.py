@@ -12,6 +12,7 @@ import numpy as np
 from house3d_bake_light import (
     HEDGE_H,
     HEDGE_W,
+    TIMBER,
     Bake,
     Daylight,
     Moonlight,
@@ -87,6 +88,7 @@ PATCHES = 26  # the flowers grow in this many
 TREE = {"apple": (8, 0.085), "birch": (14, 0.075), "maple": (3.75, 0.1)}
 HEDGE_LEAVES = 34  # clumps to a square metre of hedge
 APPLES = 26  # on a tree
+SHRUB_LEAVES = 3000  # clumps on a shrub in a planter, by its radius squared in metres
 # a neighbour is plain: how much lighter than the floor it stands on, by day and by night
 BLOCK = {"day": 1.5, "night": 2.5}
 DRIFT = (-0.4, -0.3)  # how far the wind takes what falls
@@ -168,6 +170,7 @@ class SeasonBake(Bake):
         self.hedge_m = surface("hedge", depth, 0.9, (9, leaves))
         self.block_m = surface("block", (0.5, 0.5, 0.5), 0.8)
         self.as_floor.append((self.block_m, BLOCK))
+        self.timber_m = surface("timber", TIMBER, 0.7)
         self.bark_m = surface("bark", (0.09, 0.065, 0.05), 0.9)
         self.birch_m = surface("birch", (0.62, 0.6, 0.56), 0.7, (5, (0.1, 0.09, 0.08)))
 
@@ -253,6 +256,16 @@ class SeasonBake(Bake):
             at = to_blender(x, y + rng.gauss(0, 0.02), z)
             leaves.append((at, n, rng.uniform(0.07, 0.145), rng.choice(colours)))
         self.scatter("land", "hedgeleaf", leaves, rng)
+
+    def shrub_leaves(self, middle, r, rng):
+        base, leaves = self.look_of["hedge"][1], []
+        colours = [tuple(v * k for v in base) for k in (1.3, 1.8, 1)]
+        for _ in range(int(r * r * SHRUB_LEAVES)):
+            n = Vector([rng.gauss(0, 1) for _ in range(3)]).normalized()
+            n.z = abs(n.z) - 0.2
+            facing = n + Vector([rng.gauss(0, 0.45) for _ in range(3)])
+            leaves.append((middle + n * r, facing, r * rng.uniform(0.17, 0.32), rng.choice(colours)))  # fmt: skip
+        self.scatter("land", "shrubleaf", leaves, rng)
 
     def leaves(self, t, verts):
         """Leaves round every branch, where the season has any."""

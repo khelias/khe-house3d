@@ -46,6 +46,8 @@ and turned at 60 frames a second, with path-traced light from every side.
    `season` is winter's. Spring, summer and autumn have a lawn in place of the
    snow, leaves on the hedge and the trees, what those have dropped under them,
    and light of their own; they have no festive LEDs.
+   In every season a planter's low plant is a row of baked shrubs, not the engine's see-through
+   ferns, and a clad planter has a timber top.
    `bare` (2026-12-24) is winter without its snow: bare trees, a pale lawn and the
    festive LEDs, for a snowless December; no flakes fall there. The engine's two seasons stay: it answers
    `summer` for the three and `winter` for `bare`. A consumer that

@@ -38,11 +38,13 @@ STATES = ("day", "night", "dark")
 DROP = {
     "lawn", "outside", "farSnow", "snow", "dust", "hedgeUnder", "hedgeWinter", "hedgeCard", "tuft",
     "leafCard", "birchCard", "bareCard", "needleCard", "cable", "neighbour", "neighbourRoof", "road",
+    "frondCard",
 }  # fmt: skip
-SEE_THROUGH = {"glass", "net", "mesh", "sheer", "frondCard"}
+SEE_THROUGH = {"glass", "net", "mesh", "sheer"}
 MARGIN, CORNER, PLINTH = 2.0, 1.5, 1.9  # the plinth past the lot, its corners, its height
 HEDGE_H, HEDGE_W = 1.6, 0.8  # the engine's (src/compiler/build/winter-snow.ts)
 SNOW = (0.86, 0.89, 0.93)
+TIMBER = (0.09, 0.049, 0.032)  # the top board of a clad planter
 WARM = (1.0, 0.64, 0.29)
 # a room number this much higher is a surface outside that takes the room's light (set.ts OUTSIDE)
 OUTSIDE = 64
@@ -220,6 +222,15 @@ def surface(name, color, rough, noise=None, snow_from=None, bump=None):
     return m
 
 
+def outwards(ob):
+    """Its faces turned to look out: one that looks inwards bakes black."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
 def welded(rows, columns):
     """The quads of a sheet of `rows` + 1 lines of `columns` points each, as from_pydata takes them."""
     return [
@@ -268,6 +279,7 @@ class Bake:
         for a, b in self.site.get("hedges", []):
             self.hedge(a, b)
         self.trees()
+        self.planters()
         self.roof_snow()
         self.lights()
         self.join()
@@ -323,6 +335,7 @@ class Bake:
         self.hedge_m = surface("hedge", (0.018, 0.04, 0.02), 0.9, (9, (0.055, 0.095, 0.042)), 0.62)
         self.bark_m = surface("bark", (0.06, 0.043, 0.034), 0.9, snow_from=0.55)
         self.birch_m = surface("birch", (0.62, 0.6, 0.56), 0.7, (5, (0.1, 0.09, 0.08)), 0.7)
+        self.timber_m = surface("timber", TIMBER, 0.7, snow_from=0.55)
         self.plinth_m = surface("plinth", (0.03, 0.022, 0.018), 0.42, (1.2, (0.05, 0.035, 0.027)))
         self.floor_m = surface("floor", (0.5, 0.5, 0.5), 0.9)
         # what takes the floor's colour of the state, and how much lighter
@@ -520,12 +533,7 @@ class Bake:
                 verts.append(to_blender(g[0], y + j[2] * (y > 0.05), g[1]))
         faces = [list(range(m)), [n * m + k for k in reversed(range(m))], *welded(n, m)]
         ob = self.add("land", "hedge", verts, faces, self.hedge_m)
-        # a face that looks inwards bakes black
-        bm = bmesh.new()
-        bm.from_mesh(ob.data)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        bm.to_mesh(ob.data)
-        bm.free()
+        outwards(ob)
         self.hedge_top(a, u, side, length)
 
     def hedge_top(self, a, u, side, length):
@@ -606,6 +614,49 @@ class Bake:
         self.add("trees", f"tree-{t['id']}", verts, faces, material)
 
     def leaves(self, t, verts):
+        """None in winter."""
+
+    def planters(self):
+        """A clad planter's timber top, and a row of shrubs in a low one, whose ferns the engine draws
+        as see-through cards."""
+        for k, p in enumerate(self.site.get("planters", [])):
+            (x0, z0, x1, z1), top = p["rect"], p["y"][1]
+            if p.get("finish") == "cladding":
+                verts = [
+                    to_blender(x, y, z)
+                    for y in (top - 0.03, top + 0.01)
+                    for x, z in rect((x0 - 0.02, z0 - 0.02, x1 + 0.02, z1 + 0.02))
+                ]
+                faces = [[0, 1, 2, 3], [7, 6, 5, 4]]
+                faces += [[i, i + 4, (i + 1) % 4 + 4, (i + 1) % 4] for i in range(4)]
+                ob = self.add("land", "top", verts, faces, self.timber_m, False)
+                outwards(ob)
+            if p.get("plant") == "low":
+                self.shrubs((x0, z0, x1, z1), top, k)
+
+    def shrubs(self, q, top, k):
+        (x0, z0, x1, z1), rng = q, random.Random(k)
+        side, length, along = min(x1 - x0, z1 - z0), max(x1 - x0, z1 - z0), x1 - x0 >= z1 - z0
+        n = max(1, round(1.35 * length / side))
+        for i in range(n):
+            r = side * rng.uniform(0.42, 0.58)
+            # the end ones stay inside the planter's ends
+            t = min(max((i + rng.uniform(0.3, 0.7)) / n, r / length), 1 - r / length)
+            x, z = (x0 + t * length, (z0 + z1) / 2) if along else ((x0 + x1) / 2, z0 + t * length)
+            bm = bmesh.new()
+            bmesh.ops.create_icosphere(bm, subdivisions=3, radius=r)
+            for v in bm.verts:
+                v.co *= rng.uniform(0.9, 1.1)
+            foot = mathutils.Vector(to_blender(x, top + 0.3 * r, z))
+            # none of it below the rim, where it would come out through the sides
+            verts = [(*(v.co + foot).xy, max(v.co.z + foot.z, top)) for v in bm.verts]
+            faces = [[v.index for v in f.verts] for f in bm.faces]
+            bm.free()
+            self.add("land", "shrub", verts, faces, self.hedge_m)
+            # leaves of their own seed: the shrubs stand alike in every season
+            self.shrub_leaves(foot, r, random.Random(f"{k} {i}"))
+
+    def shrub_leaves(self, middle, r, rng):
         """None in winter."""
 
     # ---- the light
