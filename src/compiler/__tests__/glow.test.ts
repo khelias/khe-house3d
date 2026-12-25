@@ -76,3 +76,42 @@ describe('night glows are decor in the glow role, each with its anchor', () => {
     expect(new Set(Array.from({ length: 4 }, (_, i) => bulb.geometry.attributes.uv!.getX(i)))).toEqual(new Set([0.5]));
   });
 });
+
+describe('a planned item drawn at its own heights', () => {
+  const build = (item: Record<string, unknown>): ReturnType<typeof collectParts> => {
+    const model = modelOf('fixture-demo.md');
+    (model as { future: unknown }).future = { as_of: 'x', items: [{ id: 'i', name: 'i', pos: [30, 12], rot: 0, ...item }] };
+    return collectParts(model, 'future');
+  };
+  const top = (parts: ReturnType<typeof collectParts>, tag: string): number => Math.max(...parts.filter((p) => p.tag === tag).map((p) => {
+    p.geometry.computeBoundingBox();
+    return p.geometry.boundingBox!.max.y;
+  }));
+  const tub = { kind: 'tub', shape: 'octagon', size: [2.4, 2.4], deck: { size: [4, 4], offset: [0, 0] }, screens: ['n', 'e'], stove: 'n', walks: [[-6, -0.5, -2, 0.5]] };
+
+  test('the tub, its deck, screens and chimney, the step halfway up to the deck, and no bench where it says so', () => {
+    const parts = build({ ...tub, heights: { rim: 0.92, deck: 0.583, screen: 2.38, chimney: 3.72 }, bench: false });
+    for (const [tag, y] of [['lip', 0.95], ['deck', 0.583], ['post', 2.38], ['rail', 2.38], ['cap', 3.72], ['step', (0.583 + 0.12) / 2]] as const) expect(top(parts, tag), tag).toBeCloseTo(y, 3);
+    expect(top(parts, 'pipe')).toBeLessThan(0.583 - 0.02);
+    expect(top(build(tub), 'pipe')).toBeCloseTo(0.625, 3);
+    expect(parts.some((p) => p.tag === 'bench')).toBe(true); // the tub's own seat
+    expect(parts.filter((p) => p.tag === 'bench' && p.role === 'deck')).toHaveLength(0);
+    expect(build(tub).filter((p) => p.tag === 'bench' && p.role === 'deck')).toHaveLength(1);
+  });
+
+  test('flat boards stand close, and the stove side is covered whole from outside', () => {
+    const width = (boards?: string): number[] => {
+      const panel = build({ ...tub, ...(boards && { boards }) }).filter((p) => p.tag === 'rail').map((p) => { p.geometry.computeBoundingBox(); return p.geometry.boundingBox!; });
+      return panel.filter((b) => b.max.y - b.min.y > 1).map((b) => Math.round((b.max.x - b.min.x) * 10) / 10);
+    };
+    expect(width()).toEqual([1.5]);
+    expect(width('flat')).toEqual([4]);
+  });
+
+  test('a low firewood store keeps its logs under its roof', () => {
+    const parts = build({ kind: 'woodstore', size: [1.25, 0.6], height: 1 });
+    expect(top(parts, 'post')).toBeCloseTo(1, 3);
+    expect(top(parts, 'logs')).toBeLessThan(0.8);
+    expect(top(parts, 'logs')).toBeGreaterThan(0.3);
+  });
+});

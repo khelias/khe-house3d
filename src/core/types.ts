@@ -243,6 +243,14 @@ export interface FutureItem {
   stove?: 'n' | 'e' | 's' | 'w';
   walks?: Rect2D[];
   walk_leds?: number[];
+  /** A tub's heights above the ground: its rim, its deck's top, its screens' top and its chimney's top. */
+  heights?: { rim?: number; deck?: number; screen?: number; chimney?: number };
+  /** The bench on a stove tub's deck, drawn unless false. */
+  bench?: boolean;
+  /** A tub's screen boards: slanted with light between them (the default), or flat and close, the stove's side then covered whole from outside. */
+  boards?: 'slanted' | 'flat';
+  /** A woodstore's back edge, its highest. */
+  height?: number;
   path?: Vec3[];
   posts?: Vec3[];
 }

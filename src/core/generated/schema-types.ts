@@ -145,6 +145,15 @@ export type SchemaFutureItem = {
   stove?: SchemaEdge;
   walks?: readonly SchemaRect[];
   walk_leds?: readonly number[];
+  heights?: {
+    rim?: number;
+    deck?: number;
+    screen?: number;
+    chimney?: number;
+  };
+  bench?: boolean;
+  boards?: "slanted" | "flat";
+  height?: number;
   path?: readonly SchemaPoint3[];
   posts?: readonly SchemaPoint3[];
 };

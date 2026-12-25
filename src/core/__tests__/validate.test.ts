@@ -151,3 +151,23 @@ describe('the generated schema validator', () => {
     expect(dts === readFileSync(new URL('../generated/schema-validator.d.ts', import.meta.url), 'utf-8'), 'schema-validator.d.ts is stale').toBe(true);
   });
 });
+
+describe('a planned item\'s own heights', () => {
+  const says = (item: Record<string, unknown>): string[] => {
+    const m = loadModel(fixtureText('fixture-demo.md'));
+    (m as { future: unknown }).future = { as_of: '2026-12-25', items: [{ id: 'i', name: 'i', pos: [20.913, 10.013], ...item }] };
+    return validateModel(m).map((x) => x.path);
+  };
+  const tub = (heights: Record<string, number>): string[] => says({ kind: 'tub', shape: 'octagon', deck: { size: [4, 4], offset: [0, 0] }, heights });
+
+  test('a tub deck under its rim and screens passes; one too near either, a chimney inside the stove or a rim over a sunk floor does not', () => {
+    expect(tub({ rim: 0.92, deck: 0.583, screen: 2.38, chimney: 3.72 })).toEqual([]);
+    for (const heights of [{ deck: 1 }, { deck: 0.5, screen: 0.55 }, { chimney: 0.7 }, { rim: 0.6 }] as Record<string, number>[]) expect(tub(heights).length, JSON.stringify(heights)).toBeGreaterThan(0);
+  });
+
+  test('only a firewood store has a height, and room for logs under its roof', () => {
+    expect(says({ kind: 'woodstore', height: 0.95 })).toEqual([]);
+    expect(says({ kind: 'woodstore', height: 0.7 })).not.toEqual([]);
+    expect(says({ kind: 'greenhouse', height: 2 })).not.toEqual([]);
+  });
+});

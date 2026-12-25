@@ -313,7 +313,7 @@ function futureOf(model) {
   parts.forEach((p, i) => {
     const kind = items[p.ref?.id]?.kind, at = middle(p), box = p.geometry.boundingBox;
     if (p.tag === 'bulb') bulbs.push(at.toArray().map(round));
-    else if (p.role === 'tubGlow' && p.tag === 'glow') tubs.push([round(at.x), round(at.z)]);
+    else if (p.role === 'tubGlow' && p.tag === 'glow') tubs.push([round(at.x), round(at.y), round(at.z)]);
     else if (p.tag === 'led') {
       // a strip's pool is the next one of its item, out from the edge it hangs under
       const pool = parts.slice(i + 1).find(q => q.tag === 'pool' && q.ref?.id === p.ref?.id);

@@ -5,6 +5,7 @@
 // wall-hung item over its floor, a post's braces, gates that share a stretch of their line, the
 // winter layer's icicles and Christmas trees and the surroundings' outline areas. The Python
 // validator was the reference; what is not ported is listed in the CLI's mutation test.
+import { TUB_HEIGHTS } from './future.js';
 import { isObj, isRect, list } from './rule-util.js';
 import type { Obj } from './rule-util.js';
 import { storeyOfItem, storeysOf } from './storeys.js';
@@ -282,6 +283,10 @@ export function geometryRules(model: Obj, ctx: Context, bad: Report): void {
       if (isPoint(it.pos) && ring && !inside(it.pos, ring)) bad(`${p}/pos`, 'pos is outside the lot');
       const sized = isPoint(it.size) && Math.min(...it.size) > 0;
       if (('size' in it || it.kind === 'pv') && !sized && it.kind !== 'festoon') bad(`${p}/size`, 'size must be [w, d], both positive');
+      if (it.kind === 'tub' && isObj(it.heights)) {
+        const { rim = TUB_HEIGHTS.rim, deck = TUB_HEIGHTS.deck, screen = TUB_HEIGHTS.screen } = it.heights as Partial<typeof TUB_HEIGHTS>;
+        if (isObj(it.deck) && !(deck < rim && deck < screen - 0.1)) bad(`${p}/heights`, 'the deck must be lower than the rim, and than the screens by over 0.1 m');
+      }
       if (it.kind === 'pv') {
         const roof = typeof it.roof === 'string' && Object.hasOwn(roofs, it.roof) ? roofs[it.roof] : undefined;
         if (!isObj(roof)) bad(`${p}/roof`, `roof ${JSON.stringify(it.roof)} is not a roof`);

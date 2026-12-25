@@ -6,7 +6,7 @@
 import {
   BoxGeometry, BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, Matrix4,
   PlaneGeometry, QuadraticBezierCurve3, Quaternion, Shape, TorusGeometry, TubeGeometry, Vector2, Vector3, SphereGeometry } from 'three';
-import { D2R, PANEL, panelGrid, turned, type FutureItem, type Rect2D, type Vec2 } from '../../core/index.js';
+import { D2R, PANEL, TUB_HEIGHTS, panelGrid, turned, type FutureItem, type Rect2D, type Vec2 } from '../../core/index.js';
 import { centred, flatShape, merge, seeded, shade } from '../shapes.js';
 import type { MaterialRole, Part, Season } from '../types.js';
 import { bandOf, sink, type BuildContext } from './context.js';
@@ -21,16 +21,16 @@ const EAVES = 1.8, RIDGE = 2.4, BAR = 0.05, SILL = [0.15, 0.08] as const;
 export const TUB = { h: 1.05, flare: 0.94, wall: 0.06, floor: 0.12, water: 0.87, hoops: [0.22, 0.85], pipe: 0.06, chimney: 1.0, step: [0.7, 0.42, 0.4] } as const;
 /** The tub's wall light stands this far in from the wall, with this much of its light at the water, halfway up and at the rim. */
 const GLOW_IN = 0.005, WALL_LIGHT = [1, 0.22, 0.02] as const;
-export const OCT = { rim: 0.89, bottom: -0.25, water: 0.16, wall: 0.06, lip: [0.035, 0.03], bench: 0.34, benchDrop: 0.44, floorDrop: 0.82 } as const;
-const DECK = { top: 0.295, walk: 0.12, step: 0.3, nudge: 0.0005 };
-const SCREEN = { h: 2.0, post: 0.09, inset: 0.045, every: 1.2, board: [0.095, 0.02], pitch: 0.06, rail: [0.1, 0.06], panel: 1.5, joint: 0.1 } as const;
-const STOVE = { size: [0.4, 0.68, 0.665], out: 0.6, pad: [0.6, 1.15, 0.03], pipe: 0.075, top: 3.3, cap: 0.1, flue: 0.12, pipes: [[0.12, 0.45], [-0.12, 0.6]], pipeR: 0.025 } as const;
+export const OCT = { bottom: -0.25, water: 0.16, wall: 0.06, lip: [0.035, 0.03], bench: 0.34, benchDrop: 0.44, floorDrop: 0.82 } as const;
+const DECK = { walk: 0.12, step: 0.3, nudge: 0.0005 };
+const SCREEN = { post: 0.09, inset: 0.045, every: 1.2, board: [0.095, 0.02], pitch: 0.06, flat: 0.103, cover: 0.06, rail: [0.1, 0.06], panel: 1.5, joint: 0.1 } as const;
+const STOVE = { size: [0.4, 0.68, 0.665], out: 0.6, pad: [0.6, 1.15, 0.03], pipe: 0.075, cap: 0.1, flue: 0.12, pipes: [[0.12, 0.45], [-0.12, 0.6]], pipeR: 0.025, underDeck: 0.055 } as const;
 const BENCH = [1.2, 0.4, 0.42, 0.3] as const;
 /** v1's bulb halo sprite is this wide (HALO) at 0.48 in sRGB; each of the two crossed quads adds, so each gets a little over half. */
 const BULB_HALO = 0.45, BULB_HALO_STRENGTH = 0.34;
 export const FEST = { sag: 0.025, sag0: 0.08, every: 0.5, bulb: 0.5, wire: 0.01, post: 0.09, arm: 0.5, bar: 0.04 };
-const STORE = { post: 0.07, front: 1.75, back: 1.95, inset: 0.05, sill: 0.15, sillT: 0.05, roofT: 0.04, over: [0.25, 0.1] } as const;
-const LOGS = { r: 0.065, top: 1.45 };
+const STORE = { post: 0.07, back: 1.95, fall: 0.2, inset: 0.05, sill: 0.15, sillT: 0.05, roofT: 0.04, over: [0.25, 0.1] } as const;
+const LOGS = { r: 0.065, under: 0.3 };
 /** The warm LED strips (a tub's walks, the firewood store's eave): v1's bar, and its pool of light with its strength in the part's colour. */
 const LED = { w: 0.03, h: 0.02, pool: 1.1, poolY: 0.03, poolStrength: 0.4, store: [0.02, 0.03] as const };
 /** A pool of light on the ground, `w` by `d`, its strength in the part's colour. */
@@ -195,11 +195,11 @@ export function buildFuture(ctx: BuildContext): Part[] {
 
   function octagonTub(e: ReturnType<typeof put>, it: FutureItem): void {
     const [w, d] = it.size ?? SIZE.tub, deck = it.deck;
-    const [ox, oz] = deck && Array.isArray(deck.offset) ? deck.offset : [0, 0], rimY = OCT.rim, y0 = deck ? OCT.bottom : 0;
+    const [ox, oz] = deck && Array.isArray(deck.offset) ? deck.offset : [0, 0], H = { ...TUB_HEIGHTS, ...it.heights }, rimY = H.rim, y0 = deck ? OCT.bottom : 0;
     const outer = octagon(w, d), inner = octagon(w - 2 * OCT.wall, d - 2 * OCT.wall);
     // outer dark stained wood vertical staves + vertical corner trims
     e('tubWood', ringWall(outer, y0, rimY), null, { edges: true, tag: 'shell' });
-    const trimY0 = deck ? DECK.top : 0, trimH = rimY - trimY0;
+    const trimY0 = deck ? H.deck : 0, trimH = rimY - trimY0;
     outer.forEach(([cx, cz]) => e('handle', box(0.032, trimH, 0.032), at3(cx, trimY0 + trimH / 2, cz), { decor: true, tag: 'corner' }));
     // the dark interior shell, the submerged bench and the floor
     e('tubLiner', slab(octagon(w - OCT.wall, d - OCT.wall), [inner], y0, rimY), null, { tag: 'liner' });
@@ -233,13 +233,13 @@ export function buildFuture(ctx: BuildContext): Part[] {
       }
       return geo;
     };
-    e('deck', worldUv(slab(rect(...rectD), [outer], 0, DECK.top)), null, { edges: true, tag: 'deck' });
+    e('deck', worldUv(slab(rect(...rectD), [outer], 0, H.deck)), null, { edges: true, tag: 'deck' });
     // each walk a slab at the house deck's height, a step up to the deck where one meets it; the later of two overlapping walks stands a hair higher
     (it.walks ?? []).forEach(([x0, z0, x1, z1], i) => {
       const top = DECK.walk + i * DECK.nudge;
       e('deck', worldUv(slab(rect(x0, z0, x1, z1), [], 0, top)), null, { edges: true, tag: 'walk' });
       const [dx0, dz0, dx1, dz1] = rectD, near = (a: number, b: number): boolean => Math.abs(a - b) < 0.01;
-      const lapX = Math.min(x1, dx1) - Math.max(x0, dx0), lapZ = Math.min(z1, dz1) - Math.max(z0, dz0), sh = (DECK.top + DECK.walk) / 2;
+      const lapX = Math.min(x1, dx1) - Math.max(x0, dx0), lapZ = Math.min(z1, dz1) - Math.max(z0, dz0), sh = (H.deck + DECK.walk) / 2;
       const step = (cx: number, cz: number, sx: number, sz: number): void => e('deck', worldUv(slab(rect(cx - sx / 2, cz - sz / 2, cx + sx / 2, cz + sz / 2), [], 0, sh)), null, { edges: true, tag: 'step' });
       if (lapZ > 0 && near(x1, dx0)) step(x1 - DECK.step / 2, (Math.max(z0, dz0) + Math.min(z1, dz1)) / 2, DECK.step, lapZ);
       if (lapZ > 0 && near(x0, dx1)) step(x0 + DECK.step / 2, (Math.max(z0, dz0) + Math.min(z1, dz1)) / 2, DECK.step, lapZ);
@@ -268,7 +268,7 @@ export function buildFuture(ctx: BuildContext): Part[] {
     };
     const posts = new Set<string>();
     (it.screens ?? []).forEach((side) => {
-      const E = edgeOf(side, rectD), lo = E.lo + SCREEN.inset, hi = E.hi - SCREEN.inset, top = DECK.top + SCREEN.h, line0 = -SCREEN.inset;
+      const E = edgeOf(side, rectD), lo = E.lo + SCREEN.inset, hi = E.hi - SCREEN.inset, top = H.screen, line0 = -SCREEN.inset;
       // posts at the ends and every 1.2 m; one under a festoon post is that post, as tall as it
       const along: number[] = [];
       for (let a = lo; a < hi - 0.3; a += SCREEN.every) along.push(a);
@@ -284,15 +284,16 @@ export function buildFuture(ctx: BuildContext): Part[] {
         e('anthracite', box(SCREEN.post, h, SCREEN.post), at3(x, h / 2, z), { tag: 'post' });
       });
       const hasPanel = stoveEdge !== null && side === it.stove;
-      const gap = hasPanel ? [stoveAt - SCREEN.panel / 2, stoveAt + SCREEN.panel / 2] as const : null;
+      const flat = it.boards === 'flat';
+      const gap = hasPanel && !flat ? [stoveAt - SCREEN.panel / 2, stoveAt + SCREEN.panel / 2] as const : null;
       bar(E, (lo + hi) / 2, line0, hi - lo + SCREEN.post, SCREEN.rail[1], SCREEN.rail[0], top - SCREEN.rail[1] / 2);
-      if (hasPanel) bar(E, stoveAt, line0, SCREEN.panel, SCREEN.h - SCREEN.rail[1], 0.02, DECK.top + (SCREEN.h - SCREEN.rail[1]) / 2);
-      // the boards, 45 degrees about the vertical, as one geometry per run
-      const bh = SCREEN.h - SCREEN.rail[1], list: { m: Matrix4 }[] = [];
-      for (let a = lo; a <= hi + 1e-9; a += SCREEN.pitch) {
+      if (hasPanel) bar(E, flat ? (lo + hi) / 2 : stoveAt, flat ? line0 + SCREEN.cover : line0, flat ? hi - lo + SCREEN.post : SCREEN.panel, H.screen - H.deck - SCREEN.rail[1], 0.02, (H.deck + H.screen - SCREEN.rail[1]) / 2);
+      // the boards, flat or 45 degrees about the vertical, as one geometry per run
+      const bh = H.screen - H.deck - SCREEN.rail[1], list: { m: Matrix4 }[] = [];
+      for (let a = lo; a <= hi + 1e-9; a += flat ? SCREEN.flat : SCREEN.pitch) {
         if (gap && a >= gap[0] && a <= gap[1]) continue;
         const [x, z] = put2(E, a, line0);
-        list.push({ m: matrixOf([x, DECK.top + bh / 2, z], [0, Math.PI / 4, 0]) });
+        list.push({ m: matrixOf([x, H.deck + bh / 2, z], [0, flat ? (E.axis === 'x' ? 0 : Math.PI / 2) : Math.PI / 4, 0]) });
       }
       e('anthracite', instances(box(SCREEN.board[0], bh, SCREEN.board[1]), list), null, { tag: 'boards' });
     });
@@ -305,19 +306,21 @@ export function buildFuture(ctx: BuildContext): Part[] {
       };
       flat('paving', pw, pd, padTop, stoveAt, near - 0.05 + pd / 2, padTop / 2, 'pad');
       flat('anthracite', sw, sd, sh, stoveAt, mid, padTop + sh / 2, 'stove');
-      const [fx, fz] = put2(E, stoveAt, near + STOVE.flue), top = STOVE.top, capY = top - STOVE.cap;
+      const [fx, fz] = put2(E, stoveAt, near + STOVE.flue), top = H.chimney, capY = top - STOVE.cap;
       e('steel', new CylinderGeometry(STOVE.pipe, STOVE.pipe, capY - padTop - sh, 14), at3(fx, (capY + padTop + sh) / 2, fz), { edges: true, tag: 'chimney' });
       e('steel', new ConeGeometry(STOVE.pipe * 1.8, STOVE.cap, 14), at3(fx, capY + STOVE.cap / 2, fz), { edges: true, tag: 'cap' });
-      // two pipes from the stove's near face through the screen to the tub
+      // two pipes from the stove's near face through the screen to the tub, under the boards of a deck too high for them to cross
       const tubEdge = { n: -d / 2, s: d / 2, w: -w / 2, e: w / 2 }[it.stove as Side], length = Math.abs(tubEdge - E.at) + near;
+      const sunk = H.deck > STOVE.pipes[0][1] - STOVE.pipeR ? Math.min(0, H.deck - STOVE.underDeck - STOVE.pipes[1][1]) : 0;
       STOVE.pipes.forEach(([off, y]) => {
         const [px, pz] = put2(E, stoveAt + off, near - length / 2);
-        e('steel', new CylinderGeometry(STOVE.pipeR, STOVE.pipeR, length, 8), matrixOf([px, y, pz], [E.axis === 'x' ? Math.PI / 2 : 0, 0, E.axis === 'x' ? 0 : Math.PI / 2]), { edges: true, tag: 'pipe' });
+        e('steel', new CylinderGeometry(STOVE.pipeR, STOVE.pipeR, length, 8), matrixOf([px, y + sunk, pz], [E.axis === 'x' ? Math.PI / 2 : 0, 0, E.axis === 'x' ? 0 : Math.PI / 2]), { edges: true, tag: 'pipe' });
       });
       // a bench on the deck against the opposite edge, at its low end
+      if (it.bench === false) return;
       const F = edgeOf(OPPOSITE[it.stove as Side], rectD), [bl, bd, bh2, off] = BENCH, a0 = F.lo + off + bl / 2;
       const [bx, bz] = put2(F, a0, -bd / 2);
-      e('deck', box(F.axis === 'x' ? bl : bd, bh2, F.axis === 'x' ? bd : bl), at3(bx, DECK.top + bh2 / 2, bz), { edges: true, tag: 'bench' });
+      e('deck', box(F.axis === 'x' ? bl : bd, bh2, F.axis === 'x' ? bd : bl), at3(bx, H.deck + bh2 / 2, bz), { edges: true, tag: 'bench' });
     }
   }
 
@@ -326,26 +329,26 @@ export function buildFuture(ctx: BuildContext): Part[] {
   function woodstore(e: ReturnType<typeof put>, it: FutureItem): void {
     // a size under the posts' and the logs' margins would break the shape: drawn at least this big
     const [w, d] = (it.size ?? SIZE.woodstore).map((v, i) => Math.max(v, [0.4, 0.3][i]!)) as [number, number], z0 = -d / 2, z1 = d / 2;
-    const fz = z0 + STORE.inset, bz = z1 - STORE.inset, slope = (STORE.back - STORE.front) / (bz - fz), ang = Math.atan(slope);
-    const zA = z0 - STORE.over[0], cz = (zA + z1) / 2, len = (z1 - zA) / Math.cos(ang), height = (z: number): number => STORE.front + (z - fz) * slope;
+    const fz = z0 + STORE.inset, bz = z1 - STORE.inset, back = it.height ?? STORE.back, front = back - STORE.fall, slope = STORE.fall / (bz - fz), ang = Math.atan(slope);
+    const zA = z0 - STORE.over[0], cz = (zA + z1) / 2, len = (z1 - zA) / Math.cos(ang), height = (z: number): number => front + (z - fz) * slope;
     e('anthracite', box(w + 2 * STORE.over[1], STORE.roofT, len), matrixOf([0, height(cz) + STORE.roofT / (2 * Math.cos(ang)), cz], [-ang, 0, 0]), { edges: true, tag: 'roof' });
     const post = (x: number, z: number, h: number): void => e('timber', box(STORE.post, h, STORE.post), at3(x, h / 2, z), { tag: 'post' });
     const px = w / 2 - STORE.post / 2;
-    [-px, 0, px].forEach((x) => post(x, fz, STORE.front));
-    [-px, px].forEach((x) => post(x, bz, STORE.back));
+    [-px, 0, px].forEach((x) => post(x, fz, front));
+    [-px, px].forEach((x) => post(x, bz, back));
     e('timber', box(w, STORE.sillT, d), at3(0, STORE.sill - STORE.sillT / 2, 0), { tag: 'sill' });
     [-w / 2 + 0.1, 0, w / 2 - 0.1].forEach((x) => e('timber', box(0.08, STORE.sill - STORE.sillT, d - 0.1), at3(x, (STORE.sill - STORE.sillT) / 2, 0), { tag: 'bearer' }));
     // the logs: rows of them lengthwise, every other row half a log along, lengths and radii jittered
     const rand = seeded(`woodstore-${it.id}`), xLo = -px + STORE.post / 2, xHi = px - STORE.post / 2, step = LOGS.r * 2, rows: [number, number][] = [];
-    for (let k = 0, y = STORE.sill + LOGS.r; y + LOGS.r <= LOGS.top; k++, y += step * 0.9) {
+    for (let k = 0, y = STORE.sill + LOGS.r; y + LOGS.r <= front - LOGS.under; k++, y += step * 0.9) {
       for (let x = xLo + LOGS.r + (k % 2) * LOGS.r; x + LOGS.r <= xHi + 1e-9; x += step) rows.push([x, y]);
     }
     const base = d - 0.14, sides: { m: Matrix4; tone: number }[] = [], ends: { m: Matrix4; tone: number }[] = [];
     rows.forEach(([x, y]) => {
-      const r = LOGS.r * (0.85 + 0.3 * rand()), l = base * (0.85 + 0.15 * rand()), front = z0 + 0.06 + 0.04 * rand();
+      const r = LOGS.r * (0.85 + 0.3 * rand()), l = base * (0.85 + 0.15 * rand()), face = z0 + 0.06 + 0.04 * rand();
       const jx = x + (rand() - 0.5) * 0.006;
-      sides.push({ m: matrixOf([jx, y, front + l / 2], [0, 0, 0], [r, r, l]), tone: 0.8 + 0.35 * rand() });
-      ends.push({ m: matrixOf([jx, y, front - 0.002], [0, 0, 0], [r, r, 1]), tone: 0.85 + 0.3 * rand() });
+      sides.push({ m: matrixOf([jx, y, face + l / 2], [0, 0, 0], [r, r, l]), tone: 0.8 + 0.35 * rand() });
+      ends.push({ m: matrixOf([jx, y, face - 0.002], [0, 0, 0], [r, r, 1]), tone: 0.85 + 0.3 * rand() });
     });
     if (!rows.length) return;
     // the LED strip under the roof's front edge, its halo and its pool on the ground (v1: only the lit styles draw it)

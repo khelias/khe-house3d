@@ -31,11 +31,13 @@ have yet, each placed on the plan, a pv item on a roof with its panels fitting. 
 its own "as_of" date, which dates its sheet. A tub may be "shape": "octagon" and carry a "deck"
 {"size": [w, d], "offset": [dx, dz]} holding it, "screens" (edges from n e s w, n being -z at rot 0),
 a "stove" edge, "walks" ([dx0, dz0, dx1, dz1] rectangles at the deck's reach) and "walk_leds"
-(indexes of walks lit by an LED strip), all in the item's own frame from pos, turned with its rot.
+(indexes of walks lit by an LED strip), "heights" above the ground of its "rim", "deck", "screen" and
+"chimney" tops (0.89, 0.295, 2.295 and 3.3 m where unset) and "bench": false for a deck without its bench,
+"boards": "flat" for screens of close upright boards instead of slanted ones with light between them, all in the item's own frame from pos, turned with its rot.
 A "festoon" item has a "path" of [dx, y, dz] points (y above the ground) and optional "posts"
 [dx, dz, h], also in the item's frame, and draws a wire of bulbs that glow at dusk. A "woodstore"
 (a roofed firewood store, its front to -z at rot 0, its back edge against what it leans on) is sized
-like a greenhouse, with a default of [2, 0.75], and has no other fields.
+like a greenhouse, with a default of [2, 0.75], and may say the "height" of its back edge, 1.95 m by default.
 
 Roofs: geometry.roofs.<id>.kind is "shed" (the default), "hip", "gable" or "flat". A shed
 roof has an outline [[x, z], ...] and falls east or west along x from high_x, or north (-z) or

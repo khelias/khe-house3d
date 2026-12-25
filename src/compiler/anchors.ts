@@ -2,8 +2,8 @@
 // lights and the pergola modules' spots (house3d/scene/layers/future.js, pergola.js). Same
 // numbers as v1; the runtime decides how many become real lights.
 import { Matrix4, QuadraticBezierCurve3, Vector3 } from 'three';
-import type { HouseModel } from '../core/index.js';
-import { FEST, OCT } from './build/future.js';
+import { TUB_HEIGHTS, type HouseModel } from '../core/index.js';
+import { FEST } from './build/future.js';
 import type { LightAnchor } from './types.js';
 
 const BLUE = { color: '#3f9dff', power: 6, reach: 5, over: 0.06 };
@@ -16,7 +16,7 @@ export function lightAnchors(model: Pick<HouseModel, 'future' | 'site'>): LightA
   for (const it of items) {
     // v1 lights the octagon tub only
     if (it.kind !== 'tub' || it.shape !== 'octagon') continue;
-    const rimY = OCT.rim;
+    const rimY = it.heights?.rim ?? TUB_HEIGHTS.rim;
     out.push({ id: it.id, kind: 'tub', light: 'point', group: 'future', position: [it.pos[0], rimY + BLUE.over, it.pos[1]], color: BLUE.color, intensity: BLUE.power, distance: BLUE.reach });
   }
   for (const it of items) {

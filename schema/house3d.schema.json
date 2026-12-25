@@ -2407,6 +2407,41 @@
             "minimum": 0
           }
         },
+        "heights": {
+          "type": "object",
+          "properties": {
+            "rim": {
+              "type": "number",
+              "minimum": 0.86
+            },
+            "deck": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "screen": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "chimney": {
+              "type": "number",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "bench": {
+          "type": "boolean"
+        },
+        "boards": {
+          "enum": [
+            "slanted",
+            "flat"
+          ]
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0.8
+        },
         "path": {
           "type": "array",
           "items": {
@@ -2493,7 +2528,38 @@
                   "required": [
                     "walk_leds"
                   ]
+                },
+                {
+                  "required": [
+                    "heights"
+                  ]
+                },
+                {
+                  "required": [
+                    "bench"
+                  ]
+                },
+                {
+                  "required": [
+                    "boards"
+                  ]
                 }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "woodstore"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "height"
               ]
             }
           }

@@ -678,8 +678,8 @@ class Bake:
             )
             bpy.context.object.data.materials.append(m)
             lamp((x, y - 0.08, z), BULB_W, STRING, 0.05)
-        for x, z in self.future.get("tubs", []):
-            lamp((x, 1.0, z), TUB_W, (0.25, 0.6, 1), 0.3)
+        for x, y, z in self.future.get("tubs", []):  # over the water, just above the rim
+            lamp((x, y + 0.267, z), TUB_W, (0.25, 0.6, 1), 0.3)
         for s in self.future.get("strips", []):
             (x, y, z), (hx, hz), (ox, oz) = s["at"], s["half"], s["out"]
             if s["kind"] == "woodstore":
