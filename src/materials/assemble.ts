@@ -16,9 +16,9 @@ import { PICK_LAYER, newFade, type Fade, type PropModel, type PropPart, type The
 export const NIGHT_FACTOR: Partial<Record<MaterialRole, number>> = { outside: 0.22, neighbour: 0.45, neighbourRoof: 0.45, road: 0.45, farSnow: 0.63 };
 const ROLE_NIGHT = ROLES.map((r) => NIGHT_FACTOR[r] ?? 1);
 
-/** How far a lift band rises as it fades out, metres (house3d.js). */
+/** How far a lift band rises as it fades out, metres (v1 house3d.js). */
 export const RISE = 4.5;
-/** Below this fade a band is not drawn at all (house3d.js applyFade). */
+/** Below this fade a band is not drawn at all (v1 house3d.js applyFade). */
 const GONE = 0.01;
 /** Above this fade a band is fully on and casts its shadows again. */
 const FULL = 0.99;
@@ -313,7 +313,7 @@ export function assembleScene(compiled: CompiledScene, theme: Theme): AssembledS
       g.position.y = (1 - f) * RISE;
       g.visible = f > GONE;
       for (const r of reordered) if (r.band === band) r.mesh.renderOrder = f < 1 ? r.fading : r.rest;
-      // the shadow pass ignores opacity: a band casts only while it is fully on (house3d.js)
+      // the shadow pass ignores opacity: a band casts only while it is fully on (v1 house3d.js)
       const casts = f > FULL;
       g.traverse((o) => {
         if (o instanceof Mesh && o.userData.cast !== undefined) o.castShadow = casts && (o.userData.cast as boolean);

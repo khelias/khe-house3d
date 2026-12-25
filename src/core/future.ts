@@ -1,11 +1,11 @@
-// The future layer's pure helpers (house3d/scene/layers/future.js): a PV panel grid and an item's frame.
+// The future layer's pure helpers (v1 house3d/scene/layers/future.js): a PV panel grid and an item's frame.
 import type { Vec2 } from './types.js';
 import { D2R } from './util.js';
 
 /** An octagon tub's heights above the ground where its own `heights` say nothing. */
 export const TUB_HEIGHTS = { rim: 0.89, deck: 0.295, screen: 2.295, chimney: 3.3 };
 
-/** A PV panel's long and short side, and the gap between panels, as scripts/house3d_model.py's PANEL and PANEL_GAP. */
+/** A PV panel's long and short side, and the gap between panels, as v1 house3d_model.py's PANEL and PANEL_GAP. */
 export const PANEL: Vec2 = [1.72, 1.13];
 export const PANEL_GAP = 0.02;
 

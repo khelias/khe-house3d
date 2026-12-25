@@ -1,4 +1,4 @@
-// The roofs, as house3d/scene/layers/building.js draws them: a shed roof as an extruded slab, a wing
+// The roofs, as v1 house3d/scene/layers/building.js draws them: a shed roof as an extruded slab, a wing
 // roof (hip, gable, flat) as its faces' slab, each with an edge band (in the frame's role, or with
 // the finish's fascia a fascia in the casings' role under a lip of roof), the snow guards, and the
 // roof steps between two roofs. All of it goes in the top band.

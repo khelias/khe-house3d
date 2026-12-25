@@ -1,5 +1,5 @@
-// Storeys, the pit under the ground, chimneys and the house's top, as house3d/house3d.js and
-// scripts/house3d_model.py's storeys(), item_level() read them.
+// Storeys, the pit under the ground, chimneys and the house's top, as v1 house3d/house3d.js and
+// house3d_model.py's storeys(), item_level() read them.
 import type { ChimneyPlaced, HouseModel, Rect2D, Storeys, Vec2, Vec3 } from './types.js';
 import { roofPeak } from './roofs.js';
 import { inRects, nth } from './util.js';

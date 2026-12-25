@@ -1,4 +1,4 @@
-// `house3d roofs FILE` and `house3d roofs height FILE`: what khe-makett reads of house3d_model.py
+// `house3d roofs FILE` and `house3d roofs height FILE`: what khe-makett read of v1 house3d_model.py
 // (roof_planes, roof_slope, roof_rects, roof_bbox, _kind, storeys, GROUND, BRACE_DROP) as one JSON
 // document, and roof_height as a batched point query. `house3d roofs serve` answers the same per
 // request with the roof or model inline, since khe-makett asks about raised copies and models built
@@ -10,9 +10,9 @@ import { Failure, UsageError } from './io.js';
 import type { Io } from './io.js';
 import { readText } from './layers.js';
 
-/** geometry.ground when it is not 0 (house3d_model.GROUND). */
+/** geometry.ground when it is not 0 (v1 house3d_model.GROUND). */
 export const GROUND: readonly [number, number] = [-1.5, -0.2];
-/** How far below a post's top its knee braces start (house3d_model.BRACE_DROP). */
+/** How far below a post's top its knee braces start (v1 house3d_model.BRACE_DROP). */
 export const BRACE_DROP = 0.6;
 
 function geometry(path: string): HouseModel {
@@ -23,7 +23,7 @@ function geometry(path: string): HouseModel {
   }
 }
 
-/** The ground storey's index and each storey's floor and cut (house3d_model.storeys). */
+/** The ground storey's index and each storey's floor and cut (v1 house3d_model.storeys). */
 function storeyList(model: HouseModel): { ground: number; list: { floor: number; cut: number }[] } {
   const st = storeysOf(model);
   return { ground: st.ground, list: st.list.map(({ floor, cut }) => ({ floor, cut })) };

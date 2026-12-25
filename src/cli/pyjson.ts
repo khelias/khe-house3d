@@ -1,4 +1,4 @@
-// JSON the way Python reads and writes it, for the output that must match scripts/house3d_model.py
+// JSON the way Python reads and writes it, for the output that must match v1 house3d_model.py
 // byte for byte (the card model's hash, the viewer's model.json). JSON.parse loses the difference
 // between 1 and 1.0 and JSON.stringify writes numbers by other rules than float.__repr__, so the
 // text is tokenised here: an integer stays an arbitrary-size bigint, a number written with a point

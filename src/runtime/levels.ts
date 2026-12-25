@@ -1,4 +1,4 @@
-// The storey view: which lift bands are shown, each easing to its target (house3d.js setLevel and the
+// The storey view: which lift bands are shown, each easing to its target (v1 house3d.js setLevel and the
 // frame loop's fades). A band is either 1 (shown) or 0 (lifted away); `setBandFade` carries the lift,
 // the fade and the band's shadow rule.
 import { bandTargets } from '../core/index.js';

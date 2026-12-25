@@ -176,3 +176,25 @@ test('onProgress rises to 1 just before the first frame, on the studio stage and
     expect(order.filter((e) => e === 'first'), query).toHaveLength(1);
   }
 });
+
+test('a mount that throws reports nothing afterwards, though its files still settle, and leaves no canvas', async ({ page }) => {
+  // the pictures fail at once, which throws; the geometry comes after it and settles into the thrown mount
+  let late = false;
+  const threw = page.waitForEvent('pageerror', { timeout: 90_000 });
+  await page.route('**/baked/*.ktx2', (route) => route.abort());
+  await page.route('**/baked/geo.bin', async (route) => {
+    await threw;
+    await route.continue();
+    late = true;
+  });
+  await page.goto('/runtime.html?theme=baked&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&season=winter');
+  await threw;
+  const progress = (): Promise<string[]> => page.evaluate(() => [...(window as unknown as { runtime: { progress: string[] } }).runtime.progress]);
+  const order = await progress();
+  expect(order.length, 'it threw after the first reports').toBeGreaterThan(0);
+  await expect.poll(() => late).toBe(true);
+  await page.waitForTimeout(1000);
+  expect(await progress()).toEqual(order);
+  expect(order).not.toContain('p:1');
+  await expect(page.locator('canvas')).toHaveCount(0);
+});

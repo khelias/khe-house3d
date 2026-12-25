@@ -1,4 +1,4 @@
-// The cross-field rules of scripts/house3d_model.py's validate() that a schema cannot say and that
+// The cross-field rules of v1 house3d_model.py's validate() that a schema cannot say and that
 // are cheap to state: ranges between two numbers (a rect's corners, a y pair, a wall's top over its
 // floor), a point inside the lot, an outline that does not cross itself, and the references between
 // layers (a device's room, a PV item's roof), unique prop and tree ids, a door's glass strip, a
@@ -12,7 +12,7 @@ import { storeyOfItem, storeysOf } from './storeys.js';
 import type { HouseModel } from './types.js';
 import { isNum, isPoint } from './util.js';
 
-/** How far a door's glass strip stays inside its opening on each side (house3d_model.DOOR_GLASS_MARGIN). */
+/** How far a door's glass strip stays inside its opening on each side (v1 house3d_model.DOOR_GLASS_MARGIN). */
 const DOOR_GLASS_MARGIN = 0.2;
 const WALL_HUNG = ['mirror', 'picture'];
 

@@ -1,4 +1,4 @@
-// The fitted kitchen's pieces of the interior layer (house3d/scene/layers/interior.js): a run of
+// The fitted kitchen's pieces of the interior layer (v1 house3d/scene/layers/interior.js): a run of
 // fronts, a framed leaf, a handle and a flat frame, each as calls of the item's `part`.
 import type { Furniture } from '../../core/index.js';
 

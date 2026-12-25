@@ -1,4 +1,4 @@
-// The privacy scan of scripts/house3d_viewer.py (patterns(), scan()) in TypeScript: what a public
+// The privacy scan of v1 house3d_viewer.py (patterns(), scan()) in TypeScript: what a public
 // file must not contain, taken from a model that includes the private layer, and the lines of a
 // text where it does. Seven kinds: private strings, a `devices` key, the devices' coordinates,
 // the car's path and outline, the surroundings' vertices, the future items' positions and the
@@ -58,7 +58,7 @@ export function extractPrivateStrings(model: Partial<HouseModel>): string[] {
   return [...out].sort();
 }
 
-/** (label, regex) pairs for everything a public file must not contain (house3d_viewer.patterns). */
+/** (label, regex) pairs for everything a public file must not contain (v1 house3d_viewer.patterns). */
 export function privatePatterns(model: Partial<HouseModel>): PrivatePattern[] {
   const out: PrivatePattern[] = extractPrivateStrings(model).map((s) => ({
     label: `private string ${pyRepr(s)}`,
@@ -134,7 +134,7 @@ export function scanTextForPrivateData(model: Partial<HouseModel>, text: string,
   return hits;
 }
 
-/** The three kinds the scan's --count reports (house3d_viewer._kind). */
+/** The three kinds the scan's --count reports (v1 house3d_viewer._kind). */
 export function hitKind(hit: PrivateHit): 'private strings' | 'devices keys' | 'coordinates' {
   if (hit.label.startsWith('private string')) return 'private strings';
   return hit.label === DEVICES_KEY_LABEL ? 'devices keys' : 'coordinates';

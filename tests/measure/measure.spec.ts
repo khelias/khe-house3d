@@ -251,7 +251,7 @@ test.describe.serial('real-window GPU measurements', () => {
 
 // (f) Moving: an orbit drag and a wheel zoom in winter at night, with the snow falling and not, and with the car driving in; Päris and Foto,
 // WebGPU and WebGL2, at phone and desktop width, then the same gesture on v1's build of the same house (V1_URL, served from a
-// `house3d_viewer.py` build plus its cmp page; skipped when not reachable). Frames over 33 ms, the median and 95th percentile frame time, and
+// `house3d_viewer.py` build of a checkout from before 0.2.0 plus its cmp page; skipped when not reachable). Frames over 33 ms, the median and 95th percentile frame time, and
 // the renders per frame. SHOTS=DIR also writes the overcast day and the wash under the eaves.
 const V1_URL = process.env.V1_URL ?? 'http://localhost:4411/cmp.html?pos=22,14,24&tgt=8,1,5&style=real';
 const SHOTS = process.env.SHOTS;

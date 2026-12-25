@@ -1,6 +1,6 @@
 # House 3D test fixture: two storeys and the wing roofs
 
-A made-up house for the roof kinds and the storeys (`scripts/house3d_model.py`): nothing here
+A made-up house for the roof kinds and the storeys: nothing here
 describes a real place. An L of two storeys under a hip roof of two wings, the long wing along
 the street (+x) and the short one running back from its west end; a one-storey porch on the long
 wing's east end under a flat roof, so the upper storey stands back from it; and a garage against

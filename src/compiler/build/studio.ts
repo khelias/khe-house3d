@@ -1,4 +1,4 @@
-// The studio stage's base (house3d.js studioStage): a slab under the house and everything round it that the studio
+// The studio stage's base (v1 house3d.js studioStage): a slab under the house and everything round it that the studio
 // builds (the house, a carport, the pergola), its top just under the floor so nothing at the floor fights it, with a
 // basement's pit opened through it. The runtime adds the floor and the light.
 import { Box3, ExtrudeGeometry, Path, Shape, Vector2, type BufferGeometry } from 'three';

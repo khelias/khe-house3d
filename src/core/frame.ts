@@ -1,5 +1,5 @@
 // The model's frame: every roof's line and faces, the lot's box and scale, the home view's box
-// (house3d/house3d.js modelFrame(), homeBox(), roomArea()).
+// (v1 house3d/house3d.js modelFrame(), homeBox(), roomArea()).
 import type { ChimneyPlaced, FaceSet, HouseModel, PlaneEq, Rect2D, Room, Vec2, WingRoof } from './types.js';
 import { ROOF_GAP, clipHalf, faceAt, isShed, roofFaces, roofHeight, roofKind, roofTop } from './roofs.js';
 import { chimneysOf, houseTop } from './storeys.js';

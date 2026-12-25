@@ -1,4 +1,4 @@
-// The building layer (house3d/scene/layers/building.js): walls with their openings, trims and
+// The building layer (v1 house3d/scene/layers/building.js): walls with their openings, trims and
 // corner boards, the room floors, the roofs and roof steps, the carport roof, posts and chimneys.
 // Every storey is drawn: its walls and floors go where its contents go (the ground group for the
 // lowest storey, else the band under it); a wall that runs up to a roof or above its storey's cut

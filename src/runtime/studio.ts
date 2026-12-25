@@ -1,4 +1,4 @@
-// The studio stage's light and floor (house3d.js studioStage): the house on its base before a floor and backdrop of one colour,
+// The studio stage's light and floor (v1 house3d.js studioStage): the house on its base before a floor and backdrop of one colour,
 // lit by soft boxes, a key with a wide penumbra and a fill. The sun's clock never moves it. The base is the compiler's
 // (build/studio.ts); this is what the runtime adds. It stands in for the garden's rig and has its shape.
 import { Box3, Color, DirectionalLight, DoubleSide, HemisphereLight, Mesh, NeutralToneMapping, PlaneGeometry, Scene, Vector3, BackSide, SphereGeometry } from 'three';

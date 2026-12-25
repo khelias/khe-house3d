@@ -1,4 +1,4 @@
-// The surroundings layer (house3d/scene/layers/surroundings.js): the neighbours' buildings and the
+// The surroundings layer (v1 house3d/scene/layers/surroundings.js): the neighbours' buildings and the
 // street. A neighbour is a block, or where it is house-sized and fills its smallest enclosing
 // rectangle, a block under a gable roof (the data has no roofs, so this is a stand-in); each
 // building's walls and roof are a seeded shade darker. They take the lot's shadows and cast none.

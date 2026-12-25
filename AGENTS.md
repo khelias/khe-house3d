@@ -175,7 +175,8 @@ tests/house3d/     made-up houses: the test houses (fixture-model.md, the
                    fixture-storeys.md, a basement, a ground storey and an
                    attic with stairs) and fixture-demo.md, the
                    gable house the khe.ee/ha demo shows; baked-yard.md, a small one with
-                   every kind of Tulevik light and two neighbours, for the bake alone
+                   every kind of Tulevik light and two neighbours, for the bake alone;
+                   test_house3d_place.py, the placement tool's apply (unittest)
 src/core/          v2's framework-free domain layer in TypeScript: the model's
                    types, Markdown layer reading, validation (the schema, then
                    cross-field rules), roofs, storeys, openings, frame, sun,

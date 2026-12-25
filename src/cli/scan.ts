@@ -1,5 +1,5 @@
 // `house3d scan [--count] [--allow-devices-key FILE]... [--allow-device-name ENTITY FILE]... MODEL PATH...`:
-// scripts/house3d_viewer.py --scan. Scans the files and trees for the model's private data and
+// v1 house3d_viewer.py --scan. Scans the files and trees for the model's private data and
 // exits 1 on any hit; the lines and the --count line are Python's.
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';

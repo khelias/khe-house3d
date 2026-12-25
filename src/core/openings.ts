@@ -1,4 +1,4 @@
-// Openings and wall corners, as house3d/scene/layers/building.js lays them out: an opening's bars
+// Openings and wall corners, as v1 house3d/scene/layers/building.js lays them out: an opening's bars
 // and sidelights, a lit style's corner boards, the spans of openings along a wall.
 import type { Opening, Sidelight, Vec2, Wall } from './types.js';
 

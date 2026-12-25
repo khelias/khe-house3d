@@ -1,6 +1,6 @@
 # House 3D test fixture: a basement, a ground storey and an attic storey
 
-A made-up house for the storeys seen from inside (`scripts/house3d_model.py`): nothing here
+A made-up house for the storeys seen from inside: nothing here
 describes a real place. A 10 x 8 m house under a gable roof with its ridge along the street (x),
 a basement under its west part, and an attic storey under the roof: its walls on the street and
 garden sides are knee walls of about 1.2 m that stand whole under the roof, and its gable walls

@@ -1,11 +1,11 @@
-// The geometry helpers v1's layers share (house3d/scene/kit.js), as pure functions returning
+// The geometry helpers v1's layers share (v1 house3d/scene/kit.js), as pure functions returning
 // geometry in world space: transforms are baked in, so a part is just its vertices.
 import { BoxGeometry, BufferAttribute, BufferGeometry, ExtrudeGeometry, Matrix4, Path, Quaternion, Shape, ShapeGeometry, Vector2, Vector3 } from 'three';
 
 type Pt = readonly [number, number];
 type P3 = readonly [number, number, number];
 
-/** A stable pseudo-random sequence 0..1 from a string key: kit.js seeded(), the same sequence. */
+/** A stable pseudo-random sequence 0..1 from a string key: v1 kit.js seeded(), the same sequence. */
 export function seeded(key: string): () => number {
   let a = 2166136261;
   for (const ch of key) a = Math.imul(a ^ (ch.codePointAt(0) as number), 16777619);

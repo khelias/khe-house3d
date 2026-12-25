@@ -16,6 +16,8 @@ done
 if [ -d node_modules ]; then
   if npm run check; then
     node --test tests/stills/*.test.mjs || fail "stills tests"
+    # unittest reports on stderr: shown only when it fails
+    out=$(python3 -I -m unittest discover -s tests/house3d 2>&1) || { echo "$out" >&2; fail "placement tool tests"; }
     built=1
   else
     fail "npm run check"
@@ -39,8 +41,8 @@ if [ -n "$model" ] && [ -f "$model" ]; then
       allow+=(--allow-devices-key "$f")
     done
     allow+=(--allow-devices-key schema/house3d.schema.json --allow-devices-key src/core/generated/schema-validator.js)
-    # the placement tool's own code names the devices layer it edits; caches git ignores are left out
-    allow+=(--allow-devices-key scripts/house3d-place.py)
+    # the placement tool's own code and its test name the devices layer it edits; caches git ignores are left out
+    allow+=(--allow-devices-key scripts/house3d-place.py --allow-devices-key tests/house3d/test_house3d_place.py)
     scripts=()
     while IFS= read -r f; do [ -f "$f" ] && scripts+=("$f"); done < <(git ls-files -co --exclude-standard scripts)
     [ ${#scripts[@]} -gt 0 ] || { fail "privacy scan: git listed no scripts"; scripts=(scripts); }
@@ -54,8 +56,8 @@ fi
 
 v=.venv/Scripts; [ -d $v ] || v=.venv/bin
 RUFF=${RUFF:-$v/ruff}
-$RUFF check scripts || fail "ruff check"
-$RUFF format --check scripts || fail "ruff format"
+$RUFF check scripts tests || fail "ruff check"
+$RUFF format --check scripts tests || fail "ruff format"
 
 [ "$rc" -eq 0 ] && echo "check: all passed"
 exit "$rc"

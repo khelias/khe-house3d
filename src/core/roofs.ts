@@ -1,5 +1,5 @@
-// Roof geometry for every kind (shed, hip, gable, flat), as house3d/house3d.js and
-// scripts/house3d_model.py compute it: the roof line, the faces of a wing roof clipped to where each
+// Roof geometry for every kind (shed, hip, gable, flat), as v1 house3d/house3d.js and
+// house3d_model.py computed it: the roof line, the faces of a wing roof clipped to where each
 // is the surface, its peak and normal, and where a plan segment crosses the faces' edges.
 import type { FaceSet, HouseModel, PlaneEq, Rect2D, Roof, RoofKind, ShedRoof, Vec2, Vec3, WingRoof } from './types.js';
 import { D2R, inRects, nth } from './util.js';
@@ -34,12 +34,12 @@ function wingFaces(r: WingRoof, q: Rect2D): WingFace[] {
   }));
 }
 
-/** A roof's plan rects: a wing roof's own, a shed roof's outline box as one (house3d_model.roof_rects). */
+/** A roof's plan rects: a wing roof's own, a shed roof's outline box as one (v1 house3d_model.roof_rects). */
 export function roofRects(r: Roof): Rect2D[] {
   return isShed(r) ? [roofBbox(r)] : r.rects.map((q): Rect2D => [q[0], q[1], q[2], q[3]]);
 }
 
-/** [x0, z0, x1, z1] round a roof's outline or wings (house3d_model.roof_bbox). */
+/** [x0, z0, x1, z1] round a roof's outline or wings (v1 house3d_model.roof_bbox). */
 export function roofBbox(r: Roof): Rect2D {
   if (isShed(r)) {
     const xs = r.outline.map((p) => p[0]), zs = r.outline.map((p) => p[1]);
@@ -50,7 +50,7 @@ export function roofBbox(r: Roof): Rect2D {
 }
 
 /**
- * Per-wing plane equations (A, B, C) for y = A x + B z + C, aligned with roofRects (house3d_model.roof_planes):
+ * Per-wing plane equations (A, B, C) for y = A x + B z + C, aligned with roofRects (v1 house3d_model.roof_planes):
  * a shed's one plane, a flat wing's level one, a hip wing's four (x0, x1, z0, z1 edges) and a gable wing's two.
  */
 export function roofPlanes(r: Roof): PlaneEq[][] {
@@ -101,7 +101,7 @@ export function roofHeight(r: Roof): (x: number, z: number) => number {
 }
 
 /**
- * The roof line's height at plan point (x, z) as house3d_model.roof_height reads it: a wing's eave (or a flat
+ * The roof line's height at plan point (x, z) as v1 house3d_model.roof_height reads it: a wing's eave (or a flat
  * roof's y) plus the slope times its distance to the nearest edge across the ridge, so a negative slope
  * gives what Python gives, where roofHeight (the min of the planes, as v1 has it) gives the other side.
  */

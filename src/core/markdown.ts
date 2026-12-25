@@ -1,5 +1,5 @@
 // Reads a house model from Markdown: the fenced `json house3d:<layer>` blocks, merged as
-// scripts/house3d_model.py's read_layers(), merge(), card_model() and with_room_names() do.
+// v1 house3d_model.py's read_layers(), merge(), card_model() and with_room_names() do.
 import type { HouseModel, LayerName, Layers } from './types.js';
 import { LAYER_NAMES } from './types.js';
 

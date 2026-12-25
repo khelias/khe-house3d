@@ -1,4 +1,4 @@
-// The future layer (house3d/scene/layers/future.js): the things the house does not have yet
+// The future layer (v1 house3d/scene/layers/future.js): the things the house does not have yet
 // (model.future), as bodies only: rooftop PV, an EV charger, a home battery, a greenhouse, a
 // firewood store, a hot tub (round, or an octagon with a deck, screens, a stove and walks) and a
 // festoon's wire, arms and posts. Glows, halos, light pools, bulbs and the winter snow on the panels
@@ -14,7 +14,7 @@ import { bakeChain, matrixOf, matrixQ, slab } from './garden-geo.js';
 import { quads } from './winter-lights.js';
 
 const PANEL_T = 0.04, PANEL_LIFT = 0.05, PANEL_RIM = 0.015;
-/** The snow blanket on a panel in winter: its thickness and how far it stops short of the glass's edge (future.js PANEL_SNOW). */
+/** The snow blanket on a panel in winter: its thickness and how far it stops short of the glass's edge (v1 future.js PANEL_SNOW). */
 const PANEL_SNOW = { t: 0.045, inset: 0.03 };
 const SIZE = { greenhouse: [3, 4], woodstore: [2, 0.75], tub: [2, 2] } as const;
 const EAVES = 1.8, RIDGE = 2.4, BAR = 0.05, SILL = [0.15, 0.08] as const;

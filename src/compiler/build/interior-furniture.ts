@@ -1,4 +1,4 @@
-// The interior layer's furniture (house3d/scene/layers/interior.js): every item as boxes and
+// The interior layer's furniture (v1 house3d/scene/layers/interior.js): every item as boxes and
 // cylinders shaped by its kind, one baked part each (v1 instances them; batching replaces that).
 // The simple style draws every item as its own box or cylinder with an outline: the part that
 // equals that box is edges 'solid'; the rest of a shaped item is its detail, not decor.

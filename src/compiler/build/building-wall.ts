@@ -1,4 +1,4 @@
-// A wall, as house3d/scene/layers/building.js buildWall() and dressWall() draw it: the extruded
+// A wall, as v1 house3d/scene/layers/building.js buildWall() and dressWall() draw it: the extruded
 // solid split by face (outer, inner, edge), glass, door leaves, frames, bars and, on a clad wall,
 // trims, reveals, sill flashings and the base strip. Every piece is in world space.
 import { ExtrudeGeometry, Path, PlaneGeometry, Shape, type BufferGeometry } from 'three';

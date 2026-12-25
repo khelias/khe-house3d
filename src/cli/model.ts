@@ -1,5 +1,5 @@
 // `house3d model [--layers SET | --card | --demo] [--room-names] [--validate] [--hash] [FILE]`: the
-// merged model of house3d_model.py (--layers, merge, with_room_names), the HA card's model
+// merged model of v1 house3d_model.py (--layers, merge, with_room_names), the HA card's model
 // (card_model) and its hash (card_model_hash), written as Python's json.dumps writes them.
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -59,7 +59,7 @@ export function runModel(args: readonly string[], io: Io): number {
   const layers = full ? fullModel(path) : parsePyLayers(readText(path));
   const spec = values.layers ?? 'card';
   const names = layerSet(spec, new Set(layers.keys()));
-  // a named list, and `all`'s required layers, must be in the file, as house3d_model.py --layers insists; card, ha and public merge what they find, as merge() does
+  // a named list, and `all`'s required layers, must be in the file, as v1 house3d_model.py --layers insists; card, ha and public merge what they find, as merge() does
   const missing = Object.hasOwn(SETS, spec) ? [] : names.filter((n) => !layers.has(n));
   if (missing.length) throw new Failure(`${path}: layer(s) not in the file: ${missing.join(', ')}`);
   let model: PyValue = mergePy(layers, names);

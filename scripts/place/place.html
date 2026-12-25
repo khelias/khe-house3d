@@ -146,7 +146,7 @@ const pkey = p => `prop:${p.id}`;
 const isProp = k => !!k && k.startsWith('prop:');
 const isDevice = k => !!k && !isTree(k) && !isFuture(k) && !isProp(k);
 const PROP_KINDS = { bin: 'Prügikast', mailbox: 'Postkast', garden_table: 'Aialaud', pot: 'Lillepott', lamp_post: 'Laternapost' };
-// the footprints as scene/layers/props.js draws them
+// the footprints as src/compiler/build/props.ts draws them
 const PROP_FOOT = { bin: [0.58, 0.74], mailbox: [0.38, 0.2], garden_table: [0.9, 1.7], pot: [0.48, 0.48], lamp_post: [0.26, 0.26] };
 const propEditable = p => ({ kind: p.kind, at: p.at, rot: p.rot || 0 });
 const origP = Object.fromEntries((model.site.props || []).map(p => [pkey(p), clone(p)]));

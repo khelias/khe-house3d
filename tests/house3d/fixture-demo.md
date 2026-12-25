@@ -6,7 +6,7 @@ A made-up house for the public demo at khe.ee/ha/ (khe-home-assistant's `house3d
 are invented, the device entity ids start with `test_` and are the test house's, so the demo's
 dashboard and scenarios read both, and the georeference points nowhere. Every device, car,
 future item and surroundings coordinate has three decimals ending in an odd digit, so the
-privacy scan cannot match numbers in the vendored three.js.
+privacy scan cannot match numbers in the bundled three.js.
 
 A one-storey timber house with a 28-degree gable roof, 16.4 x 10.4 m, on a 34 x 28 m lot, the
 street on its north side and +x east. Its look is mid-grey vertical boards with a light plinth

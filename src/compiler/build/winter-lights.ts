@@ -19,7 +19,7 @@ const WRAP_OUT = 0.03, WRAP_TURNS = 9, WRAP_GAP = 0.06; // the string round a ta
 // the quad is that size in metres (the glow shader sizes the LED inside it: 0.11 of 0.45 at night, 0.05 by day).
 const SPRITE = Math.tan((38 / 2) * D2R), HALO_SIZE = 0.45 * SPRITE;
 const CABLE_W = 0.015;
-// the wall wash under a roof path (winter.js): its top's share of the LED colour, its share down the wall by depth in metres,
+// the wall wash under a roof path (v1 winter.js): its top's share of the LED colour, its share down the wall by depth in metres,
 // how far behind the cable a wall may stand, the step between the rays, the rays' two depths below the cable, the wash's gap
 // off the wall, how far in from a run's end its first ray goes, and how much the wall's distance may change across one piece
 const WASH_LEVEL = 0.16, WASH_REACH = 1, WASH_STEP = 0.25, WASH_PROBE = [0.3, 1] as const, WASH_OFF = 0.01, WASH_EDGE = 0.03, WASH_FLAT = 0.05;
@@ -47,7 +47,7 @@ export function mulberry(seed: number): () => number {
 
 export interface Icicles { leds: Vec3[]; wires: Vec3[]; runs: [Vec3, Vec3][]; length: number }
 
-/** One icicle path's LEDs, its cable and strand wires as segment pairs, its segments that carry strands and its length (winter.js icicleLeds). */
+/** One icicle path's LEDs, its cable and strand wires as segment pairs, its segments that carry strands and its length (v1 winter.js icicleLeds). */
 export function icicleLeds(path: readonly Vec3[], drop = DROP): Icicles {
   const leds: Vec3[] = [], wires: Vec3[] = [], runs: [Vec3, Vec3][] = [];
   let strand = 0, length = 0;
@@ -76,7 +76,7 @@ export function icicleLeds(path: readonly Vec3[], drop = DROP): Icicles {
 export interface Tier { y: number; r: number; h: number }
 export interface Spruce { pos: Vec2; tiers: Tier[]; radius: (y: number) => number; leds: Vec3[]; baubles: { at: Vec3; r: number; colour: (typeof BAUBLES)[number] }[]; star: Vec3 }
 
-/** A Christmas tree on the floor at `pos`, its tip at `height`, its lowest rim `base` wide: tiers, LED string, baubles, star (winter.js spruce, seeded by pos). */
+/** A Christmas tree on the floor at `pos`, its tip at `height`, its lowest rim `base` wide: tiers, LED string, baubles, star (v1 winter.js spruce, seeded by pos). */
 export function spruce({ pos: [x, z], height: H, base }: { pos: Vec2; height: number; base: number }): Spruce {
   const rand = mulberry(Math.round(x * 1000) * 7919 + Math.round(z * 1000)), R = base / 2, span = H - SKIRT;
   const step = (LAST_RIM * span) / (TIERS - 1);
@@ -155,7 +155,7 @@ export function ribbon(points: readonly Vec3[], w: number): BufferGeometry {
 }
 
 /**
- * The warm wash on the wall behind each roof run (winter.js wash): along each run every WASH_STEP a ray goes out either way
+ * The warm wash on the wall behind each roof run (v1 winter.js wash): along each run every WASH_STEP a ray goes out either way
  * from WASH_PROBE[0] and WASH_PROBE[1] below the cable, and a piece of wash needs the same wall at both depths, flat to
  * WASH_FLAT, so an open front, a lintel or a window gets none; the wash is brightest under the cable and fades down WASH_FADE,
  * tapering to nothing where the wall behind it starts or ends, and runs that meet end to end are one wall. The quads lie on the

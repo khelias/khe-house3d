@@ -1,5 +1,5 @@
 // `house3d viewer MODEL DIR` and `house3d assets DIR`: the standalone viewer as a static folder, and
-// the assets alone. The viewer carries house3d_viewer.py build()'s privacy rules: the public layers
+// the assets alone. The viewer carries v1 house3d_viewer.py build()'s privacy rules: the public layers
 // only, `georef` cut to its bearing in whole degrees, no `surroundings`, and a scan of the folder
 // against every layer of the model that exits 1 on any hit.
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';

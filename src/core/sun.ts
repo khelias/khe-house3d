@@ -1,6 +1,6 @@
 // The sun for the real style: where it stands at a time and place, that direction in the model's
 // axes, how its disc shows, the light it gives, the season and a PV system's output. Pure functions
-// (house3d/scene/sun.js and house3d/house3d.js).
+// (v1 house3d/scene/sun.js and house3d/house3d.js).
 import type { Sun, Vec3 } from './types.js';
 import { D2R, clamp, clamp01 } from './util.js';
 

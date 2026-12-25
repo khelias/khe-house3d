@@ -1,4 +1,4 @@
-// The model's own finish data, resolved once: what kit.js resolveLook() reads of `model.look` that
+// The model's own finish data, resolved once: what v1 kit.js resolveLook() reads of `model.look` that
 // changes geometry (the cladding's boards, the trims, the base strip). A theme dresses the roles;
 // the builders only ever see this typed Finish. The one file in src/compiler that reads the model's finish.
 import type { HouseModel } from '../core/index.js';
@@ -16,7 +16,7 @@ export interface Finish {
 const BASE_H = 0.12, BASE_RANGE = [0.05, 1] as const, BOARD_RANGE = [0.08, 0.4] as const, GROOVE_RANGE = [0.02, 0.25] as const;
 const within = (v: unknown, [lo, hi]: readonly [number, number]): v is number => typeof v === 'number' && v >= lo && v <= hi;
 
-/** kit.js resolveLook()'s geometry part; a surface counts as named when the model gives it a colour. */
+/** v1 kit.js resolveLook()'s geometry part; a surface counts as named when the model gives it a colour. */
 export function finishOf(model: HouseModel): Finish {
   const own = model.look;
   const surfaces: Record<string, { color: string; roughness?: number; metalness?: number }> = {};

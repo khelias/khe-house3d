@@ -20,7 +20,7 @@ export const THUJA: readonly Vec2[] = [[0, 0], [0.26, 0], [0.3, 0.25], [0.29, 0.
 
 export type Add = (p: Pick<Part, 'role' | 'geometry'> & Partial<Part>) => Part;
 
-/** The outline [[x, z], ...] moved d inwards along every edge (winter.js insetOutline). */
+/** The outline [[x, z], ...] moved d inwards along every edge (v1 winter.js insetOutline). */
 function insetOutline(pts: readonly Vec2[], d: number): Vec2[] {
   const n = pts.length;
   let area = 0;

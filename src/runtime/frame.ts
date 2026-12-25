@@ -1,5 +1,5 @@
 // The viewer's pure frame helpers, Node-safe: the home view, the camera's sync with OrbitControls,
-// the fling and its coast, the frame step. Ported from house3d/house3d.js with its cases.
+// the fling and its coast, the frame step. Ported from v1 house3d/house3d.js with its cases.
 import { PerspectiveCamera, Vector3 } from 'three';
 
 const D2R = Math.PI / 180;

@@ -20,7 +20,7 @@ export function bakeChain(geo: BufferGeometry, ...chain: Matrix4[]): BufferGeome
   return geo.applyMatrix4(m);
 }
 
-/** A level outline [[x, z], ...] with holes, from y0 up to y1 (future.js slab). */
+/** A level outline [[x, z], ...] with holes, from y0 up to y1 (v1 future.js slab). */
 export function slab(pts: readonly Pt[], holes: readonly (readonly Pt[])[], y0: number, y1: number): BufferGeometry {
   const sh = new Shape(pts.map(([x, z]) => new Vector2(x, z)));
   holes.forEach((h) => sh.holes.push(new Path(h.map(([x, z]) => new Vector2(x, z)))));

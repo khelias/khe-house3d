@@ -1,5 +1,5 @@
 // The house model's types, hand-written to match schema/house3d.schema.json and what
-// scripts/house3d_model.py accepts. Plain tuples, no three.js: the core runs anywhere.
+// v1 house3d_model.py accepted. Plain tuples, no three.js: the core runs anywhere.
 // Optional keys are optional, not `| undefined` (exactOptionalPropertyTypes).
 
 export type Vec2 = readonly [number, number];
@@ -274,7 +274,7 @@ export interface Surroundings {
   roads: { outline: Vec2[]; holes?: Vec2[][] }[];
 }
 
-/** The merged model house3d_model.py's merge() gives (layers geometry, rooms, private, showcase, surroundings). */
+/** The merged model mergeLayers() gives (layers geometry, rooms, private, showcase, surroundings). */
 export interface HouseModel {
   units?: string;
   axes?: string;

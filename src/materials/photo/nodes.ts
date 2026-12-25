@@ -49,7 +49,7 @@ const GRADE = {
   // the grade itself is deeper and greener to carry that look
   saturation: 1.15, value: 0.62, night: { grey: [0.8, 0.9, 1.05], toward: 0.4, darker: 0.4 },
 } as const;
-/** Päris's lawn mottle depth (kit.js): its map runs from 1 - MOTTLE_DEPTH to 1. */
+/** Päris's lawn mottle depth (v1 kit.js): its map runs from 1 - MOTTLE_DEPTH to 1. */
 const MOTTLE_DEPTH = 0.16;
 
 /**

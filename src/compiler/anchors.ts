@@ -1,5 +1,5 @@
 // The night lights' anchors, from the model alone: the tub's blue light, the festoon's warm point
-// lights and the pergola modules' spots (house3d/scene/layers/future.js, pergola.js). Same
+// lights and the pergola modules' spots (v1 house3d/scene/layers/future.js, pergola.js). Same
 // numbers as v1; the runtime decides how many become real lights.
 import { Matrix4, QuadraticBezierCurve3, Vector3 } from 'three';
 import { TUB_HEIGHTS, type HouseModel } from '../core/index.js';

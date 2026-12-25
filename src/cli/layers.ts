@@ -1,4 +1,4 @@
-// A house file's layers read the way scripts/house3d_model.py does (read_layers, merge,
+// A house file's layers read the way v1 house3d_model.py does (read_layers, merge,
 // card_model, with_room_names), on the tokenised tree of pyjson.ts so the output keeps what Python's
 // json.dumps would write; and the same file read for checking (JSON.parse) in `readPlain`.
 import { readFileSync } from 'node:fs';

@@ -27,17 +27,17 @@ const FLOOR_GLOW = 0.55;
 const GLASS_GLOW = 1.4;
 const LIT_GLASS = 0.8;
 const FLOOR_CLASSES = new Set(['planks', 'tiles', 'pavers']);
-// the festive lights' sprites (winter.js): an LED's alpha is 1 in the middle, 0.9 at 0.35 of its radius and 0 at the edge, and it is
+// the festive lights' sprites (v1 winter.js): an LED's alpha is 1 in the middle, 0.9 at 0.35 of its radius and 0 at the edge, and it is
 // 0.05 / 0.11 of its night size by day (its driver's 0.35 by day to 1 at night), and 0.11 / 0.45 of its halo's quad; a halo's is 0.9,
 // 0.35 at 0.3 and 0, at 0.13 of the LED's colour by night
 export const LED_DAY_LEVEL = 0.35;
 const LED_DAY_SIZE = 0.05 / 0.11, LED_SIZE = 0.11 / 0.45, HALO_LEVEL = 0.13, LED_CORE = 0.35, LED_CORE_LEVEL = 0.9, HALO_PEAK = 0.9, HALO_CORE = 0.3, HALO_CORE_LEVEL = 0.35;
 // v1's car lamp sprite (car.js): 1 in the middle, 0.4 at 0.3 of its radius, 0 at the edge. v1 added every light sprite to the frame
 // in sRGB and v2 adds in linear colour, where a faint tail lifts into a wide flat disc, so these gradients are taken toward linear:
-// the car's lamp fully (2.2), the wall lamps' halos, pools and cones (lights.js) and the bulbs' halos less (1.7), judged by eye
+// the car's lamp fully (2.2), the wall lamps' halos, pools and cones (v1 lights.js) and the bulbs' halos less (1.7), judged by eye
 // against v1's pictures, since v1's light also sat on a lit wall
 const LAMP_CORE = 0.3, LAMP_CORE_LEVEL = 0.4, LAMP_GAMMA = 2.2, SOFT_GAMMA = 1.7;
-// a light-string bulb's halo sprite (future.js): 1 in the middle, 0.45 at 0.3 of its radius, 0 at the edge
+// a light-string bulb's halo sprite (v1 future.js): 1 in the middle, 0.45 at 0.3 of its radius, 0 at the edge
 const BULB_CORE = 0.3, BULB_CORE_LEVEL = 0.45;
 // v1's hot tub water at night (future.js blueWater): brightest in the middle, a deeper and darker blue towards the walls, as
 // shares of the role's colour halfway out and at the wall

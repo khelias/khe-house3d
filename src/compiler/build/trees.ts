@@ -1,4 +1,4 @@
-// The trees layer (house3d/scene/layers/trees.js): each tree's crown as a clump of soft lobes,
+// The trees layer (v1 house3d/scene/layers/trees.js): each tree's crown as a clump of soft lobes,
 // its trunk and, for an apple or a maple, its forked branches. With a foliage tier (a theme that
 // draws cards, v1's Foto) the crown is a dark body at CROWN_SHRINK under leaf cards in summer, and
 // forked branches (every season, in place of the struts) carry twig cards in winter. The winter
@@ -20,7 +20,7 @@ const KINDS: Record<string, Habit> = {
   apple: { rings: [[1, 0.36, 0, 0.62], [6, 0.1, 0.46, 0.5], [3, -0.38, 0.3, 0.5]], jitter: 0.1, branches: 3 },
   birch: { rings: [[1, 0.55, 0, 0.44], [4, 0.3, 0.5, 0.4], [4, -0.12, 0.52, 0.42], [3, -0.55, 0.38, 0.38]], jitter: 0.16, branches: 0 },
 };
-// winter's cap on each lobe that reaches into the crown's upper third (winter.js lobeCaps), a cap LOBE_CAP from its top
+// winter's cap on each lobe that reaches into the crown's upper third (v1 winter.js lobeCaps), a cap LOBE_CAP from its top
 const LOBE_CAP = 0.95;
 const LOBE_DETAIL = 2, SHADE_LOW = 0.72, SHADE_INNER = 0.9, TRUNK_SIDES = 8, BODY_LIGHT = 0.6;
 

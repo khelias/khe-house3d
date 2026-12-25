@@ -1,4 +1,4 @@
-// The interior layer (house3d/scene/layers/interior.js, lit branch): oak skirting and a soft shade
+// The interior layer (v1 house3d/scene/layers/interior.js, lit branch): oak skirting and a soft shade
 // on the floor along every wall face that has a house room of its storey in front of it, and the
 // furniture (interior-furniture.ts). v1 instances the skirting, shade and furniture; here each
 // instance is one baked part. Skirting and the shade are decor: the simple style draws neither;
@@ -38,11 +38,11 @@ export function buildInterior(ctx: BuildContext): Part[] {
   const { parts, add } = sink('interior');
   const rooms = model.rooms ?? [];
   const floorOf = (s: number): number => st.list[s]?.floor ?? 0;
-  // building.js's inRoom
+  // v1 building.js's inRoom
   const inRoom = (x: number, z: number, level: number): boolean =>
     rooms.some((r) => ctx.levelOf(r) === level && r.floor !== 'paving' && r.rects.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1));
 
-  // a wall's frame: its group transform in building.js (local +x along the wall, +z is plan (-uz, ux))
+  // a wall's frame: its group transform in v1 building.js (local +x along the wall, +z is plan (-uz, ux))
   const frames: WallFrame[] = (model.walls ?? []).map((w) => {
     const dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L;
     const m = new Matrix4().compose(new Vector3(w.a[0], 0, w.a[1]), new Quaternion().setFromAxisAngle(Y, Math.atan2(-uz, ux)), ONE);
@@ -81,7 +81,7 @@ export function buildInterior(ctx: BuildContext): Part[] {
   frames.forEach((f) => {
     const { w, L, ux, uz } = f;
     if (w.finish === 'panel') return;
-    // a wall stands up to the lower of its top and its cut (building.js)
+    // a wall stands up to the lower of its top and its cut (v1 building.js)
     const cut = cutOf(ctx, w), wallTop = ctx.roof.topFn(w.top);
     const top = (u: number): number => (cut ? Math.min(cut, wallTop(w.a[0] + ux * u, w.a[1] + uz * u)) : wallTop(w.a[0] + ux * u, w.a[1] + uz * u));
     if (Math.abs(top(0) - top(L)) >= 0.005) return;

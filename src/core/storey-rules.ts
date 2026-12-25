@@ -1,6 +1,7 @@
-// More of scripts/house3d_model.py's validate(): the storeys' cuts against the floors over them, a
+// More of v1 house3d_model.py's validate(): the storeys' cuts against the floors over them, a
 // room below ground inside the ground storey's box, and geometry.fixtures' places (in a room, between
-// the storey's floor and cut, with its back against a wall face). Python stays the reference.
+// the storey's floor and cut, with its back against a wall face). The mutation test holds them to
+// that validator's frozen verdicts.
 import type { Report } from './geometry-rules.js';
 import { isObj, isRect, list } from './rule-util.js';
 import type { Obj } from './rule-util.js';
@@ -19,7 +20,7 @@ interface Storey {
   cut: number;
 }
 
-/** house3d_model.storeys(): each storey's floor and cut, absolute, from levels that are usable (else one storey). */
+/** v1 house3d_model.storeys(): each storey's floor and cut, absolute, from levels that are usable (else one storey). */
 export function storeysPy(model: Obj, floors: readonly number[]): { ground: number; list: Storey[] } {
   const ground = Math.max(0, floors.indexOf(0));
   const ceiling = isNum(model.ceiling) ? model.ceiling : 0;
@@ -85,7 +86,7 @@ function fixtureRules(model: Obj, { ground, st, rooms, roofHeight, roofs }: Fixt
   const levelOf = levelIn(ground);
   const walls = list(model.walls).filter(isObj).filter((w) => isPoint(w.a) && isPoint(w.b) && isNum(w.t) && w.t > 0) as (Obj & { a: number[]; b: number[]; t: number })[];
 
-  /** house3d_model.item_level for a fixture: its level, else the room under it whose floor is at or below its y. */
+  /** v1 house3d_model.item_level for a fixture: its level, else the room under it whose floor is at or below its y. */
   const itemLevel = (f: Obj, pos: readonly number[]): number => {
     if (typeof f.level === 'number' && Number.isInteger(f.level)) return f.level;
     const [x = 0, y0 = 0, z = 0] = pos, eps = 0.01;

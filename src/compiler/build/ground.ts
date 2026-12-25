@@ -1,4 +1,4 @@
-// The ground layer (house3d/scene/layers/ground.js): the lawn over the lot and the plane round it
+// The ground layer (v1 house3d/scene/layers/ground.js): the lawn over the lot and the plane round it
 // ('outside'), both leaving the pit of the storeys below the ground open, and with the high foliage
 // tier the grass tufts along the edges of what stands on the lawn. No night or snow tint: those are a theme's.
 import { PlaneGeometry, type BufferGeometry } from 'three';

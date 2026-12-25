@@ -1,11 +1,11 @@
 # House 3D test fixture
 
 A made-up house in the shape of the real model (khe-meta `house/house-model.md`), for
-`tests/house3d/` and the public demo at khe.ee/ha/ (khe-home-assistant's `house3d-build.py --demo`). Nothing
+the engine's tests and khe-home-assistant's. Nothing
 here describes a real place: the names are invented, the device entity ids start with `test_`,
 and the georeference points nowhere. Every device, car, future item and surroundings coordinate
 has three decimals ending in an odd digit, so the fixture's own privacy scan cannot match numbers
-in the vendored three.js.
+in the bundled three.js.
 
 A one-storey courtyard house on a 42 x 34 m lot, the street on its west side and +x about
 north. Three wings stand round a courtyard open to the south, each under a shed roof falling
