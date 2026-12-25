@@ -1,76 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended",
-    "security:minimumReleaseAgeNpm"
-  ],
-  "labels": [
-    "dependencies"
-  ],
-  "timezone": "Europe/Tallinn",
-  "schedule": [
-    "every weekend"
-  ],
-  "dependencyDashboard": {
-    "enabled": true
-  },
-  "prConcurrentLimit": 5,
-  "pinDigests": true,
-  "platformAutomerge": true,
-  "packageRules": [
-    {
-      "description": "Major updates need manual review",
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "dependencyDashboardApproval": true,
-      "labels": [
-        "dependencies",
-        "breaking"
-      ]
-    },
-    {
-      "description": "Automerge GitHub Actions non-major updates",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "automerge": true
-    },
-    {
-      "description": "Automerge GitHub Actions digest and pin updates; npm packages stay manual",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchUpdateTypes": [
-        "digest",
-        "pin"
-      ],
-      "automerge": true
-    },
-    {
-      "description": "Actions releases wait three days. Pins have no release date and are left out.",
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchUpdateTypes": [
-        "major",
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "minimumReleaseAge": "3 days"
-    },
-    {
-      "description": "A ruff release waits three days, since CI installs and runs it",
-      "matchDatasources": [
-        "pypi"
-      ],
-      "minimumReleaseAge": "3 days"
-    }
+    "github>khelias/khe-workspace//renovate-presets/base.json",
+    "security:minimumReleaseAgeNpm",
+    "github>khelias/khe-workspace//renovate-presets/guards.json"
   ],
   "customManagers": [
     {
@@ -84,6 +17,22 @@
       ],
       "depNameTemplate": "ruff",
       "datasourceTemplate": "pypi"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "A ruff release waits three days, since CI installs and runs it",
+      "matchDatasources": [
+        "pypi"
+      ],
+      "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "Only Actions automerge here: npm packages and the ruff pin stay manual.",
+      "matchManagers": [
+        "!github-actions"
+      ],
+      "automerge": false
     }
   ]
 }
