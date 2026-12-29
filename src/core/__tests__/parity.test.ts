@@ -13,7 +13,7 @@ import { FIXTURES, close, fixturePath, fixtureText, python } from './helpers.js'
 
 type Fn = (...args: any[]) => any;
 // v1's house3d.js, scene/sun.js, scene/layers/building.js and scene/layers/future.js, frozen
-const [v1, sun1, building1, future1] = [frozenModule(), frozenModule(), frozenModule(), frozenModule()] as [Record<string, Fn>, Record<string, Fn>, Record<string, Fn>, Record<string, Fn>];
+const [v1, sun1, building1, future1] = [frozenModule('house3d'), frozenModule('sun'), frozenModule('building'), frozenModule('future')] as [Record<string, Fn>, Record<string, Fn>, Record<string, Fn>, Record<string, Fn>];
 
 const worst = { value: 0, where: '' };
 /** v1's and v2's answers on separate copies of the input: they agree, and neither changed it. */
@@ -202,7 +202,9 @@ describe('the sun', () => {
   });
   test('season and PV output', () => {
     for (const [y, mo, d] of [[2026, 9, 31], [2026, 10, 1], [2026, 2, 31], [2026, 3, 1], [2027, 0, 1], [2026, 11, 31]] as const) {
+      // local noon, the asked day in any zone, so its frozen question is the day, the same in every zone
       const t = new Date(y, mo, d, 12);
+      t.toJSON = () => `${y}-${mo + 1}-${d} noon`;
       agree(`seasonOn ${t.toDateString()}`, v1.seasonOn!(t), core.seasonOn(t));
       agree(`seasonWindow ${t.toDateString()}`, v1.seasonWindow!(t), core.seasonWindow(t));
     }
@@ -226,8 +228,7 @@ describe('privacy scan against house3d_viewer.py --scan', () => {
   };
 
   /** What the Python scan reports for a model file over a text, as sorted "line: label" strings. */
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const pythonScan = (modelFile: string, text: string): string[] => frozen<string[]>();
+  const pythonScan = (modelFile: string, text: string): string[] => frozen<string[]>(['pythonScan', modelFile, text]);
   const tsScan = (model: HouseModel, text: string) => core.scanTextForPrivateData(model, text).map((h) => `${h.line}: ${h.label}`).sort();
 
   // a variant of the one-storey house whose georef origins end in .5, one above an odd whole metre and one above an even,

@@ -10,8 +10,8 @@ import { cli, distFolder, realHouse, tmp } from './helpers.js';
 const REAL = realHouse();
 
 /** house3d_viewer.py's exit code and stdout for a command line, frozen, with the planted folder's path, which changes each run, kept as <TMP>. */
-function pyViewer(_args: string[], tmpDir = ''): { code: number; out: string } {
-  const got = frozen<{ code: number; out: string }>();
+function pyViewer(args: string[], tmpDir = ''): { code: number; out: string } {
+  const got = frozen<{ code: number; out: string }>(['pyViewer', args]);
   return { code: got.code, out: tmpDir ? got.out.replaceAll('<TMP>', tmpDir) : got.out };
 }
 
@@ -85,8 +85,7 @@ describe('scan', () => {
 describe('viewer', () => {
   const build = async (model: string, dir = tmp('viewer')) => ({ dir, r: await cli(['viewer', model, dir]) });
   // house3d_viewer.build()'s model.json (the engine's copy left out), frozen
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const pyModelJson = (model: string): string => frozen<string>();
+  const pyModelJson = (model: string): string => frozen<string>(['pyModelJson', model]);
 
   test.each(FIXTURES)('%s: the folder holds the viewer, the assets and the public model, and the scan is clean', async (name) => {
     // the made-up houses carry a devices layer by design, so the scan finds it nowhere in the output

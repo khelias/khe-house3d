@@ -13,8 +13,7 @@ export const fixtureText = (name: string): string => readFileSync(fixturePath(na
  * the Python scripts were here, frozen (frozen.ts). The snippet and input say what was asked; the answer is read back
  * in order.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export const python = <T>(snippet: string, input: unknown = null): T => frozen<T>();
+export const python = <T>(snippet: string, input: unknown = null): T => frozen<T>(['python', snippet, input]);
 
 export const TOL = 1e-9;
 

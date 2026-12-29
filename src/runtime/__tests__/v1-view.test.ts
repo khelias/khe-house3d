@@ -11,7 +11,7 @@ import { sunAt } from '../viewer.js';
 
 type Fn = (...args: any[]) => any;
 // v1's house3d.js and scene/sun.js, frozen
-const [v1, sun1] = [frozenModule(), frozenModule()] as [Record<string, Fn>, Record<string, Fn>];
+const [v1, sun1] = [frozenModule('house3d'), frozenModule('sun')] as [Record<string, Fn>, Record<string, Fn>];
 
 const FIXTURES = ['fixture-model.md', 'fixture-demo.md', 'fixture-twostorey.md', 'fixture-storeys.md'];
 const text = (name: string) => readFileSync(new URL(`../../../tests/house3d/${name}`, import.meta.url), 'utf-8');

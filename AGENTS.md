@@ -40,8 +40,10 @@ A fourth theme, `baked`, draws a one-storey house from light baked in Blender, o
   `frozen.ts`, each test's answers in the order it asked), and
   `src/compiler/__tests__/v1-stats.json` and `v1-uvs.json`, v1's counts per fixture,
   style and layer and its UV densities. They cannot be recorded again, and they are handed
-  out by position: a test that asks more than it did gets no answer, one that asks
-  something else in the same place gets the old answer.
+  out by position: a test that asks more than it did gets no answer, and one that asks
+  something else in the same place fails, by the questions' hashes beside each store
+  (`*.questions.json.gz`; `FROZEN_QUESTIONS=record npx vitest run` adds those of a test the
+  file lacks and checks the rest), and so does one that asks fewer.
 - `npm run dev:build -- --outDir DIR --emptyOutDir` bundles `dev/compiled.html`,
   a laptop-only page that compiles a fixture and shows it in Simple, Päris or
   Foto, day or dusk (orbit, fade each band, switch groups, read the counts);
