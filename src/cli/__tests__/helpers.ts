@@ -60,5 +60,4 @@ export function realHouse(): string | undefined {
 }
 
 /** Python's stdout (text, not parsed) for a snippet run with scripts/ importable, when the scripts were here: frozen. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export const pythonText = (snippet: string, args: string[] = [], input = ''): string => frozen<string>();
+export const pythonText = (snippet: string, args: string[] = [], input = ''): string => frozen<string>(['pythonText', snippet, args, input]);
