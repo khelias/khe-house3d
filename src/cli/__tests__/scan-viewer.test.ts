@@ -59,7 +59,7 @@ describe('scan', () => {
   test.each(cases)('%s: same lines and exit code as the Python scan', async (_, flags, paths) => {
     const want = pyViewer(['--scan', ...flags, MODEL, ...paths], dir);
     const got = await cli(['scan', ...flags, MODEL, ...paths]);
-    expect(got.out).toBe(want.out);
+    expect(got.out.replaceAll('\\', '/')).toBe(want.out.replaceAll('\\', '/'));
     expect(got.code).toBe(want.code);
   });
 

@@ -12,7 +12,7 @@ try {
   execFileSync('npm', ['pack', '--pack-destination', tmp, '--silent'], { stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32' });
   const tgz = readdirSync(tmp).find((f) => f.endsWith('.tgz'));
   if (!tgz) throw new Error('npm pack wrote no tarball');
-  execFileSync('tar', ['-xzf', join(tmp, tgz), '-C', tmp]);
+  execFileSync('tar', ['-xzf', tgz], { cwd: tmp });
   rmSync(out, { recursive: true, force: true });
   execFileSync('node', [join(tmp, 'package', 'dist', 'cli.js'), 'viewer', 'tests/house3d/fixture-demo.md', out], { stdio: 'inherit' });
 } finally {

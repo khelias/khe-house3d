@@ -15,7 +15,7 @@ const counters = new Map<string, number>();
 function fileOf(): string {
   const test = expect.getState().testPath;
   if (!test) throw new Error('frozen values are read from a test file');
-  return `${ROOT}src/core/__tests__/frozen/${relative(ROOT, test).replace(/^src\//, '').replace(/\.test\.ts$/, '').replaceAll('/', '.')}.json.gz`;
+  return `${ROOT}src/core/__tests__/frozen/${relative(ROOT, test).replaceAll('\\', '/').replace(/^src\//, '').replace(/\.test\.ts$/, '').replaceAll('/', '.')}.json.gz`;
 }
 
 function storeOf(file: string): Store {
