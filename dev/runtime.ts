@@ -5,7 +5,7 @@
 // &quality=low (the light tier the HA card gives a phone or tablet) &model=<url> (a model file served beside the page in place of the fixture, for a
 // measurement on a real house on the laptop; never commit one)
 import { Raycaster, Vector2, type Mesh } from 'three';
-import { TimestampQuery } from 'three/webgpu';
+import { GPUTimer } from 'three/webgpu';
 import { createViewer, type LiveViewer, type SeasonChoice, type ThemeName } from '../src/runtime/index.js';
 import yard from '../tests/house3d/baked-yard.md?raw';
 import demo from '../tests/house3d/fixture-demo.md?raw';
@@ -63,7 +63,6 @@ async function show(): Promise<void> {
     warmUp: query.get('nowarm') !== '1',
     governor: query.get('governor') !== '0',
     reduceMotion: query.get('instant') === '1',
-    trackTimestamp: query.get('timestamps') === '1',
     ...(query.has('clustered') && { clustered: query.get('clustered') === '1' }),
     ...(padLights !== undefined && { padLights }),
     onProgress: (d) => order.push(`p:${d}`),
@@ -162,6 +161,38 @@ const median = (xs: readonly number[]): number | null => {
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 };
 
+// GPUTimer starts/stops WebGL2 TIME_ELAPSED_EXT immediately on begin()/end(), so it must bracket renderer.render() synchronously
+function armGpuTimer(v: LiveViewer, timer: GPUTimer): { read: () => Promise<number | null>; disarm: () => void } {
+  const { renderer } = v;
+  const own = Object.getOwnPropertyDescriptor(renderer, 'render');
+  const orig = renderer.render.bind(renderer);
+  let pending: Promise<{ delta: number } | null> | null = null;
+  let armed = true;
+  const disarm = (): void => {
+    if (!armed) return;
+    armed = false;
+    if (own) Object.defineProperty(renderer, 'render', own);
+    else delete (renderer as { render?: unknown }).render;
+  };
+  renderer.render = (scene, camera) => {
+    disarm();
+    timer.begin();
+    try {
+      return orig(scene, camera);
+    } finally {
+      pending = timer.end().catch(() => null);
+    }
+  };
+  return {
+    disarm,
+    read: async () => {
+      disarm();
+      const res = await pending;
+      return res && Number.isFinite(res.delta) ? res.delta : null;
+    },
+  };
+}
+
 async function measureFrames(count: number, warm = 10): Promise<{ medianRafMs: number | null; medianGpuMs: number | null; rafMs: number[]; gpuMs: number[] }> {
   const v = viewer;
   if (!v) throw new Error('viewer not ready');
@@ -177,11 +208,18 @@ async function measureFrames(count: number, warm = 10): Promise<{ medianRafMs: n
     rafMs.push(at - prev);
     prev = at;
   }
+  const timer = new GPUTimer(v.renderer);
   const gpuMs: number[] = [];
   for (let i = 0; i < count; i++) {
-    await stepRaf();
-    const gpu = await v.renderer.resolveTimestampsAsync(TimestampQuery.RENDER).catch(() => undefined);
-    if (typeof gpu === 'number' && Number.isFinite(gpu) && gpu > 0) gpuMs.push(gpu);
+    const shot = armGpuTimer(v, timer);
+    try {
+      await stepRaf();
+    } catch (e) {
+      shot.disarm();
+      throw e;
+    }
+    const gpu = await shot.read();
+    if (gpu !== null && gpu > 0) gpuMs.push(gpu);
   }
   return { medianRafMs: median(rafMs), medianGpuMs: median(gpuMs), rafMs, gpuMs };
 }
@@ -189,14 +227,21 @@ async function measureFrames(count: number, warm = 10): Promise<{ medianRafMs: n
 async function measureNextFrame(action?: () => void): Promise<{ frameMs: number; gpuMs: number | null }> {
   const v = viewer;
   if (!v) throw new Error('viewer not ready');
+  const timer = new GPUTimer(v.renderer);
   await new Promise<number>((res) => requestAnimationFrame(res));
+  const shot = armGpuTimer(v, timer);
   const t0 = performance.now();
-  action?.();
-  v.invalidate();
-  await new Promise<number>((res) => requestAnimationFrame(res));
-  const frameMs = performance.now() - t0;
-  const gpu = await v.renderer.resolveTimestampsAsync(TimestampQuery.RENDER).catch(() => undefined);
-  return { frameMs, gpuMs: typeof gpu === 'number' && Number.isFinite(gpu) ? gpu : null };
+  let frameMs: number;
+  try {
+    action?.();
+    v.invalidate();
+    await new Promise<number>((res) => requestAnimationFrame(res));
+    frameMs = performance.now() - t0;
+  } catch (e) {
+    shot.disarm();
+    throw e;
+  }
+  return { frameMs, gpuMs: await shot.read() };
 }
 
 // what is under a screen point (CSS px of the view): the compiled batch's class and the hit's height, for the studio comparison
