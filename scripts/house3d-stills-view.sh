@@ -1,4 +1,4 @@
-# Sourced by house3d-stills.sh and house3d-bake-light.sh, after their arguments, with $model, $outdir
+# Sourced by house3d-stills.sh, house3d-bake-light.sh and house3d-car.sh, after their arguments, with $model
 # and $me (the messages' prefix) set: checks the tools, builds the package and fills $tmp/view with
 # the card's model, Foto's assets and the export page. Sets root, blender, tmp, cli and hash.
 # shellcheck shell=bash
@@ -19,7 +19,7 @@ if [ ! -d "$root/node_modules" ]; then
 fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$outdir" "$tmp/view"
+mkdir "$tmp/view"
 (cd "$root" && npm run build --silent) >"$tmp/build.log" 2>&1 || {
   cat "$tmp/build.log" >&2
   exit 1

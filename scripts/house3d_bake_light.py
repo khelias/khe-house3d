@@ -780,20 +780,7 @@ class Bake:
             for ob in obs:
                 if "UV" not in ob.data.uv_layers:
                     ob.data.uv_layers.new(name="UV")
-            bpy.ops.object.select_all(action="DESELECT")
-            for ob in obs:
-                ob.select_set(True)
-            bpy.context.view_layer.objects.active = obs[0]
-            if len(obs) > 1:
-                bpy.ops.object.join()
-            ob = obs[0]
-            ob.name = name
-            bm = bmesh.new()
-            bm.from_mesh(ob.data)
-            bmesh.ops.triangulate(bm, faces=bm.faces)
-            bm.to_mesh(ob.data)
-            bm.free()
-            self.parts[name] = [ob]
+            self.parts[name] = [self.merge(name, obs)]
         self.baked = [n for n in self.parts if not n.startswith("glass-") and n != "backdrop"]
         for name in self.baked:
             ob, t0 = self.parts[name][0], time.time()
@@ -804,15 +791,34 @@ class Bake:
             if name == "floor":
                 self.flat_uv(ob, lm)
                 continue
-            bpy.ops.object.mode_set(mode="EDIT")
-            bpy.ops.mesh.select_all(action="SELECT")
-            bpy.ops.uv.smart_project(
-                angle_limit=math.radians(66), island_margin=0.0006, area_weight=0,
-                correct_aspect=False, scale_to_bounds=False,
-            )  # fmt: skip
-            bpy.ops.object.mode_set(mode="OBJECT")
+            self.unwrap(angle_limit=math.radians(66), island_margin=0.0006)
             tris = len(ob.data.polygons)
             print(f"house3d-bake: {name} {tris} tris, unwrapped in {time.time() - t0:.0f} s")
+
+    def merge(self, name, obs):
+        bpy.ops.object.select_all(action="DESELECT")
+        for ob in obs:
+            ob.select_set(True)
+        bpy.context.view_layer.objects.active = obs[0]
+        if len(obs) > 1:
+            bpy.ops.object.join()
+        ob = obs[0]
+        ob.name = name
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bm.to_mesh(ob.data)
+        bm.free()
+        return ob
+
+    def unwrap(self, **options):
+        """Lays the active object's faces out on its active uv layer."""
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(
+            area_weight=0, correct_aspect=False, scale_to_bounds=False, **options
+        )
+        bpy.ops.object.mode_set(mode="OBJECT")
 
     def flat_uv(self, ob, layer):
         """The floor's uv is its plan, so the engine can fade it out round its middle."""

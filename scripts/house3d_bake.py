@@ -9,12 +9,10 @@ house3d_bake_light.py says what EXPORT, MODEL_JSON, ROOF_JSON and OUTDIR hold.
 
 import json
 import sys
-from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from house3d_bake_light import Bake
-from house3d_bake_seasons import SeasonBake
+from house3d_bake_seasons import bake_for
 
 HOLDS = ("future", "surroundings")
 
@@ -34,8 +32,7 @@ def main(argv):
     if "surroundings" in holds and not (model.get("surroundings") or {}).get("buildings"):
         sys.exit("house3d-bake: --with surroundings, but the model has no neighbouring buildings")
     season = opt.get("--season", "winter")
-    bake = Bake if season == "winter" else partial(SeasonBake, season)
-    b = bake(
+    b = bake_for(season)(
         export,
         model,
         roofs,

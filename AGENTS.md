@@ -148,6 +148,10 @@ A fourth theme, `baked`, draws a one-storey house from light baked in Blender, o
   as `check.sh`, which rebuilds the `dist/` it reads. A real house's bake is private. The picture tests'
   sets, `tests/pictures/baked-demo/` and `baked-demo-summer/` (`--season summer`), are the made-up house at `--res 256 --samples 64 --trees off`,
   and `baked-yard-summer/` is `tests/house3d/baked-yard.md` with `--season summer --with future,surroundings` besides.
+- `bash scripts/house3d-car.sh MODEL SETDIR OUTDIR CAR.py [SAMPLES]` copies a finished set into OUTDIR with a
+  drawn car in place of the plain one (ADR-003 point 9), a minute a set, where and as the bake runs. The export
+  now and then ends in "Failed to fetch": run it again. `house3d_demo_car.py` is the made-up house's car, and
+  run in Blender by itself it renders studio pictures of it.
 
 ## Layout
 
@@ -165,7 +169,8 @@ scripts/           check.sh, the package build's helpers (pack-assets.mjs, the
                    house3d-stills.vite.mjs), house3d-stills-view.sh (the set-up
                    the bake shares) and house3d_stills.py (the winter stills, in
                    Blender), house3d-bake-light.sh with house3d_bake.py,
-                   house3d_bake_light.py and house3d_bake_seasons.py
+                   house3d_bake_light.py and house3d_bake_seasons.py, house3d-car.sh
+                   with house3d_car_swap.py and house3d_demo_car.py
 assets/            Foto's CC0 textures as KTX2 and models as glTF, their sources in
                    sources.json
 tests/house3d/     made-up houses: the test houses (fixture-model.md, the

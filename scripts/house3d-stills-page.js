@@ -2,7 +2,7 @@
 // beside it bundles it with the runtime and three.js into the view folder as stills.js). It mounts
 // the model as the HA card's tablet hero does and writes the live scene out for
 // scripts/house3d_stills.py:
-//   scene.json  meshes (offsets into scene.bin; their group, lift band and mover), materials, textures, the camera, the home view
+//   scene.json  meshes (offsets into scene.bin; their group, lift band and mover), materials, textures, the camera, the home view, where the car parks
 //   scene.bin   positions, normals, uvs, colours, indices (float32/uint32)
 //   tex<i>.png  each photograph read back from the GPU and each procedural pattern drawn, top row first
 //   lights.json the winter layer's LEDs and the luminaires' halo centres
@@ -253,7 +253,8 @@ export async function exportScene(viewer, put, layers = []) {
   await put('scene.json', JSON.stringify({
     meshes, materials, textures,
     camera: { fov: camera.fov, aspect: camera.aspect, matrix: Array.from(camera.matrixWorld.elements) },
-    home: viewer.homeCamera()
+    home: viewer.homeCamera(),
+    car: compiled.movers.find(m => m.id === 'car') // where it parks: its pivot and yaw
   }));
   const lights = { leds: ledsOf(drawn), roofLeds: ledsOf(drawn.filter(o => o.userData.group === 'icicles')), lamps: lampsOf(model), ...(layers.includes('future') && { future: futureOf(model) }) };
   await put('lights.json', JSON.stringify(lights));

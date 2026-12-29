@@ -52,6 +52,13 @@ and turned at 60 frames a second, with path-traced light from every side.
    festive LEDs, for a snowless December; no flakes fall there. The engine's two seasons stay: it answers
    `summer` for the three and `winter` for `bare`. A consumer that
    has no set for a season draws another theme.
+9. **A drawn car takes the plain one's place in a finished set** (2026-12-30,
+   `scripts/house3d-car.sh`), so a house need not be baked again for it. The car
+   is a Blender file of its owner's: the made-up house's is
+   `house3d_demo_car.py`, a real household's stays out of this repo. It keeps to
+   the model's `car.profile`, which still places the lamps' glows, the tap and
+   the plain car of the other themes. It is baked as seen from about the page's
+   first view, mirrored light included, so its shine does not move with the camera.
 
 ## Alternatives considered
 

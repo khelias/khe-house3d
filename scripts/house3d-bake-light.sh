@@ -43,6 +43,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 me=house3d-bake
 [ -n "$look" ] || command -v basisu >/dev/null || { echo "$me: no basisu (Homebrew basis_universal)" >&2; exit 1; }
 . "$here/house3d-stills-view.sh"
+mkdir -p "$outdir"
 # the plan is one lit floor under one lid
 python3 -I - "$tmp/view/model.json" <<'PY'
 import json, sys

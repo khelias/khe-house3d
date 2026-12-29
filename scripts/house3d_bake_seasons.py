@@ -151,6 +151,11 @@ def lawn(look):
     return m
 
 
+def bake_for(season):
+    """The class that bakes a season, to be called with Bake's arguments."""
+    return Bake if season == "winter" else functools.partial(SeasonBake, season)
+
+
 class SeasonBake(Bake):
     # grass and leaves look sour without it; snow hides that it is missing
     sheen = True

@@ -41,6 +41,7 @@ case $only in '' | clear | overcast) ;; *) usage ;; esac
 here=$(cd "$(dirname "$0")" && pwd)
 me=house3d-stills
 . "$here/house3d-stills-view.sh"
+mkdir -p "$outdir"
 engine=$(git -C "$root" rev-parse HEAD)
 # the engine rendered is the working tree's
 [ -z "$(git -C "$root" status --porcelain -- src schema assets package.json package-lock.json \
