@@ -1,6 +1,6 @@
 # ADR-003: A theme drawn from light baked ahead in Blender
 
-- **Status:** Accepted (2026-12-22), amended 2026-12-23: a set may hold the future layer and the neighbours (point 7), and there is one per season (point 8)
+- **Status:** Accepted (2026-12-22), amended 2026-12-23: a set may hold the future layer and the neighbours (point 7), and there is one per season (point 8); 2026-12-30: winter's day holds longer (point 8)
 - **Related:** [ADR-001](001-own-3d-engine.md) point 7, which this amends; [ADR-002](002-v2-compiled-typescript-webgpu-architecture.md)
 
 ## Context
@@ -52,6 +52,8 @@ and turned at 60 frames a second, with path-traced light from every side.
    festive LEDs, for a snowless December; no flakes fall there. The engine's two seasons stay: it answers
    `summer` for the three and `winter` for `bare`. A consumer that
    has no set for a season draws another theme.
+   In winter, `bare` too, the day holds until the sun is 3 degrees up (2026-12-30), not 8 as in the garden:
+   a December noon at 59 north is about 7, so the page would never be fully day.
 9. **A drawn car takes the plain one's place in a finished set** (2026-12-30,
    `scripts/house3d-car.sh`), so a house need not be baked again for it. The car
    is a Blender file of its owner's: the made-up house's is

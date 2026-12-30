@@ -19,7 +19,7 @@ less; v1's getters are methods here.
 | `options.onMarker`, `onRoom` (`null` on an empty tap), `onMode`, `onFeature`, `onCar`, `onSun`, `onLook`, `onHome`, `onBusy`, `onFirstFrame`, `onIdle` | the same names |
 | (none) | `options.onProgress(done)`, new in 0.2.1: how far the mount has got, `done` in 0..1, never down, from the stages it really runs (graphics, Foto's files, the scene build, the shader compiles, the warm draw) by their expected time; 1 comes just before `onFirstFrame`, and after a throw nothing comes (the no-graphics viewer reports 1 once) |
 | `setSun({lat, lon, bearing})` | `setSun(place)`, with the minute tick while live; `setSun(null)` gives the fixed sun back |
-| `sun` (`{alt, dir, time}` or null) | `sun()` |
+| `sun` (`{alt, dir, time}` or null) | `sun()`; `night()` is how far into the night the view is drawn, 0 by day to 1, for the colour of words laid over it |
 | `setTime(date \| null)`, `time` | `setTime(date \| null)`, `time()` |
 | the fixed sun's altitude, `options.sky` | `setSunAltitude(degrees)`, `options.sun` (degrees); `options.sky` is gone |
 | `setSky('clear' \| 'overcast' \| null)` | `setSky(...)`; also `options.weather` at the start |

@@ -9,9 +9,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { WebGPURenderer } from 'three/webgpu';
 import { compileScene, GROUND_BAND, GROUP_IDS, type CompiledScene, type GroupId, type Season } from '../compiler/index.js';
-import { gridBearing, homeBox, inRects, levelOf, loadModel, modelFrame, realLight, storeyName, storeysOf, sunDirection, sunPosition, type HouseModel, type Vec3 } from '../core/index.js';
-import { BakedTheme, LitTheme, PICK_LAYER, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type BakedSource, type Theme } from '../materials/index.js';
-import { createBakedRig } from './baked.js';
+import { gridBearing, homeBox, inRects, levelOf, loadModel, modelFrame, storeyName, storeysOf, sunDirection, sunPosition, type HouseModel, type Vec3 } from '../core/index.js';
+import { BakedTheme, LitTheme, PICK_LAYER, PhotoTheme, RealTheme, SimpleTheme, assembleScene, type AssembledScene, type BakedLoad, type BakedSource, type Theme } from '../materials/index.js';
+import { bakedNight, createBakedRig } from './baked.js';
 import { CarRig } from './car.js';
 import { createSnowfall, type Snowfall } from './snowfall.js';
 import { Flight, framePose, freeFrame, goalPose, poseOf, shiftCentre, type FlightGoal, type FreeFrame, type Inset, type Pose } from './flight.js';
@@ -183,6 +183,8 @@ export interface ViewerApi {
   setSun(place: SunPlace | null): void;
   /** The sun now, or null without a place. */
   sun(): SunNow | null;
+  /** How far into the night the view is drawn, 0 by day to 1: what words laid over it take their colour by. */
+  night(): number;
   /** The sun's altitude in degrees, on a fixed azimuth (the dev pages and the pictures), ignoring any place. */
   setSunAltitude(altitude: number): void;
   /** Fixes the time the sun is read at, or null for the clock. */
@@ -261,7 +263,7 @@ const LOOKS: Record<ThemeName, { files: boolean; fov: number; realLights: boolea
   baked: { files: true, fov: 21, realLights: false },
 };
 
-async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURenderer, overcast: boolean, first: { night: boolean; open: boolean }, onFile: ((settled: number, total: number) => void) | undefined): Promise<Theme> {
+async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURenderer, overcast: boolean, first: BakedLoad['first'], onFile: ((settled: number, total: number) => void) | undefined): Promise<Theme> {
   if (name === 'simple') return new SimpleTheme();
   if (name === 'real') return new RealTheme();
   if (!o.assets) throw new Error(`the ${name} theme needs options.assets, its assets base URL`);
@@ -289,7 +291,7 @@ function failedViewer(el: HTMLElement, message: string): FailedViewer {
   el.append(style, box);
   return {
     failed: true, layers: () => [], setLayer: noop, setCar: noop, carState: () => 'away', carScreen: () => null, setLevel: noop, setMode: noop, mode: () => 'roof', level: () => null, storeys: () => [],
-    view: () => ({ position: [0, 0, 0], target: [0, 0, 0] }), setSun: noop, sun: () => null, setSunAltitude: noop, setTime: noop, time: () => new Date(), setSeason: noop, season: () => 'summer', setSky: noop,
+    view: () => ({ position: [0, 0, 0], target: [0, 0, 0] }), setSun: noop, sun: () => null, night: () => 0, setSunAltitude: noop, setTime: noop, time: () => new Date(), setSeason: noop, season: () => 'summer', setSky: noop,
     setMarkers: noop, setRoomChips: noop, setSelection: noop, focusRoom: noop, setInset: noop, flyTo: noop, setTrail: noop, pick: () => ({ none: true }), reset: noop, homeCamera: () => null, snapshot: () => null, setPicture: () => Promise.resolve(false),
     busy: () => false, invalidate: noop, resize: noop, quality: () => ({ level: null, frameMs: 0 }),
     dispose() {
@@ -364,7 +366,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   const opensAt = options.level ?? (options.mode === 'open' ? 0 : null);
   let weather: Weather | null = options.weather ?? null, disposed = false;
   progress.begin('files');
-  const theme = await themeOf(themeName, options, renderer, needsOvercast(season0 === 'winter', weather), { night: realLight(options.sun ?? SKY_ALT.day).night > 0.5, open: opensAt !== null }, !options.onProgress ? undefined : (settled, total) => {
+  const theme = await themeOf(themeName, options, renderer, needsOvercast(season0 === 'winter', weather), { night: (season) => bakedNight(options.sun ?? SKY_ALT.day, season === 'winter') > 0.5, open: opensAt !== null }, !options.onProgress ? undefined : (settled, total) => {
     if (total === 0) progress.drop('files');
     else progress.set('files', settled / total);
   });
@@ -959,6 +961,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
       updateSun();
     },
     sun: () => (sunNow ? { ...sunNow, time: new Date(sunNow.time) } : null),
+    night: () => night,
     setSunAltitude(alt) {
       place = null;
       sunNow = null;

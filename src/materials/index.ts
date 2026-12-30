@@ -8,4 +8,4 @@ export { LIT_CLASSES, LIT_CLASS_OF, litClassOf } from './classes.js';
 export { PROP_KINDS, PhotoTheme, type SkyName } from './photo/index.js';
 export { sprite } from './tsl/util.js';
 export { DOOR_RED } from './finishes.js';
-export { BakedTheme, type BakedSource } from './baked/index.js';
+export { BakedTheme, type BakedLoad, type BakedSource } from './baked/index.js';

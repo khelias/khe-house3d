@@ -47,7 +47,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
-const load = (first = { night: false, open: false }): Promise<BakedTheme> => BakedTheme.load('set', { renderer: {} as WebGPURenderer, transcoder: 'basis/', first });
+const load = (first = { night: false, open: false }): Promise<BakedTheme> => BakedTheme.load('set', { renderer: {} as WebGPURenderer, transcoder: 'basis/', first: { ...first, night: () => first.night } });
 async function dressed(text = demo): Promise<{ theme: BakedTheme; scene: AssembledScene; model: ReturnType<typeof loadModel>; compiled: ReturnType<typeof compileScene> }> {
   const theme = await load(), model = loadModel(text), compiled = compileScene(model, theme.compile), scene = assembleScene(compiled, theme);
   scene.setSeason('winter');
@@ -86,8 +86,15 @@ describe('the baked theme', () => {
     expect(loaded).toHaveLength(new Set(loaded).size);
   });
 
+  it("asks whether it is night by the set's own season: a snowless winter is winter", async () => {
+    vi.stubGlobal('fetch', (url: string) => Promise.resolve(url.endsWith('.json') ? Response.json({ ...files.head, season: 'bare' }) : new Response(files.bin)));
+    const night = vi.fn(() => false);
+    await BakedTheme.load('set', { renderer: {} as WebGPURenderer, transcoder: 'basis/', first: { night, open: false } });
+    expect(night.mock.calls).toEqual([['winter']]);
+  });
+
   it('asks again for a picture lost after the first frame', async () => {
-    const theme = await BakedTheme.load((f) => f, { renderer: {} as WebGPURenderer, transcoder: 'basis/', first: { night: false, open: false } });
+    const theme = await BakedTheme.load((f) => f, { renderer: {} as WebGPURenderer, transcoder: 'basis/', first: { night: () => false, open: false } });
     assembleScene(compileScene(loadModel(demo), theme.compile), theme);
     lost.add('house-dark.ktx2');
     vi.useFakeTimers();
@@ -103,7 +110,7 @@ describe('the baked theme', () => {
 
   it('asks a consumer for each address', async () => {
     const source = vi.fn((f: string) => Promise.resolve(`signed/${f}`));
-    await BakedTheme.load(source, { renderer: {} as WebGPURenderer, transcoder: 'basis/', first: { night: false, open: false } });
+    await BakedTheme.load(source, { renderer: {} as WebGPURenderer, transcoder: 'basis/', first: { night: () => false, open: false } });
     expect(source).toHaveBeenCalledWith('geo.json');
     expect(loaded).toContain('signed/house-day.ktx2');
   });

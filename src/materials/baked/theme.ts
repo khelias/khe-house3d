@@ -32,27 +32,30 @@ export interface BakedLoad {
   renderer: WebGPURenderer;
   /** The Basis transcoder's folder. */
   transcoder: string;
-  /** The state the first frame shows; its pictures are the only ones waited for. */
-  first: { night: boolean; open: boolean };
+  /** The state the first frame shows; its pictures are the only ones waited for. Whether it is night hangs on the set's own season. */
+  first: { night: (season: Season) => boolean; open: boolean };
   onFile?: (settled: number, total: number) => void;
 }
+
+interface First { night: boolean; open: boolean }
 
 export class BakedTheme extends LitTheme {
   private readonly slots: Slot[] = [];
   private gone = false;
   private readonly textures = new Map<string, Texture>();
 
-  private constructor(readonly head: BakedHead, private readonly shapes: ReadonlyMap<string, BufferGeometry>, private readonly source: BakedSource, private readonly loader: KTX2Loader, private readonly start: BakedLoad['first']) {
+  private constructor(readonly head: BakedHead, private readonly shapes: ReadonlyMap<string, BufferGeometry>, private readonly source: BakedSource, private readonly loader: KTX2Loader, private readonly start: First) {
     super();
   }
 
-  static async load(source: BakedSource, { renderer, transcoder, first, onFile }: BakedLoad): Promise<BakedTheme> {
+  static async load(source: BakedSource, { renderer, transcoder, first: asked, onFile }: BakedLoad): Promise<BakedTheme> {
     const get = async (file: string): Promise<Response> => {
       const r = await fetch(await bakedUrl(source, file));
       if (!r.ok) throw new Error(`baked set: ${file} answered ${r.status}`);
       return r;
     };
     const head = checkHead(await (await get('geo.json')).json());
+    const first: First = { night: asked.night(seasonOfSet(head)), open: asked.open };
     const files = Object.entries(head.parts).filter(([, p]) => p.baked).map(([name]) => firstMap(name, first));
     let settled = 1;
     const tick = <T>(v: T): T => { onFile?.(++settled, files.length + 2); return v; };
@@ -106,7 +109,7 @@ export class BakedTheme extends LitTheme {
 
   /** The compiled scene's season the set goes with: winter's festive lights are there without its snow too, spring and autumn have none. */
   get season(): Season {
-    return ['winter', 'bare'].includes(this.head.season ?? 'winter') ? 'winter' : 'summer';
+    return seasonOfSet(this.head);
   }
 
   /** No snow falls over winter without its snow, though the scene has winter's lights. */
@@ -255,5 +258,7 @@ export class BakedTheme extends LitTheme {
   }
 }
 
+const seasonOfSet = (head: BakedHead): Season => (['winter', 'bare'].includes(head.season ?? 'winter') ? 'winter' : 'summer');
+
 /** The one picture of a part the first frame needs; the house alone has its own with the roof off. */
-const firstMap = (part: string, { night, open }: BakedLoad['first']): string => lightmap(part, night ? 'dark' : 'day', open && part === 'house');
+const firstMap = (part: string, { night, open }: First): string => lightmap(part, night ? 'dark' : 'day', open && part === 'house');
