@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any */
 // The model validator: it accepts what scripts/house3d_model.py accepts on the made-up houses and
 // refuses each malformed model listed here, as Python does. It is stricter in one place: the schema
-// requires an id on a room and a showcase feature, which Python's validate() does not. v2 checks a subset of Python's rules
+// requires an id on a room and a showcase feature, which Python's validate() does not. It is looser
+// in one: geometry.ground may be -0.2 to -0.1 (a floor 10-15 cm above the ground), which Python refused. v2 checks a subset of Python's rules
 // (the schema's shape plus the cross-field rules in validate.ts), so Python stays the reference and
 // the cases here are ones both must refuse.
 import { readFileSync } from 'node:fs';
@@ -132,6 +133,16 @@ describe('model validation against house3d_model.py', () => {
   test('a non-object model is refused, not thrown at', () => {
     expect(validateModel(null).length).toBeGreaterThan(0);
     expect(validateModel([]).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the ground limit', () => {
+  const groundAt = (ground: number) => mutated('fixture-model.md', (l) => { l.geometry.ground = ground; });
+  test.each([-0.1, -0.15, -1.5])('ground %s is accepted', (g) => {
+    expect(validateLayers(groundAt(g))).toEqual([]);
+  });
+  test.each([-0.05, -1.6])('ground %s is refused', (g) => {
+    expect(validateLayers(groundAt(g)).map((p) => p.path)).toContain('/ground');
   });
 });
 

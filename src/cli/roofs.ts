@@ -11,7 +11,7 @@ import type { Io } from './io.js';
 import { readText } from './layers.js';
 
 /** geometry.ground when it is not 0 (v1 house3d_model.GROUND). */
-export const GROUND: readonly [number, number] = [-1.5, -0.2];
+export const GROUND: readonly [number, number] = [-1.5, -0.1];
 /** How far below a post's top its knee braces start (v1 house3d_model.BRACE_DROP). */
 export const BRACE_DROP = 0.6;
 

@@ -281,7 +281,8 @@ docs/decisions/    this repo's decisions
    ([ADR-002](docs/decisions/002-v2-compiled-typescript-webgpu-architecture.md));
    `validate.ts` is the model format's validator (the schema's shape plus the
    cross-field rules it lists), and the mutation test names the Python rules it
-   lacks.
+   lacks. It allows geometry.ground up to -0.1 where Python stopped at -0.2,
+   for a floor 10-15 cm above the ground (khe-makett's thin socle).
 4. **`src/compiler/` imports three's core classes only**, never `three/webgpu`,
    `three/tsl` or `src/materials/` (ESLint enforces it), and its builders say
    what a thing is, never how it looks: no style or lit switch, `model.look`

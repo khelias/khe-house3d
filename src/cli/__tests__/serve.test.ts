@@ -65,6 +65,9 @@ print(json.dumps([one(q) for q in json.load(sys.stdin)]))
 `,
     qs,
   );
+  // GROUND is the one answer that moved off v1's (validate.test.ts says why)
+  const c = qs.findIndex((q) => q.op === 'constants');
+  py[c] = { ...(py[c] as object), GROUND: [-1.5, -0.1] };
   return { qs, py };
 }
 

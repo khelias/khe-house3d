@@ -40,7 +40,7 @@
         {
           "type": "number",
           "minimum": -1.5,
-          "maximum": -0.2
+          "maximum": -0.1
         }
       ]
     },

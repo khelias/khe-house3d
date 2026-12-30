@@ -83,7 +83,7 @@ most one at each, SIDELIGHT_MIN wide at least and the leaf DOOR_LEAF_MIN; not on
 glass, hinge, swing or open.
 
 Ground: geometry.ground (optional) is the height of the ground round the house, 0 (the default) or
--1.5 to -0.2 (GROUND). Every height in the model is still measured from floor 0. The viewers draw
+-1.5 to -0.1 (GROUND). Every height in the model is still measured from floor 0. The viewers draw
 the ground at 0 and ignore it; a scale model builds the socle between it and floor 0.
 
 Look: geometry.look (optional) is the house's finishes in the real style; without it the engine

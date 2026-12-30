@@ -147,7 +147,9 @@ print(json.dumps({
   test.each(FIXTURES)('%s: planes, slope, rects, bbox, kind, storeys and the constants', async (name) => {
     const r = await cli(['roofs', fixturePath(name)]);
     expect(r.code, r.err).toBe(0);
-    expect(close(json(r.out), pyRoofs(fixturePath(name))).diffs).toEqual([]);
+    // GROUND is the one answer that moved off v1's (validate.test.ts says why)
+    const py = { ...pyRoofs(fixturePath(name)), GROUND: [-1.5, -0.1] };
+    expect(close(json(r.out), py).diffs).toEqual([]);
   });
 
   /** Plan points like the ones khe-makett's generators ask roof_height at: a roof's and a chimney's rect corners, edge midpoints and centre, wall ends, and a dense grid. */
