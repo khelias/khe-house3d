@@ -35,6 +35,12 @@ async function open(page: Page, query: string): Promise<string[]> {
   return errors;
 }
 
+/** Waits on the runtime page for the idle flag, or with `stats` for the stats line, and fails at once when the viewer did not mount. */
+async function up(page: Page, on: 'ready' | 'stats' = 'ready', timeout = 60_000): Promise<void> {
+  await page.waitForFunction((o) => (window as Win).__error !== undefined || (o === 'ready' ? (window as Win).__ready === true : /quality:/.test(document.getElementById('stats')?.textContent ?? '')), on, { timeout });
+  expect(await page.evaluate(() => (window as Win).__error), 'runtime page error').toBeUndefined();
+}
+
 const shots: { name: string; fixture: string; viewport: { width: number; height: number }; fade?: number; view?: string }[] = [
   { name: 'demo-phone', fixture: 'fixture-demo', viewport: PHONE },
   { name: 'demo-desktop', fixture: 'fixture-demo', viewport: DESKTOP },
@@ -140,7 +146,7 @@ alone('runtime page loads', async ({ page }) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&sun=-8&season=summer');
-  await page.waitForFunction(() => /quality:/.test(document.getElementById('stats')?.textContent ?? ''), null, { timeout: 60_000 });
+  await up(page, 'stats');
   expect(errors, 'console errors').toEqual([]);
 });
 
@@ -154,7 +160,7 @@ test.describe('the overcast panorama download', () => {
     page.on('request', (r) => { if (/sky-[a-z]+\.ktx2/.test(r.url())) files.push(r.url().slice(r.url().lastIndexOf('/') + 1)); });
     await page.goto(`/runtime.html?theme=photo&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0&nowarm=1&${query}`);
     // the stats line is up once the viewer is mounted (the idle flag comes later, and slowly on the runner)
-    await page.waitForFunction(() => /quality:/.test(document.getElementById('stats')?.textContent ?? ''), null, { timeout: 120_000 });
+    await up(page, 'stats', 120_000);
     await page.waitForTimeout(2000);
     await then?.();
     return files;
@@ -178,7 +184,7 @@ test.describe('the overcast panorama download', () => {
 // scheduled a second frame the draws doubled each frame (2, 3, 5, 9, ... 121). Simple has no shadow pass.
 test('an orbit draws once a frame', async ({ page }) => {
   await page.goto('/runtime.html?theme=simple&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0&season=summer');
-  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await up(page);
   await page.evaluate(() => {
     const w = window as unknown as { runtime: { viewer: { renderer: { render: (...a: unknown[]) => unknown } } }; __draws: number; __perFrame: number[]; __count: boolean };
     const r = w.runtime.viewer.renderer, render = r.render.bind(r);
@@ -217,7 +223,7 @@ test('an orbit with the car driving in draws once a frame plus the shadow pass',
   test.setTimeout(150_000);
   await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0&season=winter&sun=-8&car=away');
   // the stats line is up once the viewer is mounted; __ready waits out the opening animation, which passes 60 s on a slow runner
-  await page.waitForFunction(() => /quality:/.test(document.getElementById('stats')?.textContent ?? ''), null, { timeout: 80_000 });
+  await up(page, 'stats', 80_000);
   await page.evaluate(() => {
     const w = window as unknown as { runtime: { viewer: { renderer: { render: (...a: unknown[]) => unknown } } }; __draws: number; __perFrame: number[]; __count: boolean };
     const r = w.runtime.viewer.renderer, render = r.render.bind(r);
@@ -260,7 +266,7 @@ for (const theme of ['real', 'photo'] as const) {
     test.setTimeout(150_000);
     await page.goto(`/runtime.html?theme=${theme}&fixture=fixture-demo&forcewebgl=1&governor=0&panel=0&season=winter&sun=-8&car=parked&snowfall=1${FLAT.replace('&flat=1', '')}`);
     // the falling snow keeps the loop drawing, so the page never goes idle: the stats line is the sign it is up
-    await page.waitForFunction(() => /quality:/.test(document.getElementById('stats')?.textContent ?? ''), null, { timeout: 80_000 });
+    await up(page, 'stats', 80_000);
     const m = await page.evaluate(() => {
       type Obj = { visible: boolean; parent: Obj | null; isMesh?: boolean; material?: { userData: { alwaysTransparent?: boolean }; transparent: boolean }; traverse(f: (o: Obj) => void): void };
       const v = (window as unknown as { runtime: { viewer: { assembled: { stats(): { drawCalls: number; materials: number; triangles: number; shadowDraws: number }; root: Obj }; scene: Obj } } }).runtime.viewer;
@@ -288,7 +294,7 @@ test('picture runtime-markers', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize(DESKTOP);
   await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&markers=1&panel=0&level=0&season=summer');
-  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await up(page);
   await page.waitForTimeout(500);
   await expect(page).toHaveScreenshot('real-runtime-markers.png', { timeout: 15_000 });
   expect(errors, 'console errors').toEqual([]);
@@ -302,7 +308,7 @@ for (const [name, sun] of [['real-runtime-rooms', 40], ['real-runtime-rooms-nigh
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize(DESKTOP);
     await page.goto(`/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&level=0&warm=r1&select=r2&sun=${sun}&season=summer`);
-    await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+    await up(page);
     const pt = await page.evaluate(() => {
       const w = window as unknown as {
         runtime: {
@@ -327,7 +333,7 @@ for (const [name, sun] of [['real-runtime-rooms', 40], ['real-runtime-rooms-nigh
     });
     await page.evaluate(() => { (window as Win).__ready = false; });
     await page.mouse.move(pt[0], pt[1]);
-    await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+    await up(page);
     await expect(page).toHaveScreenshot(`${name}.png`, { timeout: 15_000 });
     expect(errors, 'console errors').toEqual([]);
   });
@@ -340,7 +346,7 @@ test('picture real-runtime-door-alert', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize(DESKTOP);
   await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&door=1&sun=-8&season=summer');
-  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await up(page);
   await expect(page).toHaveScreenshot('real-runtime-door-alert.png', { timeout: 15_000 });
   expect(errors, 'console errors').toEqual([]);
 });
@@ -352,7 +358,7 @@ test('picture real-runtime-door-alert-far', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize(DESKTOP);
   await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&door=far&sun=-8&season=summer');
-  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await up(page);
   await expect(page).toHaveScreenshot('real-runtime-door-alert-far.png', { timeout: 15_000 });
   expect(errors, 'console errors').toEqual([]);
 });
@@ -364,7 +370,7 @@ test('picture simple-runtime-door-alert', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize(DESKTOP);
   await page.goto('/runtime.html?theme=simple&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&door=1&season=summer');
-  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await up(page);
   await expect(page).toHaveScreenshot('simple-runtime-door-alert.png', { timeout: 15_000 });
   expect(errors, 'console errors').toEqual([]);
 });
@@ -376,7 +382,7 @@ test('picture simple-runtime-fog', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize(DESKTOP);
   await page.goto('/runtime.html?theme=simple&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&season=summer');
-  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await up(page);
   await page.evaluate(() => { (window as Win).__ready = false; });
   const fog = await page.evaluate(() => {
     const v = (window as unknown as { runtime: { viewer: { camera: { position: { sub: (t: unknown) => { multiplyScalar: (k: number) => { add: (t: unknown) => void } }; clone: () => unknown } }; controls: { target: unknown; update: () => void; dispatchEvent: (e: { type: string }) => void }; scene: { fog: { near: number; far: number } | null } } } }).runtime.viewer;
@@ -389,7 +395,7 @@ test('picture simple-runtime-fog', async ({ page }) => {
   });
   expect(fog, 'Simple has a fog').not.toBeNull();
   expect(fog!.far / fog!.near).toBeCloseTo(2.2 / 0.95, 6);
-  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await up(page);
   await expect(page).toHaveScreenshot('simple-runtime-fog.png', { timeout: 15_000 });
   expect(errors, 'console errors').toEqual([]);
 });
@@ -460,7 +466,7 @@ for (const [name, viewport] of [['real-studio-desktop', DESKTOP], ['real-studio-
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize(viewport);
     await page.goto('/runtime.html?theme=real&stage=studio&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&season=summer');
-    await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+    await up(page);
     await page.waitForTimeout(500);
     await expect(page).toHaveScreenshot(`${name}.png`, { timeout: 15_000 });
     expect(errors, 'console errors').toEqual([]);
@@ -474,7 +480,7 @@ test('picture real-runtime-hero', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize(DESKTOP);
   await page.goto('/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&season=summer&sun=-8');
-  await page.waitForFunction(() => (window as Win).__ready === true, null, { timeout: 60_000 });
+  await up(page);
   const ok = await page.evaluate(async () => {
     const v = (window as unknown as { runtime: { viewer: { snapshot(w: number): string | null; setSunAltitude(a: number): void; setPicture(u: string | null): Promise<boolean> } } }).runtime.viewer;
     const still = v.snapshot(1280);

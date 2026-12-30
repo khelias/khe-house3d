@@ -41,9 +41,26 @@ const log = (e: string): void => { events.push(e); };
 let progress: string[] = [];
 let viewer: LiveViewer | null = null, token = 0, stats = 0;
 
+// the picture tests stop at once on __error instead of waiting out their timeout for __ready
+function fail(msg: string): void {
+  (window as unknown as { __error?: string }).__error = msg;
+  el('status').textContent = msg;
+}
+
 async function show(): Promise<void> {
+  const mine = token + 1; // the token mount() takes: a replaced mount's late throw does not mark the newer one
+  try {
+    await mount();
+  } catch (e) {
+    if (mine === token) fail(e instanceof Error ? e.message : String(e));
+    throw e;
+  }
+}
+
+async function mount(): Promise<void> {
   const mine = ++token;
   el('status').textContent = 'loading ...';
+  delete (window as unknown as { __error?: string }).__error;
   window.clearInterval(stats);
   viewer?.dispose();
   viewer = null;
@@ -85,7 +102,7 @@ async function show(): Promise<void> {
     level: level === null || level === 'roof' ? null : Number(level),
   });
   if (mine !== token) { v.dispose(); return; }
-  if (v.failed) { el('status').textContent = 'no graphics'; return; }
+  if (v.failed) { fail('no graphics'); return; }
   viewer = v;
   el('status').textContent = v.backend;
   levelSel.replaceChildren(new Option('roof on', 'roof'), ...Array.from({ length: v.compiled.bands }, (_, k) => new Option(`storey ${k}`, String(k))));
