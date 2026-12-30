@@ -43,7 +43,8 @@ A fourth theme, `baked`, draws a one-storey house from light baked in Blender, o
   out by position: a test that asks more than it did gets no answer, and one that asks
   something else in the same place fails, by the questions' hashes beside each store
   (`*.questions.json.gz`; `FROZEN_QUESTIONS=record npx vitest run` adds those of a test the
-  file lacks and checks the rest), and so does one that asks fewer.
+  file lacks and checks the rest), and so does one that asks fewer. A test house counts by
+  its path, a temp file by what is in it.
 - `npm run dev:build -- --outDir DIR --emptyOutDir` bundles `dev/compiled.html`,
   a laptop-only page that compiles a fixture and shows it in Simple, Päris or
   Foto, day or dusk (orbit, fade each band, switch groups, read the counts);
