@@ -510,9 +510,9 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   // the overlay: markers and room chips over the canvas
   const rooms = model.rooms ?? [];
   const roomById = Object.fromEntries(rooms.map((r) => [r.id, r]));
-  const storeys = compiled.bands;
   const roomTints = new RoomTints(rooms, theme);
-  const glowDrivers = new GlowDrivers(compiled.drivers, compiled.doors, model, storeysOf(model), theme, (b) => levels.fade(b));
+  const roomStoreys = storeysOf(model);
+  const glowDrivers = new GlowDrivers(compiled.drivers, compiled.doors, model, roomStoreys, theme, (b) => levels.fade(b));
   const doorAlerts = new DoorAlerts(compiled.doors, (ref) => glowDrivers.doorLevel(ref), theme instanceof SimpleTheme);
   scene.add(doorAlerts.root);
   let selection: string | null = null, focus: string | null = null;
@@ -521,7 +521,8 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     camera, width: () => el.clientWidth, height: () => el.clientHeight, rooms, roomById, narrowBelow: options.narrowBelow ?? 420, icon: (name) => icon(name ?? 'info'),
     options: { labels: options.labels, onMarker: options.onMarker, onRoom: options.onRoom }, reduceMotion,
     roofFade: () => levels.fade(compiled.bands - 1), mode: () => levels.mode, selection: () => selection, focus: () => focus, markersOn: () => markersOn,
-    invalidate: () => invalidate(), shown: () => levels.level ?? storeys - 1, ghost: (id) => glowDrivers.ghost(id),
+    invalidate: () => invalidate(), shown: () => levels.level ?? roomStoreys.ground, ground: roomStoreys.ground, ghost: (id) => glowDrivers.ghost(id),
+    storeyOf: (room) => levelOf(room, roomStoreys), floorOf: (room) => roomStoreys.list[levelOf(room, roomStoreys)]?.floor ?? 0,
   } as OverlayDeps;
   // the overlay's host sits over the canvas and takes no pointer, so a drag that starts on a marker orbits
   const style = document.createElement('style');
@@ -765,10 +766,9 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   // a future item in a house room takes no tap while the roof is on
   const items = model.future?.items ?? [];
   const indoor = new Set<number>();
-  const storeysAll = storeysOf(model);
   items.forEach((it, i) => {
     const at = it.pos as readonly number[] | undefined;
-    if (Array.isArray(at) && rooms.some((r) => levelOf(r, storeysAll) === storeysAll.ground && r.floor !== 'paving' && inRects(r.rects, [at[0] as number, at[1] as number]))) indoor.add(i);
+    if (Array.isArray(at) && rooms.some((r) => levelOf(r, roomStoreys) === roomStoreys.ground && r.floor !== 'paving' && inRects(r.rects, [at[0] as number, at[1] as number]))) indoor.add(i);
   });
   /** The focused room is also the selected one. */
   function setFocus(id: string | null | undefined): void {
@@ -896,7 +896,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   const sunTimer = setInterval(() => { if (!sunTime && place) updateSun(); }, SUN_TICK_MS);
   loop.start();
 
-  const storeyList = storeysAll.list.map((st) => ({ index: st.index, name: storeyName(storeysAll, st.index, model.showcase?.level_names ?? {}) }));
+  const storeyList = roomStoreys.list.map((st) => ({ index: st.index, name: storeyName(roomStoreys, st.index, model.showcase?.level_names ?? {}) }));
   const vec = (v: Vector3): [number, number, number] => [v.x, v.y, v.z];
   const setLevelNow = (k: number | null, instant?: boolean): void => {
     const prev = levels.level;
@@ -1015,7 +1015,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
         const orbit = camera.position.clone().sub(controls.target);
         const flat = Math.hypot(orbit.x, orbit.z) || 1, elev = Math.max((50 * Math.PI) / 180, Math.atan2(orbit.y, flat));
         const dir = new Vector3((orbit.x / flat) * Math.cos(elev), Math.sin(elev), (orbit.z / flat) * Math.cos(elev));
-        const st = storeysAll.list[Math.min(storeysAll.list.length - 1, Math.max(0, levelOf(r, storeysAll)))]!;
+        const st = roomStoreys.list[Math.min(roomStoreys.list.length - 1, Math.max(0, levelOf(r, roomStoreys)))]!;
         // a room on another storey than the one shown from inside is framed with its storey shown
         if (levels.level !== null && st.index !== levels.level) setLevelNow(st.index);
         room = { box: [fx0, fz0, fx1, fz1, st.cut, st.floor], dir };
