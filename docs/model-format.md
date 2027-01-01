@@ -81,6 +81,10 @@ undivided pane, and without panes each consumer keeps its own convention. A door
 [{"end": "a" | "b", "w": m}], glass as high as the door beside its leaf at that end of the opening, at
 most one at each, SIDELIGHT_MIN wide at least and the leaf DOOR_LEAF_MIN; not on a door with
 glass, hinge, swing or open.
+An opening lies inside its wall along it, under its storey's cut (the wall's own cut where it has one)
+and under the wall's top (under a roof ROOF_GAP below it, at the lowest over the opening on either face), has a width and height above 0 and a sill of 0 or more,
+and covers no other opening of that wall (one above a door or side by side is fine; a door covers from
+the floor whatever its sill). A wall has a length: its a and b differ.
 
 Ground: geometry.ground (optional) is the height of the ground round the house, 0 (the default) or
 -1.5 to -0.1 (GROUND). Every height in the model is still measured from floor 0. The viewers draw

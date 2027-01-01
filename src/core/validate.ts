@@ -3,13 +3,16 @@
 // validator (scripts/house3d_model.py until 0.2.0), whose verdicts on mutated houses the mutation test
 // keeps frozen. What a kind needs or may not carry (a window's sill, a gate's slide or opens, a
 // wall fixture's face, a PV item's fields, a fitted item's along and fronts and so on) is if/then
-// rules in the schema; the geometric ones are in geometry-rules.ts and storey-rules.ts, which list
-// them, and src/cli/__tests__/validate-mutations.test.ts lists the Python rules not ported, with why.
+// rules in the schema; the geometric ones are in geometry-rules.ts, opening-rules.ts and
+// storey-rules.ts, which list them, and src/cli/__tests__/validate-mutations.test.ts lists where the
+// two disagree on its sample, with why. Not ported and not hit by it: an open door's hinge and swing,
+// and the order of pane bars.
 import schemaValidator from './generated/schema-validator.js';
 import { geometryRules } from './geometry-rules.js';
-import { storeyRules } from './storey-rules.js';
+import { openingRules } from './opening-rules.js';
+import { storeyRules, storeysPy } from './storey-rules.js';
 import { mergeLayers, REQUIRED } from './markdown.js';
-import { roofHeightAt } from './roofs.js';
+import { ROOF_GAP, roofHeightAt } from './roofs.js';
 import type { Layers, Roof } from './types.js';
 import { LAYER_NAMES } from './types.js';
 import { isObj, isRect, list } from './rule-util.js';
@@ -96,6 +99,16 @@ function semantic(model: Obj, bad: (path: string, message: string) => void): voi
     if (v !== undefined && !isRect(v)) bad(path, `rect ${JSON.stringify(v)} is not [x0, z0, x1, z1] with x0 < x1 and z0 < z1`);
   };
 
+  const heightAt = (id: string, x: number, z: number): number | null => {
+    try {
+      const h = roofHeightAt(roofs[id] as Roof, x, z);
+      return Number.isFinite(h) ? h : null;
+    } catch {
+      return null;
+    }
+  };
+  const floors: number[] = ascending ? levels : [0];
+  const storeys = storeysPy(model, floors).list;
   for (const [id, roof] of Object.entries(roofs)) {
     if (isObj(roof)) list(roof.rects).forEach((q, i) => rect(`/roofs/${id}/rects/${i}`, q));
   }
@@ -115,14 +128,16 @@ function semantic(model: Obj, bad: (path: string, message: string) => void): voi
     if (!isObj(w) || !isPoint(w.a) || !isPoint(w.b)) return;
     levelOk(`/walls/${i}/level`, w);
     if (typeof w.top === 'string' && !(w.top in roofs)) bad(`/walls/${i}/top`, `top ${JSON.stringify(w.top)} is not a roof`);
-    const [ax = 0, az = 0] = w.a, [bx = 0, bz = 0] = w.b;
-    const length = Math.hypot(bx - ax, bz - az);
-    list(w.openings).forEach((o, j) => {
-      if (!isObj(o) || !isNum(o.c) || !isNum(o.w)) return;
-      if (o.c - o.w / 2 < -1e-6 || o.c + o.w / 2 > length + 1e-6) {
-        bad(`/walls/${i}/openings/${j}`, `span ${(o.c - o.w / 2).toFixed(3)}..${(o.c + o.w / 2).toFixed(3)} is outside the wall (length ${length.toFixed(3)})`);
-      }
-    });
+    const lv = (w.level ?? ground) as number;
+    // under a roof the wall is drawn ROOF_GAP below it (frame.ts)
+    const topAt = (x: number, z: number): number | null => {
+      if (isNum(w.top)) return w.top;
+      const h = typeof w.top === 'string' && Object.hasOwn(roofs, w.top) ? heightAt(w.top, x, z) : null;
+      return h === null ? null : h - ROOF_GAP;
+    };
+    // as the compiler's cutOf() (build/context.ts): the wall's own cut, else its storey's where it runs up to a roof or above it
+    const cut = isNum(w.cut) ? w.cut : (storeys[lv]?.cut ?? 0);
+    openingRules(`/walls/${i}`, w, w.a, w.b, floors[lv] ?? 0, topAt, cut, bad);
   });
 
   list(model.furniture).forEach((f, i) => {
@@ -154,15 +169,6 @@ function semantic(model: Obj, bad: (path: string, message: string) => void): voi
     }
   }
 
-  const heightAt = (id: string, x: number, z: number): number | null => {
-    try {
-      const h = roofHeightAt(roofs[id] as Roof, x, z);
-      return Number.isFinite(h) ? h : null;
-    } catch {
-      return null;
-    }
-  };
-  const floors: number[] = ascending ? levels : [0];
   geometryRules(model, { floors, ground, roofs, roofHeight: heightAt }, bad);
   storeyRules(model, { floors, roofs, roofHeight: heightAt }, bad);
 }

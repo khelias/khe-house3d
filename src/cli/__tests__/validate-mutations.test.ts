@@ -25,6 +25,22 @@ const GAPS: { rule: RegExp; why: string; example: string }[] = [
 /** v2 refuses and Python accepts, by design: the schema describes the format, Python only checks what it reads. */
 const BY_DESIGN: { test: (problems: ReturnType<typeof validateLayers>) => boolean; why: string; examples: string[] }[] = [
   {
+    test: (ps) => ps.every((p) => /is above the (wall's top|storey's cut)/.test(p.message)),
+    why: 'Python checked an opening along the wall only: one that is too high or stands on too high a sill, or whose wall or roof was moved down round it, has no place to be drawn (opening-rules.ts)',
+    examples: [
+      'fixture-model.md /geometry/walls/4/openings/0/h plus-1000', // the window's height
+      'fixture-demo.md /geometry/walls/6/openings/0/sill plus-1000', // its sill
+      'fixture-storeys.md /geometry/walls/7/openings/1/sill plus-1000', // a sill on another storey
+      'fixture-model.md /geometry/walls/8/a/0 negate', // the wall now runs on under a low stretch of its roof
+      'fixture-twostorey.md /geometry/roofs/garage/eave_y zero', // the roof now comes down over the door
+    ],
+  },
+  {
+    test: (ps) => ps.every((p) => p.message.includes('must be above 0')),
+    why: 'Python took an opening of a negative width or height, which is no opening',
+    examples: ['fixture-demo.md /geometry/walls/15/openings/0/w negate'],
+  },
+  {
     test: (ps) => ps.every((p) => /^\/(rooms\/\d+|showcase\/features\/\d+)(\/id)?$/.test(p.path)),
     why: 'the schema requires an id on a room and a showcase feature (Python\'s with_room_names crashes without a room\'s id); decision of the foundation plan',
     examples: ['fixture-model.md /rooms/rooms/4/id delete', 'fixture-model.md /showcase/showcase/features/0/id delete'],
