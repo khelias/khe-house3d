@@ -6,7 +6,7 @@
 // The tsconfig has no DOM lib, so the elements are the small structural types below; a real
 // HTMLElement and document satisfy them. Nothing touches a global at import time.
 import { Vector3, type Camera } from 'three';
-import { polyArea, type Room } from '../core/index.js';
+import { inRects, polyArea, type Room } from '../core/index.js';
 
 export const OVERLAY_STYLE = `
 .h3d-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; touch-action: none; }
@@ -189,8 +189,9 @@ export interface OverlayDeps {
   /** The markers switch. */
   markersOn(): boolean;
   invalidate(): void;
-  /** With storeys: the storey shown from inside, and a room's storey and floor height. */
+  /** With storeys: the storey shown from inside, the ground storey's index, and a room's storey and floor height. */
   shown?: () => number;
+  ground?: number;
   storeyOf?: (room: Room) => number;
   floorOf?: (room: Room) => number;
   /** The point a marker is drawn at as a ghost (an open door's glow), or null; read every frame. */
@@ -421,7 +422,7 @@ const newPlaced = (el: OverlayElement): Placed => ({
  * --h3d-* variables the viewer sets on its root, and the viewer appends OVERLAY_STYLE to its own.
  *
  * With storeys, labels stand on their room's floor, and labels, chips and covered indoor markers
- * show for the shown storey's rooms alone. A ghost is not drawn, but kept for keys, taps and the
+ * show for the shown storey's rooms and for rooms above the ground below it that no room up to it covers. A ghost is not drawn, but kept for keys, taps and the
  * collision pass.
  */
 export function createOverlay(host: OverlayElement, deps: OverlayDeps): Overlay {
@@ -459,10 +460,15 @@ export function createOverlay(host: OverlayElement, deps: OverlayDeps): Overlay 
   const markers = new Map<string, MarkerRec>();
   const chips = new Map<string, ChipRec>();
   const isIndoor = (m: OverlayMarker) => !!(m.room && roomById[m.room]);
-  // a room on the storey shown from inside (the ground's with the roof on); a house of one storey has no other
+  // a room on the storey shown from inside (the ground's with the roof on), or one below it, not in a basement, that no
+  // room up to that storey covers at its name (a garage beside an upper storey); a house of one storey has no other
   const onStorey = (room: string | undefined) => {
     const r = room === undefined ? undefined : roomById[room];
-    return !deps.storeyOf || !deps.shown || !r || deps.storeyOf(r) === deps.shown();
+    if (!deps.storeyOf || !deps.shown || !r) return true;
+    const storeyOf = deps.storeyOf, own = storeyOf(r), shown = deps.shown();
+    if (own === shown) return true;
+    const at = labelPos.get(r.id);
+    return own < shown && own >= (deps.ground ?? 0) && !!at && !rooms.some((u) => storeyOf(u) > own && storeyOf(u) <= shown && inRects(u.rects, [at.x, at.z], true));
   };
 
   // a change of class or content can change the size, which is measured again on the next frame

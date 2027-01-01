@@ -18,7 +18,8 @@ async function open(page: Page, query = '', size = DESKTOP): Promise<string[]> {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize(size);
-  await page.goto(`/runtime.html?theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&season=summer&${query}`);
+  // the query first: the page reads a key's first value, so the test's own wins
+  await page.goto(`/runtime.html?${query}&theme=real&fixture=fixture-demo&forcewebgl=1&governor=0&instant=1&panel=0&season=summer`);
   await page.waitForFunction(() => (window as unknown as Win).__ready === true, null, { timeout: 60_000 });
   return errors;
 }
@@ -197,4 +198,21 @@ test('a mount that throws reports nothing afterwards, though its files still set
   expect(await progress()).toEqual(order);
   expect(order).not.toContain('p:1');
   await expect(page.locator('canvas')).toHaveCount(0);
+});
+
+// A house of two storeys names the rooms of the storey seen from inside, and below it only those it does not cover.
+test('room names show on their own storey only', async ({ page }) => {
+  const names = (): Promise<string[]> =>
+    page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.h3d-label')].filter((l) => l.style.display !== 'none').map((l) => l.textContent ?? '').sort());
+  const ground = ['Elutuba', 'Garaaž', 'Tuulekoda'], upper = ['Lastetuba', 'Magamistuba'], beside = ['Garaaž', 'Tuulekoda'];
+  const cases: [number, string[], string[]][] = [[0, ground, upper], [1, [...upper, ...beside], ['Elutuba']]];
+  for (const [level, own, other] of cases) {
+    const errors = await open(page, `fixture=fixture-twostorey&level=${level}`);
+    await expect.poll(names).not.toEqual([]);
+    const shown = await names();
+    expect(shown.every((n) => own.includes(n)), `level ${level}: ${shown.join(', ')}`).toBe(true);
+    expect(shown.some((n) => other.includes(n))).toBe(false);
+    if (level === 1) expect(shown, 'the garage and porch have no storey over them').toEqual(expect.arrayContaining(beside));
+    expect(errors).toEqual([]);
+  }
 });
