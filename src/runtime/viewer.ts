@@ -4,7 +4,7 @@
 // the pixel ratio when frames run slow. Rendering is on demand: it draws while something moves or after
 // `invalidate()`. The method names follow v1's `mount` result where they say the same thing; v1's getters are
 // methods here, and the README maps each v1 call to its v2 form.
-import { Mesh, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, Vector4, type Object3D } from 'three';
+import { Box3, Mesh, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, Vector4, type Object3D } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { WebGPURenderer } from 'three/webgpu';
@@ -15,7 +15,7 @@ import { bakedNight, createBakedRig } from './baked.js';
 import { CarRig } from './car.js';
 import { createSnowfall, type Snowfall } from './snowfall.js';
 import { Flight, framePose, freeFrame, goalPose, poseOf, shiftCentre, type FlightGoal, type FreeFrame, type Inset, type Pose } from './flight.js';
-import { dirOf, frameLoop, frameStep, homeCamera, isTap, syncCamera, type HomeBox } from './frame.js';
+import { NEAR, dirOf, fitNear, frameLoop, frameStep, homeCamera, isTap, syncCamera, type HomeBox } from './frame.js';
 import { DoorAlerts } from './doors.js';
 import { GlowDrivers } from './glows.js';
 import { Governor, fitRatio, sharpGovernor, startLevel, type Level, type QualityHint } from './governor.js';
@@ -252,7 +252,7 @@ export interface FailedViewer extends ViewerApi {
 
 export type Viewer = LiveViewer | FailedViewer;
 
-const FOV = 38, POLAR_CAP = 1.38;
+const FOV = 38, POLAR_CAP = 1.38, SCENE_ROOM = 5;
 
 /** What a theme's name alone settles, before it loads: files to fetch, the lens, real lights at night and whether it is cheap enough to draw at its sharpest from the start. */
 const LOOKS: Record<ThemeName, { files: boolean; fov: number; realLights: boolean; sharp: boolean }> = {
@@ -399,7 +399,9 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   const { frame } = modelFrame(model), E = frame.E;
   const box = homeBox(model);
   let homeFrame: HomeBox = [box[0], box[1], box[2], box[3], box[4]];
-  const camera = new PerspectiveCamera(fov, 1, 0.3, Math.max(500, frame.ext * 10) * reach);
+  const camera = new PerspectiveCamera(fov, 1, NEAR, Math.max(500, frame.ext * 10) * reach);
+  // with room for what a lifting roof, falling snow and the car on its way in add to the scene at rest
+  const sceneBox = new Box3().setFromObject(assembled.root).expandByScalar(SCENE_ROOM);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = !reduceMotion;
   controls.dampingFactor = 0.08;
@@ -658,6 +660,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     }
     ours = flew;
     if (syncCamera(controls, camera)) moving = true;
+    fitNear(camera, sceneBox);
     ours = false;
     if (levels.update(k)) moving = true;
     bandStates();
@@ -1064,6 +1067,8 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
       try {
         // the glows that follow the night and the roof at once, if a frame has not come since they changed
         glowDrivers.update(0, 0, night);
+        // and the camera may have been set down elsewhere since
+        fitNear(camera, sceneBox);
         void renderer.render(scene, camera);
         const src = renderer.domElement, k = Math.min(1, maxWidth / src.width);
         const out = document.createElement('canvas');

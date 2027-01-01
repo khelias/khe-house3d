@@ -1,6 +1,6 @@
 // The viewer's pure frame helpers, Node-safe: the home view, the camera's sync with OrbitControls,
 // the fling and its coast, the frame step. Ported from v1 house3d/house3d.js with its cases.
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera, Vector3, type Box3 } from 'three';
 
 const D2R = Math.PI / 180;
 
@@ -88,6 +88,23 @@ export function syncCamera(controls: { update(): unknown }, camera: { updateMatr
   const moved = controls.update();
   camera.updateMatrixWorld();
   return moved;
+}
+
+/** The camera's nearest drawn distance when it stands in the scene or close to it, metres. */
+export const NEAR = 0.3;
+// the nearest thing may stand at the picture's edge, where its depth along the view is less than its distance
+const NEAR_SHARE = 0.4;
+
+/**
+ * Sets where the camera starts to draw for a scene within `box`. Depth is finest near that plane: 130 m away, started at
+ * 0.3 m, it cannot tell faces 3 mm apart, so a corner's cladding a millimetre proud of the wall's flickers as the view
+ * turns. So it starts as far out as nothing can stand.
+ */
+export function fitNear(camera: PerspectiveCamera, box: Box3): void {
+  const near = Math.max(NEAR, box.distanceToPoint(camera.position) * NEAR_SHARE);
+  if (near === camera.near) return;
+  camera.near = near;
+  camera.updateProjectionMatrix();
 }
 
 /** CSS pixels from the top left of a world point, or null behind the camera. */

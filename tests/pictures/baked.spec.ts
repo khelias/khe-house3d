@@ -315,3 +315,19 @@ test('the lamps under the baked roof come through it as it goes', async ({ page 
   expect(gone).toBeGreaterThan(50);
   expect(await warm(0.03)).toBeGreaterThan(gone * 0.9);
 });
+
+// the camera's near plane follows how far the scene is, a frame at a time; a picture taken before that frame must not be cut off by the old place's
+test('a picture taken right after the camera came close is whole', async ({ page }) => {
+  await open(page, 'sun=40');
+  const [now, settled] = await page.evaluate(async () => {
+    interface View { camera: { near: number; position: { sub: (t: unknown) => { multiplyScalar: (k: number) => { add: (t: unknown) => void } } } }; controls: { target: unknown; update: () => void }; invalidate: () => void; snapshot: (w: number) => string | null }
+    const v = (window as unknown as { runtime: { viewer: View } }).runtime.viewer;
+    v.camera.position.sub(v.controls.target).multiplyScalar(0.12).add(v.controls.target);
+    v.controls.update();
+    const first = v.snapshot(400);
+    await new Promise((r) => setTimeout(r, 600));
+    return [first, v.snapshot(400)];
+  });
+  expect(now).not.toBeNull();
+  expect(now === settled).toBe(true);
+});

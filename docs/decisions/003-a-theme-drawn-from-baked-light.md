@@ -67,7 +67,9 @@ and turned at 60 frames a second, with path-traced light from every side.
    up to 12 million pixels; the governor comes down where frames run slow. On the made-up house the change from frame to frame that
    an ideal picture does not have fell by a third from 1.5 to 2. An LED's core is drawn at least a pixel wide and as much fainter
    (in every lit theme), and here the LEDs are not pulled toward the camera as the glows on walls are,
-   which showed them through the roof.
+   which showed them through the roof. The long lens stands some 130 m off, where a near plane at 0.3 m left the depth
+   3 mm coarse and a corner's cladding, 1 mm proud of the wall, flickered. The near plane now
+   follows the distance to the scene (`fitNear`); the garden's themes, whose camera stands within theirs, keep 0.3 m.
 
 ## Alternatives considered
 

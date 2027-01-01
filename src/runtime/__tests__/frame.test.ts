@@ -1,9 +1,9 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { describe, expect, test } from 'vitest';
 import { homeBox } from '../../core/index.js';
 import { modelOf } from '../../compiler/__tests__/parity-helpers.js';
-import { coast, ease, frameLoop, frameStep, homeCamera, homeDir, homeView, isTap, releaseVelocity, syncCamera, toScreen, TAP_PX } from '../frame.js';
+import { NEAR, coast, ease, fitNear, frameLoop, frameStep, homeCamera, homeDir, homeView, isTap, releaseVelocity, syncCamera, toScreen, TAP_PX } from '../frame.js';
 
 const model = modelOf('fixture-model.md');
 
@@ -38,6 +38,43 @@ describe('syncCamera and toScreen', () => {
       expect(Math.hypot(before[i]!.x - want.x, before[i]!.y - want.y)).toBeGreaterThan(5);
     });
     expect(toScreen(camera, camera.position.clone().addScaledVector(camera.getWorldDirection(new Vector3()), -5), 800, 600)).toBeNull();
+  });
+});
+
+describe('fitNear', () => {
+  const box = new Box3(new Vector3(-50, -2, -50), new Vector3(60, 15, 60)), target = new Vector3(5, 1, 5);
+  const at = (dist: number, el: number, az: number, aspect = 1.5): PerspectiveCamera => {
+    const camera = new PerspectiveCamera(21, aspect, NEAR, 930);
+    camera.position.copy(target).add(new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(dist));
+    camera.lookAt(target);
+    fitNear(camera, box);
+    camera.updateMatrixWorld();
+    return camera;
+  };
+
+  test('from afar, faces a millimetre apart differ in a 24-bit depth', () => {
+    const camera = at(132, 0.5, 0.4), step = 2 ** -24;
+    const depth = (d: number): number => new Vector3(0, 0, -d).applyMatrix4(camera.projectionMatrix).z / 2;
+    expect(depth(132.001) - depth(132)).toBeGreaterThan(2 * step);
+    camera.near = NEAR;
+    camera.updateProjectionMatrix();
+    expect(depth(132.001) - depth(132)).toBeLessThan(step);
+  });
+
+  test('nothing in the scene is cut off, from any side, height and distance, in a wide view too', () => {
+    const corners = [-50, 60].flatMap((x) => [-2, 15].flatMap((y) => [-50, 60].map((z) => new Vector3(x, y, z))));
+    for (const dist of [8, 40, 90, 132, 200]) for (const el of [0.19, 0.5, 1.2]) for (const az of [0, 0.8, 2.4]) {
+      const camera = at(dist, el, az, 3);
+      for (const c of corners) {
+        const p = c.clone().project(camera);
+        // in the picture's frame and in front of the camera, so in front of the near plane too
+        if (c.clone().applyMatrix4(camera.matrixWorldInverse).z < 0 && Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1) expect(p.z).toBeGreaterThan(-1);
+      }
+    }
+  });
+
+  test('inside the scene it stays at the nearest', () => {
+    expect(at(8, 0.5, 0).near).toBe(NEAR);
   });
 });
 
