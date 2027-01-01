@@ -6,7 +6,7 @@ export {
 export { icon, ICONS } from './icons.js';
 // the module helpers v1's callers import (the HA card, khe-makett's pages), from the core
 export { homeBox, levelOf, pvNow, roofNormal, roomArea, seasonOn, seasonWindow, storeysOf } from '../core/index.js';
-export { Governor, levelTable, startLevel, type GovernorOptions, type Level, type QualityHint } from './governor.js';
+export { Governor, fitRatio, levelTable, sharpGovernor, sharpRatio, startLevel, type GovernorOptions, type Level, type QualityHint } from './governor.js';
 export { Levels } from './levels.js';
 export { seasonOf, type SeasonChoice } from './season.js';
 export { createLightRig, pickAnchors, MAX_LIGHTS, type LightRig } from './lights.js';

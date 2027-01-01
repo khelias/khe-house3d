@@ -1,6 +1,6 @@
 # ADR-003: A theme drawn from light baked ahead in Blender
 
-- **Status:** Accepted (2026-12-22), amended 2026-12-23: a set may hold the future layer and the neighbours (point 7), and there is one per season (point 8); 2026-12-30: winter's day holds longer (point 8)
+- **Status:** Accepted (2026-12-22), amended 2026-12-23: a set may hold the future layer and the neighbours (point 7), and there is one per season (point 8); 2026-12-30: winter's day holds longer (point 8); 2027-01-01: drawn finer, so it does not shimmer (point 10)
 - **Related:** [ADR-001](001-own-3d-engine.md) point 7, which this amends; [ADR-002](002-v2-compiled-typescript-webgpu-architecture.md)
 
 ## Context
@@ -61,6 +61,13 @@ and turned at 60 frames a second, with path-traced light from every side.
    the model's `car.profile`, which still places the lamps' glows, the tap and
    the plain car of the other themes. It is baked as seen from about the page's
    first view, mirrored light included, so its shine does not move with the camera.
+10. **It is drawn as finely as the device can** (2027-01-01). Seen whole, the lot has fence bars, twigs and
+   LEDs thinner than a pixel, which blinked as the view turned. The garden's themes start a phone or tablet
+   at 1.5 pixels a CSS pixel; this one starts at the screen's own (2 at most, and rises from there), as does a computer with at most 4 cores or 4 GB, and any other computer past it,
+   up to 12 million pixels; the governor comes down where frames run slow. On the made-up house the change from frame to frame that
+   an ideal picture does not have fell by a third from 1.5 to 2. An LED's core is drawn at least a pixel wide and as much fainter
+   (in every lit theme), and here the LEDs are not pulled toward the camera as the glows on walls are,
+   which showed them through the roof.
 
 ## Alternatives considered
 

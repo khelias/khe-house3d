@@ -2,7 +2,7 @@
 // what lifts, moves and lights, and what it fetches first.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Box3, Matrix4, Mesh, Raycaster, Texture, Vector3 } from 'three';
+import { Box3, Matrix4, Mesh, type Material, Raycaster, Texture, Vector3 } from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import { compileScene, ROLES, type MaterialRole } from '../../compiler/index.js';
 import { loadModel } from '../../core/index.js';
@@ -133,6 +133,15 @@ describe('the baked theme', () => {
     // the lamps stay
     expect(lit.length).toBeGreaterThan(0);
     expect(lit.some((m) => m.geometry.attributes.role?.array.includes(led))).toBe(scenes === 'winter');
+  });
+
+  it('holds every light a hair off the surface it lies on, but not the LEDs, which would show through the roof', async () => {
+    const { scene } = await dressed(), led = ROLES.indexOf('led');
+    const lit = meshes(scene).filter((m) => m.layers.isEnabled(0) && (m.userData.class as string | undefined)?.startsWith('glow'));
+    const leds = lit.filter((m) => m.geometry.attributes.role!.array.includes(led));
+    expect(leds.length).toBeGreaterThan(0);
+    for (const m of leds) expect(m.geometry.attributes.role!.array.every((r) => r === led)).toBe(true);
+    for (const m of lit) expect((m.material as Material).polygonOffset).toBe(!leds.includes(m));
   });
 
   it("draws Tulevik's bulbs, strips and tub live, not the light they throw on the ground, which is in the pictures", async () => {

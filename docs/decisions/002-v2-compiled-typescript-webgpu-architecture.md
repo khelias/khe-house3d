@@ -114,7 +114,9 @@ could move (estate ADR-053) and left in 0.2.0 (amended 2026-12-12):
    under it, with a cooldown and a hold on a level it fell back from. The levels
    run from the device's pixel ratio down to 1 in half steps, then the shadow map
    size and the real lights' intensity to zero (glow only); no level removes a light, which would recompile. The device guess only
-   sets the starting level. Foto's detail normal maps are not a level:
+   sets the starting level. Amended 2027-01-01: the baked theme costs little to draw, so it starts
+   finer: at the screen's own ratio on a phone, a tablet or a weak computer, 2 at most, and at 1.5 times it (2 to 3) elsewhere
+   ([ADR-003](003-a-theme-drawn-from-baked-light.md) point 10). Foto's detail normal maps are not a level:
    switching them off saved 1.4 % of GPU time on the laptop (2026-12-09),
    under the 5 % that would earn one.
 8. **Performance budgets fail CI** on the reference house: at most 100 draw

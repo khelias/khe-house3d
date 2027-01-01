@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { Governor, levelTable, startLevel, type Level } from '../governor.js';
+import { Governor, fitRatio, levelTable, sharpGovernor, sharpRatio, startLevel, type Level } from '../governor.js';
 
 interface Change {
   t: number;
@@ -65,6 +65,77 @@ describe('startLevel', () => {
     const l = startLevel(3, { mobile: true });
     expect(levelTable(3)[l.index]).toEqual(l);
     expect([l.shadowMap, l.lights]).toEqual([2048, true]);
+  });
+});
+
+describe('sharpRatio', () => {
+  test('a weak or touch device keeps to its screen, any other draws past it', () => {
+    expect(sharpRatio(2, { coarse: true })).toBe(2);
+    expect(sharpRatio(1.5, { mobile: true })).toBe(1.5);
+    expect(sharpRatio(3, { mobile: true })).toBe(3);
+    expect(sharpRatio(4, { mobile: true })).toBe(3);
+    expect(sharpRatio(1, { cores: 4 })).toBe(1);
+    expect(sharpRatio(1)).toBe(2);
+    expect(sharpRatio(1.8)).toBeCloseTo(2.7);
+    expect(sharpRatio(2)).toBe(3);
+    expect(sharpRatio(3)).toBe(3);
+    expect(sharpRatio(0)).toBe(2);
+  });
+
+  test('its governor starts there, a weak or touch device at 2 at most, and comes down where frames are slow', () => {
+    expect(sharpGovernor(2).level.pixelRatio).toBe(3);
+    expect(sharpGovernor(1.8).level.pixelRatio).toBeCloseTo(2.7);
+    expect(sharpGovernor(1, { mobile: true }).level.pixelRatio).toBe(1);
+    const phone = sharpGovernor(3, { mobile: true });
+    expect([phone.level.pixelRatio, phone.levels[0]!.pixelRatio]).toEqual([2, 3]);
+    const g = sharpGovernor(2, { coarse: true });
+    expect(g.level.pixelRatio).toBe(2);
+    for (let t = 0; t < 2000 && g.level.index === 0; t += 40) g.update(40);
+    expect(g.level.pixelRatio).toBe(1.5);
+  });
+});
+
+describe('a governor of a look drawn finely', () => {
+  const run = (g: Governor, ms: number, dt: number): number[] => {
+    const seen: number[] = [];
+    for (let t = 0; t < ms; t += dt) { const l = g.update(dt); if (l) seen.push(l.pixelRatio); }
+    return seen;
+  };
+
+  test('a phone or tablet of a ratio between the half steps starts at 2 all the same', () => {
+    for (const dpr of [2.25, 2.625, 2.75]) {
+      const g = sharpGovernor(dpr, { mobile: true });
+      expect([g.level.pixelRatio, g.levels[0]!.pixelRatio]).toEqual([2, dpr]);
+      expect(g.levels.map((l) => l.pixelRatio)).toEqual([...g.levels.map((l) => l.pixelRatio)].sort((a, b) => b - a));
+    }
+  });
+
+  test('levels a large view draws alike are passed over, down and up', () => {
+    const fit = (r: number): number => fitRatio(r, 2, 3008, 1692), g = sharpGovernor(2, {}, fit);
+    expect(fit(g.level.pixelRatio)).toBe(2);
+    // 3, 2.5 and 2 are all drawn at 2 here: the first drop is to 1.5
+    expect(run(g, 2000, 40)).toEqual([1.5]);
+    // back up by one that differs, and no further: nothing above it draws finer
+    expect(run(g, 60_000, 10)).toEqual([2]);
+  });
+});
+
+describe('fitRatio', () => {
+  test('a view of a common size keeps its level', () => {
+    expect(fitRatio(2, 1, 1920, 1080)).toBe(2);
+    expect(fitRatio(3, 3, 430, 932)).toBe(3);
+    expect(fitRatio(2, 2, 1480, 924)).toBe(2);
+  });
+
+  test('a large one is not drawn past the screen for more pixels than it can hold, and never under the screen for that', () => {
+    expect(fitRatio(2, 1, 2560, 1440)).toBeCloseTo(Math.sqrt(12e6 / (2560 * 1440)));
+    expect(fitRatio(3, 2, 3008, 1692)).toBe(2);
+    expect(fitRatio(1, 2, 3008, 1692)).toBe(1);
+  });
+
+  test('no side is longer than the graphics take', () => {
+    expect(fitRatio(2, 2, 5120, 400) * 5120).toBe(8192);
+    expect(fitRatio(3, 1, 200, 6000) * 6000).toBeLessThanOrEqual(8192);
   });
 });
 

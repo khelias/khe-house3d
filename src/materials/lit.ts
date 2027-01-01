@@ -5,7 +5,7 @@
 // writes, so the material reads `vertexColor` and the pattern multiplies it.
 import { AdditiveBlending, Color, DoubleSide, Vector4, type Side } from 'three';
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, LineBasicNodeMaterial, type Material, type Node } from 'three/webgpu';
-import { attribute, float, mix, remapClamp, select, smoothstep, uniform, uniformArray, uv, vec2, vec3, vec4, vertexColor } from 'three/tsl';
+import { attribute, dFdx, dFdy, float, max, min, mix, remapClamp, select, smoothstep, uniform, uniformArray, uv, vec2, vec3, vec4, vertexColor } from 'three/tsl';
 import { ROLES, type CompileOptions, type Finish, type MaterialRole } from '../compiler/index.js';
 import { litClassOf } from './classes.js';
 import { OPACITY, roleColor, sheenOf } from './finishes.js';
@@ -43,6 +43,9 @@ const BULB_CORE = 0.3, BULB_CORE_LEVEL = 0.45;
 // shares of the role's colour halfway out and at the wall
 const TUB_HALFWAY = [0.32, 0.55, 0.88] as const, TUB_WALL = [0.09, 0.11, 0.35] as const;
 
+/** The festive LEDs as a class of their own, for a theme with a material to spare: a glow that is not held off a surface. */
+export const LED_CLASS = 'glow:led';
+
 /** The cladding and roof depend on the model's pattern; every other class has one look. */
 export function finishKey(cls: string, finish: Finish): string {
   if (cls === 'cladding') return JSON.stringify(finish.cladding);
@@ -60,6 +63,8 @@ export interface LitOptions {
   replace?: readonly string[];
   /** A pattern for a class that the theme dresses itself (Foto's photographs); else the procedural one. */
   pattern?: (cls: string, finish: Finish) => Pattern | null;
+  /** The class of each role, where the theme splits one further (default: `litClassOf`). */
+  classOf?: (role: MaterialRole, finish: Finish) => string;
   /** Fixed capacity of the per-room tint/glow uniform array; defaults to MAX_ROOMS. */
   roomCap?: number;
   /** Fixed capacity of the glow driver uniform array; defaults to MAX_DRIVERS. */
@@ -87,7 +92,7 @@ export class LitTheme implements Theme {
     this.driverCap = opts.driverCap ?? MAX_DRIVERS;
     this.driverValues = new Array<number>(this.driverCap).fill(0);
     this.drivers = uniformArray(this.driverValues, 'float');
-    this.compile = { classOf: litClassOf, decor: true, edges: false, ...(opts.replace && { replace: opts.replace }) };
+    this.compile = { classOf: opts.classOf ?? litClassOf, decor: true, edges: false, ...(opts.replace && { replace: opts.replace }) };
   }
 
   setRoomState(index: number, warm: number, hover: number, selection: number, glow: number): void {
@@ -178,10 +183,11 @@ export class LitTheme implements Theme {
    * car's lamp falls off faster than a halo, the hot tub's is full all over and deepens in colour from the middle
    * of its uv, and any other is full in the middle and fades to the plane's edge (a
    * bulb, lens, cap or door pane has its uv at the middle, so is full). Unlit, transparent, DoubleSide; reads its
-   * per-vertex `drive` slot (0 reads `night`).
+   * per-vertex `drive` slot (0 reads `night`). `onSurface` pulls it toward the camera, off the wall or ground it lies on;
+   * an LED hangs free, and seen edge-on its quad would be pulled out through the roof.
    */
-  private glow(fade: Fade): Material {
-    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  private glow(fade: Fade, onSurface: boolean): Material {
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, ...(onSurface && { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }) });
     m.vertexColors = true;
     m.userData.alwaysTransparent = true;
     const d = attribute('drive', 'float');
@@ -201,8 +207,11 @@ export class LitTheme implements Theme {
     const spill = float(1).sub(vec2(aside.mul(2.1), v.mul(1.15)).length()).max(0).pow(2.2).mul(0.28).mul(float(1).sub(v));
     const plateau = float(1).sub(smoothstep(0.5, 1, r));
     const grown = drv.sub(LED_DAY_LEVEL).div(1 - LED_DAY_LEVEL).clamp(0, 1);
-    const x = r.div(mix(float(LED_DAY_SIZE), float(1), grown).mul(LED_SIZE));
-    const core = sprite(x, LED_CORE, LED_CORE_LEVEL, 1), soft = sprite(r, HALO_CORE, HALO_CORE_LEVEL, HALO_PEAK);
+    // a core smaller than a pixel would light up or not by where the pixel's middle falls, and blink as the view turns: it is
+    // drawn a pixel wide, each way by itself since a quad may be seen nearly edge-on, and as much fainter as it grew
+    const ledSize = mix(float(LED_DAY_SIZE), float(1), grown).mul(LED_SIZE), du = vec2(dFdx(uv().x), dFdy(uv().x)).length(), dv = vec2(dFdx(uv().y), dFdy(uv().y)).length();
+    const drawn = max(vec2(ledSize, ledSize), min(vec2(du, dv).mul(2), vec2(1, 1))), share = ledSize.mul(ledSize).div(drawn.x.mul(drawn.y));
+    const core = sprite(uv().sub(0.5).mul(2).div(drawn).length(), LED_CORE, LED_CORE_LEVEL, 1).mul(share), soft = sprite(r, HALO_CORE, HALO_CORE_LEVEL, HALO_PEAK);
     const isLamp = role.equal(ROLES.indexOf('carLamp')).or(role.equal(ROLES.indexOf('carLampRear')));
     const isTub = role.equal(ROLES.indexOf('tubGlow'));
     const deeper = mix(mix(vec3(1, 1, 1), vec3(...TUB_HALFWAY), remapClamp(r, 0, 0.5)), vec3(...TUB_WALL), remapClamp(r, 0.5, 1));
@@ -220,7 +229,7 @@ export class LitTheme implements Theme {
   protected build(cls: string, fade: Fade, finish: Finish): Material {
     const base = cls.split(':')[0]!;
     if (base === 'shade') return this.shade(fade);
-    if (base === 'glow') return this.glow(fade);
+    if (base === 'glow') return this.glow(fade, cls !== LED_CLASS);
     const { roughness, metalness } = sheenOf(cls, finish);
     const m = new MeshStandardNodeMaterial({ roughness, metalness, side: SIDE[base] ?? 0 });
     m.vertexColors = true;

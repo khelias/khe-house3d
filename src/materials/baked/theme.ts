@@ -7,7 +7,8 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { attribute, float, mix, positionLocal, select, smoothstep, texture, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, type TextureNode, type UniformNode, type WebGPURenderer } from 'three/webgpu';
 import { GROUND_BAND, type Batch, type CompiledScene, type Finish, type GroupId, type MaterialRole, type Season } from '../../compiler/index.js';
-import { LitTheme } from '../lit.js';
+import { litClassOf } from '../classes.js';
+import { LED_CLASS, LitTheme } from '../lit.js';
 import type { ExtraMesh, Fade } from '../theme.js';
 import { BAKED_STATES, OUTSIDE, bakedUrl, checkHead, lightmap, partGeometry, type BakedHead, type BakedLayer, type BakedSource, type BakedState } from './set.js';
 
@@ -45,7 +46,8 @@ export class BakedTheme extends LitTheme {
   private readonly textures = new Map<string, Texture>();
 
   private constructor(readonly head: BakedHead, private readonly shapes: ReadonlyMap<string, BufferGeometry>, private readonly source: BakedSource, private readonly loader: KTX2Loader, private readonly start: First) {
-    super();
+    // the festive lights on the eaves would else show through the roof
+    super({ classOf: (role, finish) => (role === 'led' ? LED_CLASS : litClassOf(role, finish)) });
   }
 
   static async load(source: BakedSource, { renderer, transcoder, first: asked, onFile }: BakedLoad): Promise<BakedTheme> {

@@ -18,7 +18,7 @@ import { Flight, framePose, freeFrame, goalPose, poseOf, shiftCentre, type Fligh
 import { dirOf, frameLoop, frameStep, homeCamera, isTap, syncCamera, type HomeBox } from './frame.js';
 import { DoorAlerts } from './doors.js';
 import { GlowDrivers } from './glows.js';
-import { Governor, startLevel, type Level, type QualityHint } from './governor.js';
+import { Governor, fitRatio, sharpGovernor, startLevel, type Level, type QualityHint } from './governor.js';
 import { Levels } from './levels.js';
 import { MAX_LIGHTS, createLightRig, type LightRig } from './lights.js';
 import { OVERLAY_STYLE, createOverlay, type Overlay, type OverlayChip, type OverlayDeps, type OverlayElement, type OverlayMarker } from './overlay.js';
@@ -254,13 +254,13 @@ export type Viewer = LiveViewer | FailedViewer;
 
 const FOV = 38, POLAR_CAP = 1.38;
 
-/** What a theme's name alone settles, before it loads: files to fetch, the lens and real lights at night. */
-const LOOKS: Record<ThemeName, { files: boolean; fov: number; realLights: boolean }> = {
-  simple: { files: false, fov: FOV, realLights: false },
-  real: { files: false, fov: FOV, realLights: true },
-  photo: { files: true, fov: FOV, realLights: true },
+/** What a theme's name alone settles, before it loads: files to fetch, the lens, real lights at night and whether it is cheap enough to draw at its sharpest from the start. */
+const LOOKS: Record<ThemeName, { files: boolean; fov: number; realLights: boolean; sharp: boolean }> = {
+  simple: { files: false, fov: FOV, realLights: false, sharp: false },
+  real: { files: false, fov: FOV, realLights: true, sharp: false },
+  photo: { files: true, fov: FOV, realLights: true, sharp: false },
   // looked at as a model on a table, from farther off through a longer lens
-  baked: { files: true, fov: 21, realLights: false },
+  baked: { files: true, fov: 21, realLights: false, sharp: true },
 };
 
 async function themeOf(name: ThemeName, o: ViewerOptions, renderer: WebGPURenderer, overcast: boolean, first: BakedLoad['first'], onFile: ((settled: number, total: number) => void) | undefined): Promise<Theme> {
@@ -331,7 +331,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   const hint: QualityHint = { cores: nav.hardwareConcurrency, ...(nav.deviceMemory !== undefined && { memory: nav.deviceMemory }), coarse: matchMedia('(pointer: coarse)').matches, mobile: /Android|iPhone|iPad|Mobile/i.test(nav.userAgent) };
   const deviceRatio = devicePixelRatio || 1;
   const adaptive = options.governor !== false;
-  const governor = adaptive ? new Governor({ deviceRatio, startIndex: startLevel(deviceRatio, hint).index }) : null;
+  const governor = !adaptive ? null : look.sharp ? sharpGovernor(deviceRatio, hint, (ratio) => fitRatio(ratio, deviceRatio, size[0], size[1])) : new Governor({ deviceRatio, startIndex: startLevel(deviceRatio, hint).index });
   let level: Level | null = governor ? governor.level : null;
 
   // the stages this mount runs (progress.ts); whether the scene has season batches is a guess until it is compiled
@@ -355,7 +355,12 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   progress.end('graphics');
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2';
   const webgl2 = backend === 'WebGL2';
-  renderer.setPixelRatio(level ? level.pixelRatio : Math.min(deviceRatio, 2));
+  /** Sizes the canvas for a view of this size, its pixels by the level. */
+  const setSize = (w: number, h: number): void => {
+    renderer.setPixelRatio(fitRatio(level ? level.pixelRatio : Math.min(deviceRatio, 2), deviceRatio, w, h));
+    renderer.setSize(w, h, false);
+  };
+  setSize(el.clientWidth || 1, el.clientHeight || 1);
   Object.assign(renderer.domElement.style, { display: 'block', width: '100%', height: '100%', touchAction: 'none' });
   el.append(renderer.domElement);
   started.renderer = renderer;
@@ -683,8 +688,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
   }
   function applyLevel(next: Level): void {
     level = next;
-    renderer.setPixelRatio(next.pixelRatio);
-    renderer.setSize(el.clientWidth, el.clientHeight, false);
+    setSize(size[0], size[1]);
     if (lit) rig.setShadowMap(next.shadowMap);
     lights.setEnabled(next.lights);
     options.onQuality?.(next);
@@ -716,7 +720,7 @@ async function mountViewer(el: HTMLElement, source: HouseModel | string, options
     const w = el.clientWidth, h = el.clientHeight;
     if (w <= 1 || h <= 1) return;
     size = [w, h];
-    renderer.setSize(w, h, false);
+    setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     overlay.resized(w < 420);
