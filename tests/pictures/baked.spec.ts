@@ -331,3 +331,45 @@ test('a picture taken right after the camera came close is whole', async ({ page
   expect(now).not.toBeNull();
   expect(now === settled).toBe(true);
 });
+
+// two faces in one plane take turns as the view moves. Here the view stands still and the near plane moves, which changes nothing else:
+// a pixel that differs is one the depth cannot settle. A real house shows it at its windows, the made-up one at its own joints
+for (const [name, query] of [['the made-up house', 'sun=40'], ['the yard', `sun=40&${YARD}`]] as const) {
+  for (const mode of ['roof', 'open'] as const) {
+    test(`nothing flickers on ${name} from any side, ${mode}`, async ({ page }) => {
+      await open(page, query);
+      const most = await page.evaluate(async (m) => {
+        interface V { clone(): V; set(x: number, y: number, z: number): V; x: number; y: number; z: number }
+        interface View { scene: unknown; camera: { near: number; position: V; updateProjectionMatrix(): void }; controls: { target: V; update(): void }; renderer: { domElement: HTMLCanvasElement; render(s: unknown, c: unknown): void }; invalidate(): void; setMode(m: string, instant: boolean): void }
+        const v = (window as unknown as { runtime: { viewer: View } }).runtime.viewer, { camera, controls, renderer } = v, t = controls.target, from = camera.position.clone();
+        const { width, height } = renderer.domElement, g = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
+        v.setMode(m, true);
+        const drawn = (near: number): Uint8ClampedArray => {
+          camera.near = near;
+          camera.updateProjectionMatrix();
+          renderer.render(v.scene, camera);
+          g.drawImage(renderer.domElement, 0, 0);
+          return g.getImageData(0, 0, width, height).data;
+        };
+        let worst = 0;
+        for (const turn of [0, 1.6, 3.2, 4.8]) {
+          const x = from.x - t.x, z = from.z - t.z, s = Math.sin(turn), c = Math.cos(turn), k = 0.3;
+          camera.position.set(t.x + (x * c + z * s) * k, t.y + (from.y - t.y) * k, t.z + (z * c - x * s) * k);
+          controls.update();
+          v.invalidate();
+          await new Promise((r) => setTimeout(r, 300));
+          for (let k = 0; k < 2; k++) await new Promise((r) => requestAnimationFrame(r));
+          const own = camera.near, a = drawn(own), others = [1.13, 0.87].map((f) => drawn(own * f));
+          camera.near = own;
+          camera.updateProjectionMatrix();
+          // a pixel among others: an edge or a twig moves by one alone, a face shows as a patch
+          const off = Uint8Array.from({ length: width * height }, (_, p) => +others.some((b) => Math.abs(a[p * 4]! - b[p * 4]!) + Math.abs(a[p * 4 + 1]! - b[p * 4 + 1]!) + Math.abs(a[p * 4 + 2]! - b[p * 4 + 2]!) > 45));
+          const around = [-1, 1, -width, width, -width - 1, -width + 1, width - 1, width + 1], n = off.reduce((sum, on, p) => sum + +(on === 1 && around.filter((d) => off[p + d]).length >= 4), 0);
+          worst = Math.max(worst, n);
+        }
+        return worst;
+      }, mode);
+      expect(most).toBeLessThan(10);
+    });
+  }
+}

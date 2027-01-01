@@ -10,6 +10,7 @@ import { GROUND_BAND, type Batch, type CompiledScene, type Finish, type GroupId,
 import { litClassOf } from '../classes.js';
 import { LED_CLASS, LitTheme } from '../lit.js';
 import type { ExtraMesh, Fade } from '../theme.js';
+import { settle } from './settle.js';
 import { BAKED_STATES, OUTSIDE, bakedUrl, checkHead, lightmap, partGeometry, type BakedHead, type BakedLayer, type BakedSource, type BakedState } from './set.js';
 
 type Vec3Node = Node<'vec3'>;
@@ -67,7 +68,11 @@ export class BakedTheme extends LitTheme {
       const t = new BakedTheme(head, shapes, source, loader, first);
       const geometry = async (): Promise<void> => {
         const bin = await (await get('geo.bin')).arrayBuffer();
-        for (const [name, p] of Object.entries(head.parts)) shapes.set(name, partGeometry(bin, p));
+        for (const [name, p] of Object.entries(head.parts)) {
+          const shape = partGeometry(bin, p);
+          if (name === 'house' || name === 'lid') settle(shape.attributes.position!.array as Float32Array, shape.index!.array as Uint32Array);
+          shapes.set(name, shape);
+        }
       };
       await Promise.all([geometry().then(tick), ...files.map((f) => t.picture(f).then(tick))]);
       return t;

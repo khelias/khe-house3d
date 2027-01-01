@@ -1,6 +1,6 @@
 # ADR-003: A theme drawn from light baked ahead in Blender
 
-- **Status:** Accepted (2026-12-22), amended 2026-12-23: a set may hold the future layer and the neighbours (point 7), and there is one per season (point 8); 2026-12-30: winter's day holds longer (point 8); 2027-01-01: drawn finer, so it does not shimmer (point 10)
+- **Status:** Accepted (2026-12-22), amended 2026-12-23: a set may hold the future layer and the neighbours (point 7), and there is one per season (point 8); 2026-12-30: winter's day holds longer (point 8); 2027-01-01: drawn finer, so it does not shimmer (point 10), and no two faces share a plane (point 11)
 - **Related:** [ADR-001](001-own-3d-engine.md) point 7, which this amends; [ADR-002](002-v2-compiled-typescript-webgpu-architecture.md)
 
 ## Context
@@ -70,6 +70,13 @@ and turned at 60 frames a second, with path-traced light from every side.
    which showed them through the roof. The long lens stands some 130 m off, where a near plane at 0.3 m left the depth
    3 mm coarse and a corner's cladding, 1 mm proud of the wall, flickered. The near plane now
    follows the distance to the scene (`fitNear`); the garden's themes, whose camera stands within theirs, keep 0.3 m.
+11. **Faces that share a plane are set a millimetre apart as the set loads** (2027-01-01, `baked/settle.ts`). With the roof
+   off, a window that reaches the cut has the wall's top, its frame's and the roof's underside at one height, and its
+   sill meets the threshold at another; they took turns as the view moved, which no near plane cures. The smaller goes
+   over the larger and what looks up over what looks down, in the `house` and `lid` parts; the largest stays, and no
+   order that was there changes. It takes 20 to 70 ms on a laptop. The builders still make such faces, so Foto and Päris
+   have them too: to be mended there with the next bake, since a bake for it alone is ten minutes a set and some twenty
+   sets for a house. A picture test holds the theme to it: it moves the near plane alone and counts the patches that change.
 
 ## Alternatives considered
 
